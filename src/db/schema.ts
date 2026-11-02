@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm"
 
 const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });
 
-export const appRole = pgEnum("app_role", ['admin', 'operator', 'owner', 'manager', 'cashier', 'receptionist'])
+export const appRole = pgEnum("app_role", ['admin', 'operator', 'owner', 'manager', 'cashier', 'receptionist', 'doctor', 'lab_assistant'])
 export const conversationMode = pgEnum("conversation_mode", ['ai', 'human'])
 export const leadScore = pgEnum("lead_score", ['hot', 'warm', 'cold'])
 export const leadStatus = pgEnum("lead_status", ['new', 'needs_attention', 'assigned', 'contacted', 'negotiating', 'won', 'lost'])
@@ -899,8 +899,10 @@ export const services = pgTable("services", {
 	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
 	depositType: text("deposit_type").default('none').notNull(),
 	depositValue: numeric("deposit_value", { precision: 14, scale:  2 }).default('0').notNull(),
+	category: text().default('').notNull(),
 }, (table) => [
 	index("idx_services_business_active").using("btree", table.businessId.asc().nullsLast().op("bool_ops"), table.isActive.asc().nullsLast().op("bool_ops")),
+	index("idx_services_business_category").using("btree", table.businessId.asc().nullsLast().op("uuid_ops"), table.category.asc().nullsLast().op("text_ops")),
 	foreignKey({
 			columns: [table.businessId],
 			foreignColumns: [businesses.id],
@@ -1320,6 +1322,7 @@ export const customers = pgTable("customers", {
 	consentUpdatedAt: timestamp("consent_updated_at", { withTimezone: true, mode: 'string' }),
 	erasedAt: timestamp("erased_at", { withTimezone: true, mode: 'string' }),
 	erasedBy: uuid("erased_by"),
+	birthDate: date("birth_date"),
 }, (table) => [
 	index("customers_business_source_idx").using("btree", table.businessId.asc().nullsLast().op("uuid_ops"), table.source.asc().nullsLast().op("uuid_ops")),
 	index("customers_business_status_idx").using("btree", table.businessId.asc().nullsLast().op("uuid_ops"), table.status.asc().nullsLast().op("uuid_ops")),

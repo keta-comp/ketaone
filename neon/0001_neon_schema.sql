@@ -3707,6 +3707,19 @@ ALTER TABLE public.appointments
     AND status IN ('new', 'confirmed', 'arrived')
   );
 
+-- 20261102140000_clinic_roles_and_service_categories.sql
+ALTER TYPE public.app_role ADD VALUE IF NOT EXISTS 'doctor';
+ALTER TYPE public.app_role ADD VALUE IF NOT EXISTS 'lab_assistant';
+
+ALTER TABLE public.services
+  ADD COLUMN IF NOT EXISTS category TEXT NOT NULL DEFAULT '';
+
+CREATE INDEX IF NOT EXISTS idx_services_business_category
+  ON public.services (business_id, category);
+
+ALTER TABLE public.customers
+  ADD COLUMN IF NOT EXISTS birth_date DATE;
+
 -- ============ epilogue ============
 -- Migratsiyalar yaratgan barcha ketma-ketliklarga huquq (default privileges
 -- faqat keyingi obyektlarga ta'sir qiladi). Jadval huquqlari har migratsiyada
