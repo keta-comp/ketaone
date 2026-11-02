@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { Download, Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -22,6 +22,9 @@ import { Input } from "@/components/ui/input";
 import { dateRangeFromPreset, REPORT_PRESETS } from "@/lib/crm-core";
 import { exportReportExcel, getReport } from "@/lib/workspace.functions";
 import { exportBookingCsv, getBookingReport } from "@/lib/booking-reports.functions";
+import { capRows } from "@/lib/education-report";
+import { getEducationReport } from "@/lib/education.functions";
+import { isEducationPreset } from "@/lib/presets";
 import { useSectionVisibility } from "@/lib/section-visibility";
 import { useTerminology } from "@/lib/terminology";
 import { formatMoney } from "@/lib/types";
@@ -48,7 +51,9 @@ function ReportsPage() {
   const exportExcel = useServerFn(exportReportExcel);
   const fetchBooking = useServerFn(getBookingReport);
   const exportCsv = useServerFn(exportBookingCsv);
+  const fetchEducation = useServerFn(getEducationReport);
   const { isHidden } = useSectionVisibility();
+  const { presetId } = useTerminology();
   const [preset, setPreset] = useState("30d");
   const [custom, setCustom] = useState<{ from: string; to: string }>(() => {
     const range = dateRangeFromPreset("30d");
@@ -59,6 +64,10 @@ function ReportsPage() {
   // Klinika va stomatologiyada buyurtma yo'q: ularning paneli nol ko'rinib turmasligi uchun
   // preset yashirgan bo'lim hisobotda ham yashiriladi.
   const showOrders = !isHidden("/dashboard/orders");
+  // O'quv markazi panellari `study_groups` va guruh oyliklariga tayanadi —
+  // boshqa yo'nalishlarda bunday yozuvlar yo'q, shuning uchun bo'sh panel
+  // ko'rsatilmaydi.
+  const isEducation = isEducationPreset(presetId);
 
   const range = useMemo(() => {
     if (preset === "custom") {
@@ -78,6 +87,12 @@ function ReportsPage() {
   const bookingQuery = useQuery({
     queryKey: ["booking-report", range.from, range.to],
     queryFn: () => fetchBooking({ data: { from: range.from, to: range.to } }),
+  });
+
+  const educationQuery = useQuery({
+    queryKey: ["education-report", range.from, range.to],
+    queryFn: () => fetchEducation({ data: { from: range.from, to: range.to } }),
+    enabled: isEducation,
   });
 
   const download = async () => {
@@ -183,6 +198,15 @@ function ReportsPage() {
         error={bookingQuery.error}
         onRetry={() => void bookingQuery.refetch()}
       />
+
+      {isEducation ? (
+        <EducationReportSection
+          data={educationQuery.data}
+          pending={educationQuery.isPending}
+          error={educationQuery.error}
+          onRetry={() => void educationQuery.refetch()}
+        />
+      ) : null}
     </>
   );
 }
@@ -425,6 +449,197 @@ function BookingReportSection({
           </div>
         </div>
       </div>
+    </section>
+  );
+}
+
+type EducationReportData = Awaited<ReturnType<typeof getEducationReport>>;
+
+/**
+ * Telefon ekranida minglab qatorni bo'yashdan himoya: yig'indilar to'liq
+ * ro'yxatdan hisoblanadi, ro'yxatning o'zi esa eng katta qatorlardan ko'rsatiladi.
+ */
+const GROUP_ROW_LIMIT = 12;
+const DEBTOR_ROW_LIMIT = 8;
+
+function EducationReportSection({
+  data,
+  pending,
+  error,
+  onRetry,
+}: {
+  data: EducationReportData | undefined;
+  pending: boolean;
+  error: Error | null;
+  onRetry: () => void;
+}) {
+  if (pending) return <LoadingState label={t("O‘quv hisoboti hisoblanmoqda…")} />;
+  if (error) return <ErrorState error={error} onRetry={onRetry} />;
+  if (!data) return null;
+
+  const k = data.kpis;
+  const groups = capRows(data.byGroup, GROUP_ROW_LIMIT);
+  const debtors = capRows(data.debtors, DEBTOR_ROW_LIMIT);
+  const days = data.byDay.map((day) => ({
+    ...day,
+    label: new Date(`${day.date}T12:00:00`).toLocaleDateString("uz-UZ", { day: "2-digit", month: "2-digit" }),
+  }));
+
+  return (
+    <section className="grid gap-4">
+      <div className="flex flex-wrap items-baseline gap-2">
+        <h2 className="font-display text-lg font-semibold">{t("O‘quv markazi hisoboti")}</h2>
+        <span className="text-xs text-muted-foreground">
+          {t("Yig'ilgan pul to'langan sanasi bo'yicha, qolgan qarz esa oy nomeri bo'yicha hisoblanadi.")}
+        </span>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard
+          label={t("Oylikdan yig'ilgan")}
+          value={formatMoney(k.collected)}
+          hint={`${t("O'quvchilar")}: ${k.enrolled}`}
+        />
+        <StatCard
+          label={t("Qolgan qarz")}
+          value={formatMoney(k.debt)}
+          tone={k.debt > 0 ? "warning" : "success"}
+          hint={
+            k.debtors > 0
+              ? t("{v0} o'quvchida to'lanmagan oylik bor", { v0: String(k.debtors) })
+              : t("Qarzdor o'quvchi yo'q.")
+          }
+        />
+        <StatCard
+          label={t("Davomat")}
+          value={k.marked > 0 ? `${k.attendanceRate}%` : t("Belgi yo‘q")}
+          hint={`${k.lessons} ${t("dars")} · ${k.marked} ${t("belgi")}`}
+        />
+        <StatCard
+          label={t("Guruhlar")}
+          value={k.activeGroups}
+          hint={`${t("To'ldirilayotgan")}: ${k.collectingGroups}${
+            k.seats > 0 ? ` · ${t("O'rinlar")}: ${k.seats}` : ""
+          }`}
+        />
+        <StatCard label={t("Yangi o‘quvchilar")} value={k.newStudents} hint={t("Tanlangan davrda ro'yxatdan o'tgan.")} />
+      </div>
+
+      {days.length > 0 ? (
+        <div className="clay-panel p-5">
+          <h3 className="font-display text-base font-semibold">{t("Kunlik yig'ilgan oylik")}</h3>
+          <div className="mt-4 h-56">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={days}>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                <XAxis dataKey="label" tick={{ fontSize: 11 }} stroke="var(--muted-foreground)" />
+                <YAxis tick={{ fontSize: 11 }} stroke="var(--muted-foreground)" width={70} />
+                <Tooltip formatter={(value: number) => formatMoney(value)} />
+                <Bar dataKey="collected" name={t("Oylikdan yig'ilgan")} fill="var(--foreground)" radius={4} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      ) : (
+        <div className="clay-panel p-5 text-sm text-muted-foreground">
+          {t("Bu davrda oylik to'langani qayd etilmagan.")}
+        </div>
+      )}
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <div className="clay-panel p-5">
+          <h3 className="font-display text-base font-semibold">{t("Guruhlar bo'yicha")}</h3>
+          <div className="mt-3 space-y-2">
+            {groups.rows.length === 0 ? (
+              <p className="text-sm text-muted-foreground">{t("Ma’lumot yo‘q.")}</p>
+            ) : (
+              groups.rows.map((row) => (
+                <div key={row.id} className="clay-inset rounded-2xl px-3 py-2 text-sm">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="min-w-0 flex-1 truncate font-medium">{row.name}</span>
+                    <span className="shrink-0 tabular-nums">{formatMoney(row.collected)}</span>
+                  </div>
+                  <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                    {row.courseName || row.teacherName ? (
+                      <span className="truncate">{[row.courseName, row.teacherName].filter(Boolean).join(" · ")}</span>
+                    ) : null}
+                    <span>
+                      {t("O'quvchilar")}: {row.members}
+                      {row.capacity > 0 ? `/${row.capacity}` : ""}
+                    </span>
+                    <span>
+                      {t("Davomat")}: {row.rate == null ? t("Belgi yo‘q") : `${row.rate}%`}
+                    </span>
+                    {row.debt > 0 ? (
+                      <span className="text-warning">
+                        {t("Qarz")}: {formatMoney(row.debt)}
+                      </span>
+                    ) : null}
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+          {groups.hidden > 0 ? (
+            <p className="mt-2 text-xs text-muted-foreground">
+              {t("Va yana {v0} guruh — eng ko'p yig'ilgani birinchi.", { v0: String(groups.hidden) })}
+            </p>
+          ) : null}
+        </div>
+
+        <div className="clay-panel p-5">
+          <h3 className="font-display text-base font-semibold">{t("Qarzdor o'quvchilar")}</h3>
+          <div className="mt-3 space-y-2">
+            {debtors.rows.length === 0 ? (
+              <p className="text-sm text-muted-foreground">{t("Bu davrda qarz yozuvi yo'q.")}</p>
+            ) : (
+              debtors.rows.map((row) => (
+                <Link
+                  key={row.id}
+                  to="/dashboard/customers/$id"
+                  params={{ id: row.id }}
+                  className="clay-inset flex items-center justify-between gap-2 rounded-2xl px-3 py-2 text-sm hover:bg-muted/60"
+                >
+                  <span className="min-w-0 flex-1 truncate">{row.name || t("Ismsiz")}</span>
+                  <span className="shrink-0 tabular-nums text-warning">
+                    {formatMoney(row.amount)}
+                    {row.rows > 1 ? ` · ${row.rows} ${t("oy")}` : ""}
+                  </span>
+                </Link>
+              ))
+            )}
+          </div>
+          {debtors.hidden > 0 ? (
+            <p className="mt-2 text-xs text-muted-foreground">
+              {t("Va yana {v0} qarzdor o'quvchi — eng katta qarz birinchi.", { v0: String(debtors.hidden) })}
+            </p>
+          ) : null}
+        </div>
+      </div>
+
+      {data.byTeacher.length > 0 ? (
+        <div className="clay-panel p-5">
+          <h3 className="font-display text-base font-semibold">{t("O'qituvchilar bo'yicha")}</h3>
+          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+            {data.byTeacher.map((row) => (
+              <div key={row.id} className="clay-inset rounded-2xl px-3 py-2 text-sm">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="min-w-0 flex-1 truncate font-medium">{row.name || t("Biriktirilmagan")}</span>
+                  <span className="shrink-0 tabular-nums">{formatMoney(row.collected)}</span>
+                </div>
+                <div className="mt-1 flex flex-wrap gap-x-3 text-xs text-muted-foreground">
+                  <span>
+                    {row.groups} {t("guruh")} · {row.students} {t("o'quvchi")}
+                  </span>
+                  <span>
+                    {t("Davomat")}: {row.rate == null ? t("Belgi yo‘q") : `${row.rate}%`}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 }

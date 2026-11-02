@@ -4,6 +4,18 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/lib/auth-middleware";
 import { todayIso } from "./attendance";
 import {
+  dayWindow,
+  monthsInWindow,
+  nameMap,
+  summariseEducationReport,
+  type EducationReport,
+  type ReportGroupRow,
+  type ReportMarkRow,
+  type ReportMemberRow,
+  type ReportNameRow,
+  type ReportTuitionRow,
+} from "./education-report";
+import {
   attendanceDayCounts,
   attendanceRate,
   enrolledStudentCount,
@@ -366,4 +378,170 @@ export const getStudentStudyProfile = createServerFn({ method: "GET" })
         note: row.note ?? "",
       })),
     };
+  });
+
+/* --------------------------------- hisobot ---------------------------------- */
+
+const REPORT_SELECT = "group_id, customer_id, amount, status, paid_at, created_at, period_month";
+const MAX_REPORT_ROWS = 20_000;
+
+/**
+ * O‘quv markazi hisoboti — tanlangan davr (kun/hafta/oy) uchun yig‘ilgan oylik,
+ * qolgan qarz, davomat va guruhlar kesimi. `payments` qatorlari ikki xil
+ * mezon bilan o‘qiladi: yig‘ilgan pul `paid_at` sanasi bo‘yicha, qoldiq esa
+ * `period_month` oy nomeri bo‘yicha. Shunda dekabrda to‘langan sentabr oyligi
+ * dekabr hisobotiga tushadi, sentabr qarzdorligi esa o‘rnida qoladi.
+ *
+ * Pul qatorlari chekkaga tiyilsa hisobot noto‘g‘ri ko‘rinadi va buni ekrandan
+ * bilib bo‘lmaydi — shuning uchun chekka to‘lganda xato beramiz.
+ */
+export const getEducationReport = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        from: z.string().datetime(),
+        to: z.string().datetime(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }): Promise<EducationReport> => {
+    const sb = context.supabase;
+    const businessId = await requireBusinessId(sb);
+    if (data.to <= data.from) throw new Error("Davr noto‘g‘ri: tugash sanasi boshlanishidan oldin.");
+    const days = dayWindow(data.from, data.to);
+    const months = monthsInWindow(data.from, data.to);
+
+    const money = (
+      build: () => PromiseLike<{ data: unknown; error: { message: string } | null }>,
+    ): Promise<ReportTuitionRow[]> =>
+      Promise.resolve(build()).then((result) => {
+        if (result.error) throw new Error(result.error.message);
+        const rows = (result.data ?? []) as ReportTuitionRow[];
+        if (rows.length >= MAX_REPORT_ROWS) {
+          throw new Error(
+            "Davr juda katta — oyliklarni to‘liq sanab bo‘lmadi. Davrni qisqartirib qayta urinib ko‘ring.",
+          );
+        }
+        return rows;
+      });
+
+    const [
+      groupsResult,
+      membersResult,
+      marksResult,
+      paidRows,
+      undatedRows,
+      pendingRows,
+      newStudentsResult,
+    ] = await Promise.all([
+      sb
+        .from("study_groups")
+        .select("id, name, status, course_id, teacher_id, capacity")
+        .eq("business_id", businessId)
+        .neq("status", "archived")
+        .order("name", { ascending: true })
+        .limit(2000),
+      sb
+        .from("group_members")
+        .select("group_id, student_id")
+        .eq("business_id", businessId)
+        .eq("status", "active")
+        .limit(MAX_REPORT_ROWS),
+      sb
+        .from("attendance")
+        .select("student_id, group_name, lesson_date, status")
+        .eq("business_id", businessId)
+        .gte("lesson_date", days.from)
+        .lte("lesson_date", days.to)
+        .limit(MAX_REPORT_ROWS),
+      money(() =>
+        sb
+          .from("payments")
+          .select(REPORT_SELECT)
+          .eq("business_id", businessId)
+          .not("group_id", "is", null)
+          .in("status", ["paid", "partial"])
+          .gte("paid_at", data.from)
+          .lt("paid_at", data.to)
+          .limit(MAX_REPORT_ROWS),
+      ),
+      money(() =>
+        sb
+          .from("payments")
+          .select(REPORT_SELECT)
+          .eq("business_id", businessId)
+          .not("group_id", "is", null)
+          .in("status", ["paid", "partial"])
+          .is("paid_at", null)
+          .gte("created_at", data.from)
+          .lt("created_at", data.to)
+          .limit(MAX_REPORT_ROWS),
+      ),
+      months.length
+        ? money(() =>
+            sb
+              .from("payments")
+              .select(REPORT_SELECT)
+              .eq("business_id", businessId)
+              .not("group_id", "is", null)
+              .eq("status", "pending")
+              .in("period_month", months)
+              .limit(MAX_REPORT_ROWS),
+          )
+        : Promise.resolve([] as ReportTuitionRow[]),
+      sb
+        .from("customers")
+        .select("id", { count: "exact", head: true })
+        .eq("business_id", businessId)
+        .in("status", ["active", "vip"])
+        .gte("created_at", data.from)
+        .lt("created_at", data.to),
+    ]);
+    if (groupsResult.error) throw new Error(groupsResult.error.message);
+    if (membersResult.error) throw new Error(membersResult.error.message);
+    if (marksResult.error) throw new Error(marksResult.error.message);
+    if (newStudentsResult.error) throw new Error(newStudentsResult.error.message);
+
+    const groups = (groupsResult.data ?? []) as ReportGroupRow[];
+    const tuition = [...paidRows, ...undatedRows, ...pendingRows];
+
+    // Nomlar faqat hisobotda ko'rinadigan ID'lar uchun o'qiladi: katta
+    // markazda butun mijozlar ro'yxatini tortish hisobotni sekinlashtiradi.
+    const courseIds = [...new Set(groups.map((group) => group.course_id).filter((id): id is string => Boolean(id)))];
+    const teacherIds = [...new Set(groups.map((group) => group.teacher_id).filter((id): id is string => Boolean(id)))];
+    const debtorIds = [
+      ...new Set(
+        pendingRows
+          .filter((row) => row.status === "pending" && row.customer_id)
+          .map((row) => row.customer_id as string),
+      ),
+    ].slice(0, 500);
+
+    const [coursesResult, teachersResult, debtorsResult] = await Promise.all([
+      courseIds.length
+        ? sb.from("services").select("id, name").eq("business_id", businessId).in("id", courseIds)
+        : Promise.resolve({ data: [] as ReportNameRow[], error: null }),
+      teacherIds.length
+        ? sb.from("employees").select("id, full_name").eq("business_id", businessId).in("id", teacherIds)
+        : Promise.resolve({ data: [] as ReportNameRow[], error: null }),
+      debtorIds.length
+        ? sb.from("customers").select("id, full_name").eq("business_id", businessId).in("id", debtorIds)
+        : Promise.resolve({ data: [] as ReportNameRow[], error: null }),
+    ]);
+
+    return summariseEducationReport({
+      from: data.from,
+      to: data.to,
+      groups,
+      members: (membersResult.data ?? []) as ReportMemberRow[],
+      tuition,
+      marks: (marksResult.data ?? []) as ReportMarkRow[],
+      names: nameMap(
+        (coursesResult.data ?? []) as ReportNameRow[],
+        (teachersResult.data ?? []) as ReportNameRow[],
+        (debtorsResult.data ?? []) as ReportNameRow[],
+      ),
+      newStudents: newStudentsResult.count ?? 0,
+    });
   });
