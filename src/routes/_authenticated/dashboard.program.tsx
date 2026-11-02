@@ -19,7 +19,7 @@ export const Route = createFileRoute("/_authenticated/dashboard/program")({
       { title: t("Dasturni yuklab olish — KetaOne") },
       { name: "description", content: t("Vaqt hisoblash dasturi, versiyasi va o'rnatish yo'riqnomasi.") },
       { property: "og:title", content: t("Dasturni yuklab olish — KetaOne") },
-      { property: "og:description", content: t("Android, Windows va macOS uchun yuklab olish havolalari.") },
+      { property: "og:description", content: t("Android va Windows uchun yuklab olish havolalari.") },
     ],
   }),
   component: ProgramPage,
@@ -38,9 +38,9 @@ function ProgramPage() {
         title={t("Dasturni yuklab olish")}
         description={t("Klub vaqtlarini hisoblaydigan dastur shu yerdan o'rnatiladi.")}
       />
-      {/* APK hozircha yagona real fayl — shu kartochka oldinda, desktop platformalar
-          egasi `.exe`/`.dmg` joylaguncha «mavjud emas» deb qoladi. */}
-      <ProgramReleasesPanel platforms={["android", "windows", "macos"]} />
+      {/* Klub dasturi Android va Windows'da chiqadi — iOS/macOS fayllari bo'lmagani uchun
+          ro'yxatdan umuman olib tashlangan, soxta tugma chizilmaydi. */}
+      <ProgramReleasesPanel platforms={["android", "windows"]} />
     </>
   );
 }

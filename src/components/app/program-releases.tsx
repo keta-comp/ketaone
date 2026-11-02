@@ -28,9 +28,7 @@ import { friendlyError } from "@/lib/friendly-error";
 
 const PLATFORM_NAMES: Record<ReleasePlatform, string> = {
   windows: "Windows",
-  macos: "macOS",
   android: "Android",
-  ios: "iOS",
 };
 
 /**

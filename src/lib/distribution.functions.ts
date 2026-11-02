@@ -17,7 +17,7 @@ import { requirePermission } from "./guards.server";
 import type { DbClient } from "./pg-rest.server";
 import { requireBusinessId } from "./tenant.server";
 
-export const RELEASE_PLATFORMS = ["windows", "macos", "android", "ios"] as const;
+export const RELEASE_PLATFORMS = ["windows", "android"] as const;
 export type ReleasePlatform = (typeof RELEASE_PLATFORMS)[number];
 
 export interface ProgramRelease {
@@ -38,23 +38,27 @@ const urlField = z
   });
 
 /**
- * Klub dasturi hozircha tashqi Android APK'si sifatida tarqatiladi va sessiya hisobi shu
- * dasturda qoladi (brief §16). Windows/macOS uchun fayl yo'q — ularni ataylab bo'sh
- * qoldiramiz, chunki APK'ni «Windows» tugmasi ostida berish o'rnatib bo'lmaydigan faylni
- * yuklash degani.
+ * Klub dasturi ikki platformada tarqatiladi: Android (APK) va Windows. iOS/macOS ataylab
+ * ro'yxatda yo'q — u fayllar hech qachon bo'lmagan va «iOS» tugmasi ostida boshqa
+ * platformaning faylini berish o'rnatib bo'lmaydigan faylni yuklash degani.
  *
- * Standart havolani koda bog'lamaymiz: bitta uchinchi tomon faylini hamma tenant'ning
- * «Mobil dastur» sahifasiga chiqarish sayt egasining ixtiyorida bo'lmagan manbani
- * mahsulotga joylash degani — u almashtirilsa yoki o'chirilsa hamma klub bir xil buzilgan
- * tugmani ko'radi. Havola endi `KLUB_PROGRAM_URL` muhit o'zgaruvchisida: bo'sh bo'lsa
- * standart yo'q va sahifa «dastur mavjud emas» holatida qoladi; tenant o'z havolasini
- * o'zi yozsa, u har doim ustun keladi.
+ * Standart havolalarni koda bog'lamaymiz: bitta uchinchi tomon faylini hamma tenant'ning
+ * sahifasiga chiqarish sayt egasining ixtiyorida bo'lmagan manbani mahsulotga joylash
+ * degani — u almashtirilsa yoki o'chirilsa hamma klub bir xil buzilgan tugmani ko'radi.
+ * Havolalar muhit o'zgaruvchilarida: `KLUB_PROGRAM_URL` — Android, `KLUB_PROGRAM_WINDOWS_URL`
+ * — Windows. Bo'sh bo'lsa standart yo'q va sahifa «dastur mavjud emas» holatida qoladi;
+ * tenant o'z havolasini o'zi yozsa, u har doim ustun keladi.
  */
 export function platformDefaultUrls(
-  programUrl: string | undefined,
+  androidUrl: string | undefined,
+  windowsUrl: string | undefined,
 ): Partial<Record<ReleasePlatform, string>> {
-  const url = (programUrl ?? "").trim();
-  return url ? { android: url } : {};
+  const defaults: Partial<Record<ReleasePlatform, string>> = {};
+  const android = (androidUrl ?? "").trim();
+  const windows = (windowsUrl ?? "").trim();
+  if (android) defaults.android = android;
+  if (windows) defaults.windows = windows;
+  return defaults;
 }
 
 /**
@@ -84,7 +88,10 @@ async function readReleases(supabase: DbClient, businessId: string): Promise<Pro
   const byPlatform = new Map(
     (data ?? []).map((row) => [row.platform as ReleasePlatform, row]),
   );
-  const defaults = platformDefaultUrls(process.env["KLUB_PROGRAM_URL"]);
+  const defaults = platformDefaultUrls(
+    process.env["KLUB_PROGRAM_URL"],
+    process.env["KLUB_PROGRAM_WINDOWS_URL"],
+  );
   return RELEASE_PLATFORMS.map((platform) =>
     releaseRow(platform, byPlatform.get(platform), defaults[platform] ?? ""),
   );

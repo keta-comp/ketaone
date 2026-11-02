@@ -17,9 +17,9 @@ export const Route = createFileRoute("/_authenticated/dashboard/mobile")({
   head: () => ({
     meta: [
       { title: t("Mobil dastur — KetaOne") },
-      { name: "description", content: t("Android va iOS uchun mobil ilova havolalari.") },
+      { name: "description", content: t("Android uchun mobil ilova havolasi.") },
       { property: "og:title", content: t("Mobil dastur — KetaOne") },
-      { property: "og:description", content: t("Android va iOS uchun mobil ilova havolalari.") },
+      { property: "og:description", content: t("Android uchun mobil ilova havolasi.") },
     ],
   }),
   component: MobilePage,
@@ -37,7 +37,7 @@ function MobilePage() {
         title={t("Mobil dastur")}
         description={t("Telefondan bron va klub holatini ko'rish uchun ilova havolalari.")}
       />
-      <ProgramReleasesPanel platforms={["android", "ios"]} />
+      <ProgramReleasesPanel platforms={["android"]} />
     </>
   );
 }
