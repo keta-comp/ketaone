@@ -32,6 +32,7 @@ import {
   medicalModuleKeys,
   missingPresetParts,
   presetForId,
+  readStoredConfig,
   resolvePresetId,
   serviceTermsForPreset,
   termsForPreset,
@@ -337,6 +338,68 @@ describe("preset registry", () => {
     expect(missing.modules.map((m) => m.key)).toEqual(["odontogramma", "bemor_kartasi"]);
     expect(missing.widgets.map((w) => w.key)).toEqual(["davolash_rejada", "davolash_davom"]);
     expect(missingPresetParts(dental, "nomalum")).toEqual({ modules: [], widgets: [], fields: [] });
+  });
+
+  test("o'qishda saqlangan konfiguratsiya reestr bo'limlariga ko'ra to'ldiriladi", () => {
+    // AI biznes tavsifidan yasalgan konfiguratsiya: reestr bo'limlari umuman yo'q.
+    // Menyu ularni ko'rsatadi, sahifa esa «Modul topilmadi» deb qolardi.
+    const stored = {
+      presetId: "stomatologiya",
+      modules: [
+        { key: "bemorlar", label: "Bemorlar", link: "/dashboard/customers" },
+        { key: "xronika", label: "Qabul xronikasi", fields: [{ key: "sana", label: "Sana", type: "date" }] },
+      ],
+      pipelineStages: [],
+      dashboardWidgets: [],
+      automations: [],
+      terminology: {},
+    };
+
+    const healed = readStoredConfig("stomatologiya", stored);
+    const keys = healed.modules.map((m) => m.key);
+    for (const key of ["odontogramma", "bemor_kartasi", "davolash", "rentgen"]) {
+      expect(keys).toContain(key);
+    }
+    // Tenant'ning o'z bo'limlari birinchi keladi va o'zgartirilmaydi.
+    expect(keys.slice(0, 2)).toEqual(["bemorlar", "xronika"]);
+    expect(healed.modules[1].fields).toEqual([{ key: "sana", label: "Sana", type: "date" }]);
+    // Preset yopgan bo'limlar tiklanmaydi — aks holda yashirin bo'lim qayta ochilardi.
+    for (const key of PRESETS["stomatologiya"].hiddenModuleKeys) expect(keys).not.toContain(key);
+
+    // Ikki marta o'qish bir xil natija beradi: yozuvlar va tartib barqaror.
+    expect(readStoredConfig("stomatologiya", healed)).toEqual(healed);
+    // Soha kaliti saqlangan JSON'da bo'lmasa ham `industry` orqali topiladi.
+    expect(readStoredConfig("stomatologiya", { ...stored, presetId: null }).presetId).toBe("stomatologiya");
+  });
+
+  test("har bir soha — klinika ham — o'qishda o'z reestr bo'limlarini oladi", () => {
+    for (const id of PRESET_IDS) {
+      // Bo'sh (masalan AI yasagan) konfiguratsiya: hech qaysi bo'lim sanalmagan.
+      const healed = readStoredConfig(PRESETS[id].industryKey, {
+        presetId: id,
+        modules: [],
+        pipelineStages: [],
+        dashboardWidgets: [],
+        automations: [],
+        terminology: {},
+      });
+      const keys = healed.modules.map((m) => m.key);
+      expect(new Set(keys).size).toBe(keys.length);
+      for (const module of crmConfigForPreset(id).modules) {
+        if (isModuleEnabled(id, module.key)) expect(keys).toContain(module.key);
+        else expect(keys).not.toContain(module.key);
+      }
+    }
+    // Klinikaning tibbiy bo'limlari shu qoidaga stomatologiyadan keyin ham bo'ysunadi.
+    const clinic = readStoredConfig("klinika", {
+      presetId: "klinika",
+      modules: [],
+      pipelineStages: [],
+      dashboardWidgets: [],
+      automations: [],
+      terminology: {},
+    }).modules.map((m) => m.key);
+    for (const key of PRESETS["klinika"].medicalModuleKeys) expect(clinic).toContain(key);
   });
 
   test("sync appends new fields to modules a tenant already has", () => {

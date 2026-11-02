@@ -10,6 +10,7 @@
 import {
   GENERIC_PRESET,
   INDUSTRY_PRESETS,
+  applyRelations,
   type CrmConfigData,
   type CrmField,
   type CrmModule,
@@ -1244,6 +1245,24 @@ export function applyMissingParts(
     dashboardWidgets: [...config.dashboardWidgets, ...missing.widgets],
   };
   return { config: next, missing };
+}
+
+/**
+ * Saqlangan CRM konfiguratsiyasini o'qishga yaroqli holatga keltiradi: yadro
+ * jadvallariga ulash, preset kalitini qo'yish va reestr taklif qilgan, lekin
+ * saqlangan JSON'da yo'q bo'limlar bilan vidjetlarni qo'shish.
+ *
+ * Menyu preset reestridan, sahifa esa biznesning o'z JSON'idan o'qiladi — shuning
+ * uchun AI yasagan yoki reestr yangilanishidan oldin saqlangan konfiguratsiya ochiq
+ * menyu bandini «Modul topilmadi»ga aylantirardi. Qo'shishgina bo'ladi: mavjud
+ * bo'lim o'rni, maydon tartibi va saqlangan yozuvlar o'zgarmaydi.
+ */
+export function readStoredConfig(
+  industry: string | null | undefined,
+  raw: CrmConfigData,
+): CrmConfigData {
+  const config = attachPresetId(industry, applyRelations(industry, raw));
+  return applyMissingParts(config, resolvePresetId(industry, config.presetId)).config;
 }
 
 /**

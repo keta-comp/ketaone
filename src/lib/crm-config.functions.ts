@@ -31,6 +31,7 @@ import {
   isModuleEnabled,
   medicalModuleKeys,
   presetForId,
+  readStoredConfig,
   resolvePresetId,
   type IndustryPreset,
   type PresetDefaults,
@@ -55,8 +56,8 @@ async function tenantCrm(supabase: SbClient) {
     .maybeSingle();
   if (error) throw new Error(error.message);
   if (!row) throw new Error("CRM konfiguratsiyasi topilmadi");
-  // Saqlangan JSON eskirganda ham yadro jadvaliga ulangan modullar shu yerda tiklanadi.
-  const config = attachPresetId(row.industry, applyRelations(row.industry, row.config as unknown as CrmConfigData));
+  // Saqlangan JSON eskirganda ham yadro modullari va reestr bo'limlari shu yerda tiklanadi.
+  const config = readStoredConfig(row.industry, row.config as unknown as CrmConfigData);
   return { businessId, config };
 }
 
@@ -293,7 +294,7 @@ export const getMyCrmConfig = createServerFn({ method: "GET" })
       role: (role ?? null) as MemberRole | null,
       branchCount: branchCount.count ?? 0,
       businessDescription: row?.business_description ?? null,
-      config: row ? attachPresetId(row.industry, applyRelations(row.industry, row.config as unknown as CrmConfigData)) : null,
+      config: row ? readStoredConfig(row.industry, row.config as unknown as CrmConfigData) : null,
     };
   });
 
@@ -397,7 +398,7 @@ export const listCustomerLinkedRecords = createServerFn({ method: "GET" })
       .eq("business_id", businessId)
       .maybeSingle();
     if (!cfgRow) return [];
-    const cfg = attachPresetId(cfgRow.industry, applyRelations(cfgRow.industry, cfgRow.config as unknown as CrmConfigData));
+    const cfg = readStoredConfig(cfgRow.industry, cfgRow.config as unknown as CrmConfigData);
     const presetId = resolvePresetId(null, cfg.presetId);
     // The linked-records panel would otherwise leak diagnoses to roles that cannot open
     // the medical modules themselves.
@@ -1016,7 +1017,7 @@ export const getWidgetStats = createServerFn({ method: "GET" })
       .maybeSingle();
     if (!row) return { widgets: {} as Record<string, number> };
 
-    const cfg = applyRelations(row.industry, row.config as unknown as CrmConfigData);
+    const cfg = readStoredConfig(row.industry, row.config as unknown as CrmConfigData);
     const todayStart = new Date();
     todayStart.setHours(0, 0, 0, 0);
     const todayEnd = new Date(todayStart);
