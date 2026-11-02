@@ -1756,6 +1756,17 @@ const table: Record<string, string> = {
   "Kechikdi": "Late",
   "Ota-ona yoki mas’ul shaxs": "Parent or responsible person",
   "Ro‘yxatdan o‘tgan sana": "Enrolment date",
+  "{v1} uchun to‘lov yozildi — qoldiq {v0}": "Payment recorded for {v1} — balance {v0}",
+  "O‘quvchi topilmadi.": "Student not found.",
+  "To‘lov yozilmadi": "The payment could not be recorded",
+  "Narx saqlandi": "Price saved",
+  "To‘lov summasi": "Payment amount",
+  "Qoldiq": "Balance",
+  "To‘lov usuli": "Payment method",
+  "Yozish": "Record",
+  "Shaxsiy oylik narx": "Personal monthly price",
+  "Guruh narxiga qaytarish": "Reset to the group price",
+  "Chiqarish": "Remove",
 };
 
 export default table;

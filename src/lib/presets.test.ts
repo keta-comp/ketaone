@@ -937,6 +937,17 @@ describe("preset registry", () => {
       "Kechikdi",
       "Ota-ona yoki mas’ul shaxs",
       "Ro‘yxatdan o‘tgan sana",
+      "{v1} uchun to‘lov yozildi — qoldiq {v0}",
+      "O‘quvchi topilmadi.",
+      "To‘lov yozilmadi",
+      "Narx saqlandi",
+      "To‘lov summasi",
+      "Qoldiq",
+      "To‘lov usuli",
+      "Yozish",
+      "Shaxsiy oylik narx",
+      "Guruh narxiga qaytarish",
+      "Chiqarish",
     ];
     const missing = [];
     for (const key of keys) {

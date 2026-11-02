@@ -5,6 +5,7 @@ import {
   attendanceDayCounts,
   attendanceRate,
   enrolledStudentCount,
+  planTuitionPayment,
   studentMonthStatus,
   tuitionTotals,
 } from "./education";
@@ -136,5 +137,77 @@ describe("o‘quvchi profilining hisob-kitobi", () => {
 
   test("oylik hisoblanmagan o‘quvchida «invoiced» false", () => {
     expect(studentMonthStatus([], 90_000)).toEqual({ paid: 0, balance: 90_000, invoiced: false });
+  });
+});
+
+describe("oylik to‘lov rejasi", () => {
+  const invoice = [{ id: "p1", status: "pending", amount: 100_000 }];
+
+  test("to‘liq to‘lov hisob yozuvini paid qiladi, yangi qator yozilmaydi", () => {
+    const plan = planTuitionPayment(invoice, 100_000, 100_000);
+    expect(plan.error).toBeNull();
+    expect(plan.settle).toBe(true);
+    expect(plan.openId).toBe("p1");
+    expect(plan.paidRowAmount).toBe(0);
+    expect(plan.outstanding).toBe(100_000);
+  });
+
+  test("qisman to‘lov hisobni qisqartiradi va yig‘ilganni alohida yozadi", () => {
+    const plan = planTuitionPayment(invoice, 100_000, 40_000);
+    expect(plan.reduceTo).toBe(60_000);
+    expect(plan.paidRowAmount).toBe(40_000);
+    expect(plan.settle).toBe(false);
+  });
+
+  test("hisobdan ortig‘i yopib, qolganini yangi qatorga yozadi", () => {
+    const plan = planTuitionPayment([{ id: "p1", status: "pending", amount: 30_000 }], 100_000, 70_000);
+    expect(plan.settle).toBe(true);
+    expect(plan.paidRowAmount).toBe(40_000);
+  });
+
+  test("qoldiqdan ko‘p summa rad etiladi — oldindan to‘lov boshqa oyga yoziladi", () => {
+    const plan = planTuitionPayment(invoice, 100_000, 120_000);
+    expect(plan.error).toBe("over");
+    expect(plan.settle).toBe(false);
+  });
+
+  test("yig‘ilgan summa qoldiqdan ayiriladi", () => {
+    const plan = planTuitionPayment(
+      [
+        { id: "c1", status: "paid", amount: 60_000 },
+        { id: "p1", status: "pending", amount: 40_000 },
+      ],
+      100_000,
+      40_000,
+    );
+    expect(plan.collected).toBe(60_000);
+    expect(plan.outstanding).toBe(40_000);
+    expect(plan.settle).toBe(true);
+  });
+
+  test("qaytarilgan to‘lov yig‘ilgan hisoblanmaydi", () => {
+    const plan = planTuitionPayment(
+      [
+        { id: "r1", status: "refunded", amount: 50_000 },
+        { id: "p1", status: "pending", amount: 100_000 },
+      ],
+      100_000,
+      100_000,
+    );
+    expect(plan.collected).toBe(0);
+    expect(plan.openId).toBe("p1");
+  });
+
+  test("hisob ochilmagan bo‘lsa ham to‘lov yoziladi", () => {
+    const plan = planTuitionPayment([], 90_000, 90_000);
+    expect(plan.error).toBeNull();
+    expect(plan.paidRowAmount).toBe(90_000);
+    expect(plan.openId).toBeNull();
+  });
+
+  test("narx belgilanmagan yoki summa 0 bo‘lsa amal yo‘q", () => {
+    expect(planTuitionPayment([], 0, 50_000).error).toBe("no_price");
+    expect(planTuitionPayment(invoice, 100_000, 0).error).toBe("no_amount");
+    expect(planTuitionPayment(invoice, 100_000, -5_000).error).toBe("no_amount");
   });
 });

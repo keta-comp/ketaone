@@ -96,3 +96,65 @@ export function studentMonthStatus(rows: TuitionRow[], price: number): StudentMo
     invoiced: totals.collected + totals.debt > 0,
   };
 }
+
+export type TuitionLedgerRow = { id: string; status: string; amount: number };
+
+export type TuitionPaymentPlan = {
+  /** Xato bo‘lsa hech qanday yozuv ishlanmaydi. */
+  error: "no_price" | "no_amount" | "over" | null;
+  collected: number;
+  outstanding: number;
+  /** Shu oyga ochilgan hisob yozuvi (`pending`) — bo‘lmasa null. */
+  openId: string | null;
+  /** Hisob to‘liq yopiladimi (qisman to‘lovda `reduceTo` ishlatiladi). */
+  settle: boolean;
+  /** Qisman to‘lovda ochiq hisobning qolgan summasi; hisobsiz to‘lovda null. */
+  reduceTo: number | null;
+  /** Yig‘ilgan pulni yozish kerak bo‘lgan yangi `paid` qator summasi (0 — kerak emas). */
+  paidRowAmount: number;
+};
+
+/**
+ * Oylik to‘lovni hisob kitobga qo‘shish rejasi.
+ *
+ * `payments`dagi oylik yozuvi ikki xil bo‘lishi mumkin: `pending` — hali to‘lanmagan
+ * hisob (summasi qarz), `paid`/`partial` — yig‘ilgan pul. Shuning uchun qisman
+ * to‘lov hisob yozuvini qisqartiradi va yig‘ilganini alohida `paid` qatoriga yozadi;
+ * to‘liq to‘lov hisobni `paid` holatiga o‘tkazadi. Bitta (guruh, o‘quvchi, oy) uchun
+ * ochiq hisob bitta — bazadagi unikal indeks shuni kafolatlaydi, shuning uchun
+ * ro‘yxatdagi birinchi ochiq qatorga tayanamiz.
+ */
+export function planTuitionPayment(
+  rows: TuitionLedgerRow[],
+  price: number,
+  amount: number,
+): TuitionPaymentPlan {
+  const collected = rows
+    .filter((row) => row.status === "paid" || row.status === "partial")
+    .reduce((sum, row) => sum + Math.max(Math.round(row.amount), 0), 0);
+  const open = rows.find(
+    (row) => row.status !== "paid" && row.status !== "partial" && row.status !== "refunded",
+  );
+  const monthly = Math.round(Number(price) || 0);
+  const outstanding = Math.max(monthly - collected, 0);
+  const plan: Omit<TuitionPaymentPlan, "error"> = {
+    collected,
+    outstanding,
+    openId: open?.id ?? null,
+    settle: false,
+    reduceTo: null,
+    paidRowAmount: 0,
+  };
+
+  if (monthly <= 0) return { ...plan, error: "no_price" };
+  const payment = Math.round(Number(amount) || 0);
+  if (payment <= 0) return { ...plan, error: "no_amount" };
+  if (payment > outstanding) return { ...plan, error: "over" };
+  if (!open) return { ...plan, error: null, paidRowAmount: payment };
+
+  const openAmount = Math.max(Math.round(Number(open.amount) || 0), 0);
+  if (payment < openAmount) {
+    return { ...plan, error: null, reduceTo: openAmount - payment, paidRowAmount: payment };
+  }
+  return { ...plan, error: null, settle: true, paidRowAmount: payment - openAmount };
+}

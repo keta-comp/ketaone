@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/lib/auth-middleware";
 import { requirePermission } from "./guards.server";
+import { planTuitionPayment } from "./education";
 import { GROUP_STATUSES, isFull, lastDayOfMonth, monthLabel, tuitionPrice } from "./groups";
 import { requireBusinessId } from "./tenant.server";
 
@@ -593,4 +594,172 @@ export const generateGroupTuition = createServerFn({ method: "POST" })
       total += amount;
     }
     return { created, skipped, total, period: data.period };
+  });
+
+/**
+ * A'zoning shaxsiy oylik narxi — chegirma yoki grant. `null` narx guruhga
+ * (u ham 0 bo‘lsa kursga) qaytadi, shuning uchun chegirma olib tashlanishi mumkin.
+ */
+export const setStudyGroupMemberPrice = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        groupId: ID,
+        studentId: ID,
+        monthlyPrice: z.number().nonnegative().max(1_000_000_000).nullable(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const businessId = await requirePermission(
+      context.supabase,
+      "sales.manage",
+      "O‘quvchi narxini faqat mijoz bilan ishlaydigan xodim o‘zgartiradi.",
+    );
+    const { data: member, error } = await context.supabase
+      .from("group_members")
+      .update({
+        monthly_price: data.monthlyPrice,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("business_id", businessId)
+      .eq("group_id", data.groupId)
+      .eq("student_id", data.studentId)
+      .eq("status", "active")
+      .select("student_id");
+    if (error) throw new Error(error.message);
+    if (!member?.length) throw new Error("A’zo topilmadi — sahifani yangilab, qayta urinib ko‘ring.");
+    return { ok: true as const };
+  });
+
+/**
+ * Bitta o‘quvchining bitta guruhi uchun oylik to‘lovni yozish — qisman va to‘liq.
+ * Hisob yozuvi (`pending`) bo‘lsa shu qator ishlanadi, bo‘lmasa yig‘ilgan pul
+ * yangi `paid` qatoriga yoziladi; qoldiqdan ko‘p summa rad etiladi, chunki
+ * oldindan to‘lov alohida oy hisobiga yozilishi kerak.
+ */
+export const payGroupTuition = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        groupId: ID,
+        studentId: ID,
+        period: MONTH,
+        amount: z.number().positive("Summa 0 dan katta bo‘lishi kerak."),
+        method: z.enum(["cash", "card", "transfer", "online", "other"]).default("cash"),
+        note: z.string().trim().max(500).optional(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const sb = context.supabase;
+    const businessId = await requirePermission(
+      sb,
+      "sales.manage",
+      "To‘lovni faqat ruxsatli xodim yozadi.",
+    );
+
+    const [{ data: group }, memberResult] = await Promise.all([
+      sb
+        .from("study_groups")
+        .select("id, name, course_id, monthly_price")
+        .eq("id", data.groupId)
+        .eq("business_id", businessId)
+        .maybeSingle(),
+      sb
+        .from("group_members")
+        .select("monthly_price, status")
+        .eq("business_id", businessId)
+        .eq("group_id", data.groupId)
+        .eq("student_id", data.studentId)
+        .eq("status", "active")
+        .maybeSingle(),
+    ]);
+    if (memberResult.error) throw new Error(memberResult.error.message);
+    if (!group) throw new Error("Guruh topilmadi.");
+    if (!memberResult.data) throw new Error("O‘quvchi bu guruhda emas.");
+
+    const [{ data: course }, ledgerResult] = await Promise.all([
+      sb
+        .from("services")
+        .select("id, price")
+        .eq("business_id", businessId)
+        .eq("id", group.course_id)
+        .maybeSingle(),
+      sb
+        .from("payments")
+        .select("id, status, amount")
+        .eq("business_id", businessId)
+        .eq("group_id", data.groupId)
+        .eq("customer_id", data.studentId)
+        .eq("period_month", data.period),
+    ]);
+    if (ledgerResult.error) throw new Error(ledgerResult.error.message);
+
+    const price = tuitionPrice({
+      memberPrice: memberResult.data.monthly_price,
+      groupPrice: group.monthly_price,
+      coursePrice: (course as { price: Money } | null)?.price,
+    });
+    const plan = planTuitionPayment(
+      ((ledgerResult.data ?? []) as { id: string; status: string; amount: Money }[]).map((row) => ({
+        id: row.id,
+        status: row.status,
+        amount: Number(row.amount) || 0,
+      })),
+      price,
+      data.amount,
+    );
+    if (plan.error === "no_price") throw new Error("Bu a’zo uchun oylik narx belgilanmagan — avval narxni kiriting.");
+    if (plan.error === "no_amount") throw new Error("Summa 0 dan katta bo‘lishi kerak.");
+    if (plan.error === "over") {
+      throw new Error(
+        `Bu oyning qoldig‘i ${plan.outstanding.toLocaleString("ru-RU")} — undan ko‘pini yozmang. ` +
+          "Oldindan to‘lov uchun boshqa oy tanlang.",
+      );
+    }
+
+    const now = new Date().toISOString();
+    const note = data.note?.trim() || `${group.name} — ${monthLabel(data.period)} oylik`;
+
+    if (plan.settle && plan.openId) {
+      const { error } = await sb
+        .from("payments")
+        .update({ status: "paid", paid_at: now, note, updated_at: now })
+        .eq("id", plan.openId)
+        .eq("business_id", businessId);
+      if (error) throw new Error(error.message);
+    } else if (plan.reduceTo !== null && plan.openId) {
+      const { error } = await sb
+        .from("payments")
+        .update({ amount: plan.reduceTo, updated_at: now })
+        .eq("id", plan.openId)
+        .eq("business_id", businessId);
+      if (error) throw new Error(error.message);
+    }
+
+    if (plan.paidRowAmount > 0) {
+      const { error } = await sb.from("payments").insert({
+        business_id: businessId,
+        customer_id: data.studentId,
+        group_id: data.groupId,
+        period_month: data.period,
+        amount: plan.paidRowAmount,
+        status: "paid",
+        method: data.method,
+        paid_at: now,
+        due_date: lastDayOfMonth(data.period),
+        note,
+        created_by: context.userId,
+      });
+      if (error) throw new Error(error.message);
+    }
+
+    return {
+      collected: plan.collected + data.amount,
+      balance: Math.max(plan.outstanding - Math.round(data.amount), 0),
+      period: data.period,
+    };
   });

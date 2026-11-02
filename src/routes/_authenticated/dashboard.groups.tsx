@@ -6,7 +6,7 @@
  * qo'shilganda davomat ro'yxati va oylik to'lov shu guruh bo'yicha shakllanadi.
  */
 
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, Navigate, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -35,6 +35,7 @@ import {
   type GroupStatus,
   lessonDaysLabel,
   monthKey,
+  monthLabel,
   parseLessonDays,
   seatsLeft,
   tuitionPrice,
@@ -44,9 +45,12 @@ import {
   generateGroupTuition,
   listStudyGroupMembers,
   listStudyGroups,
+  payGroupTuition,
   removeStudyGroupMember,
   saveStudyGroup,
+  setStudyGroupMemberPrice,
 } from "@/lib/groups.functions";
+import { crmLabel, PAYMENT_METHODS } from "@/lib/crm-core";
 import { t } from "@/lib/i18n";
 import { useSectionVisibility } from "@/lib/section-visibility";
 import { useSectionTitle, useTerminology } from "@/lib/terminology";
@@ -780,6 +784,162 @@ function MembersPanel({
     .slice(0, 8);
   const totalDue = (members.data?.members ?? []).reduce((sum, row) => sum + row.balance, 0);
 
+  const pay = useServerFn(payGroupTuition);
+  const changePrice = useServerFn(setStudyGroupMemberPrice);
+  const [panel, setPanel] = useState<{ studentId: string; kind: "pay" | "price" } | null>(null);
+  const [payAmount, setPayAmount] = useState("");
+  const [payMethod, setPayMethod] = useState<string>("cash");
+  const [priceDraft, setPriceDraft] = useState("");
+  const activeRow =
+    (members.data?.members ?? []).find((row) => row.student_id === panel?.studentId) ?? null;
+
+  const payMutation = useMutation({
+    mutationFn: () => {
+      if (!activeRow) throw new Error(t("O‘quvchi topilmadi."));
+      return pay({
+        data: {
+          groupId,
+          studentId: activeRow.student_id,
+          period,
+          amount: Number(payAmount),
+          method: payMethod,
+        },
+      });
+    },
+    onSuccess: (result) => {
+      toast.success(
+        t("{v1} uchun to‘lov yozildi — qoldiq {v0}", {
+          v0: formatMoney(result.balance),
+          v1: monthLabel(period),
+        }),
+      );
+      setPanel(null);
+      invalidate();
+    },
+    onError: (error: unknown) => toast.error(friendlyError(error, t("To‘lov yozilmadi"))),
+  });
+
+  const priceMutation = useMutation({
+    mutationFn: (value: number | null) => {
+      if (!activeRow) throw new Error(t("O‘quvchi topilmadi."));
+      return changePrice({ data: { groupId, studentId: activeRow.student_id, monthlyPrice: value } });
+    },
+    onSuccess: () => {
+      toast.success(t("Narx saqlandi"));
+      setPanel(null);
+      invalidate();
+    },
+    onError: (error: unknown) => toast.error(friendlyError(error, t("Saqlanmadi"))),
+  });
+
+  const openPay = (row: MemberRow) => {
+    setPayAmount(String(row.balance > 0 ? row.balance : row.monthly_price));
+    setPayMethod("cash");
+    setPanel({ studentId: row.student_id, kind: "pay" });
+  };
+
+  const openPrice = (row: MemberRow) => {
+    setPriceDraft(String(row.monthly_price));
+    setPanel({ studentId: row.student_id, kind: "price" });
+  };
+
+  const rowActions = (row: MemberRow) => (
+    <div className="flex shrink-0 items-center justify-end gap-1">
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={row.balance <= 0 || payMutation.isPending}
+        onClick={() => openPay(row)}
+      >
+        <Wallet className="size-4" /> {t("To‘lov")}
+      </Button>
+      <Button variant="ghost" size="sm" onClick={() => openPrice(row)}>
+        {t("Narx")}
+      </Button>
+      <Button
+        variant="ghost"
+        size="sm"
+        disabled={removeMutation.isPending}
+        onClick={() => removeMutation.mutate(row.student_id)}
+      >
+        {t("Chiqarish")}
+      </Button>
+    </div>
+  );
+
+  const panelForm = () =>
+    panel && activeRow ? (
+      panel.kind === "pay" ? (
+        <div className="clay-inset flex flex-wrap items-end gap-2 rounded-2xl p-3">
+          <div className="min-w-40 flex-1">
+            <Label htmlFor="tuition-amount">
+              {t("To‘lov summasi")} — {t("Qoldiq")}: {formatMoney(activeRow.balance)}
+            </Label>
+            <Input
+              id="tuition-amount"
+              type="number"
+              min="0"
+              step="1000"
+              value={payAmount}
+              onChange={(event) => setPayAmount(event.target.value)}
+            />
+          </div>
+          <div className="w-40">
+            <Label htmlFor="tuition-method">{t("To‘lov usuli")}</Label>
+            <Select value={payMethod} onValueChange={setPayMethod}>
+              <SelectTrigger id="tuition-method">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {PAYMENT_METHODS.map((method) => (
+                  <SelectItem key={method} value={method}>
+                    {crmLabel(method)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <Button
+            size="sm"
+            disabled={payMutation.isPending || !(Number(payAmount) > 0)}
+            onClick={() => payMutation.mutate()}
+          >
+            {t("Yozish")}
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => setPanel(null)}>
+            {t("Bekor qilish")}
+          </Button>
+        </div>
+      ) : (
+        <div className="clay-inset flex flex-wrap items-end gap-2 rounded-2xl p-3">
+          <div className="min-w-40 flex-1">
+            <Label htmlFor="member-price">{t("Shaxsiy oylik narx")}</Label>
+            <Input
+              id="member-price"
+              type="number"
+              min="0"
+              step="1000"
+              value={priceDraft}
+              onChange={(event) => setPriceDraft(event.target.value)}
+            />
+          </div>
+          <Button
+            size="sm"
+            disabled={priceMutation.isPending || !(Number(priceDraft) >= 0)}
+            onClick={() => priceMutation.mutate(Math.max(Number(priceDraft) || 0, 0))}
+          >
+            {t("Saqlash")}
+          </Button>
+          <Button size="sm" variant="outline" disabled={priceMutation.isPending} onClick={() => priceMutation.mutate(null)}>
+            {t("Guruh narxiga qaytarish")}
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => setPanel(null)}>
+            {t("Bekor qilish")}
+          </Button>
+        </div>
+      )
+    ) : null;
+
   return (
     <section className="clay-panel grid gap-3 p-4">
       <header className="flex flex-wrap items-center gap-2">
@@ -850,7 +1010,7 @@ function MembersPanel({
           {/* Telefonda oylik/to‘langan/qoldiq ustunlari sig'maydi — a'zo kartochkasi. */}
           <div className="grid gap-2 sm:hidden">
             {(members.data?.members ?? []).map((row: MemberRow) => (
-              <div key={row.student_id} className="clay-inset rounded-2xl p-3">
+              <div key={row.student_id} className="clay-inset space-y-2 rounded-2xl p-3">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="truncate font-medium text-foreground">
@@ -858,22 +1018,16 @@ function MembersPanel({
                     </p>
                     <p className="text-xs text-muted-foreground">{row.phone || "—"}</p>
                   </div>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    disabled={removeMutation.isPending}
-                    onClick={() => removeMutation.mutate(row.student_id)}
-                  >
-                    {t("Chiqarish")}
-                  </Button>
                 </div>
-                <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs tabular-nums text-muted-foreground">
+                <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs tabular-nums text-muted-foreground">
                   <span>{t("Oylik")}: {formatMoney(row.monthly_price)}</span>
                   <span>{t("To‘langan")}: {formatMoney(row.paid_amount)}</span>
                   <span className={row.balance > 0 ? "font-medium text-destructive" : undefined}>
                     {t("Qoldiq")}: {formatMoney(row.balance)}
                   </span>
                 </div>
+                {rowActions(row)}
+                {panel?.studentId === row.student_id ? panelForm() : null}
               </div>
             ))}
           </div>
@@ -891,32 +1045,32 @@ function MembersPanel({
             </thead>
             <tbody className="divide-y divide-border">
               {(members.data?.members ?? []).map((row: MemberRow) => (
-                <tr key={row.student_id}>
-                  <td className="px-2 py-2">
-                    <p className="font-medium text-foreground">{row.full_name || t("Ismsiz")}</p>
-                    <p className="text-xs text-muted-foreground">{row.phone || "—"}</p>
-                  </td>
-                  <td className="px-2 py-2 tabular-nums">{formatMoney(row.monthly_price)}</td>
-                  <td className="px-2 py-2 tabular-nums">{formatMoney(row.paid_amount)}</td>
-                  <td
-                    className={cn(
-                      "px-2 py-2 tabular-nums",
-                      row.balance > 0 ? "font-medium text-destructive" : "text-muted-foreground",
-                    )}
-                  >
-                    {formatMoney(row.balance)}
-                  </td>
-                  <td className="px-2 py-2 text-right">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      disabled={removeMutation.isPending}
-                      onClick={() => removeMutation.mutate(row.student_id)}
+                <Fragment key={row.student_id}>
+                  <tr>
+                    <td className="px-2 py-2">
+                      <p className="font-medium text-foreground">{row.full_name || t("Ismsiz")}</p>
+                      <p className="text-xs text-muted-foreground">{row.phone || "—"}</p>
+                    </td>
+                    <td className="px-2 py-2 tabular-nums">{formatMoney(row.monthly_price)}</td>
+                    <td className="px-2 py-2 tabular-nums">{formatMoney(row.paid_amount)}</td>
+                    <td
+                      className={cn(
+                        "px-2 py-2 tabular-nums",
+                        row.balance > 0 ? "font-medium text-destructive" : "text-muted-foreground",
+                      )}
                     >
-                      {t("Chiqarish")}
-                    </Button>
-                  </td>
-                </tr>
+                      {formatMoney(row.balance)}
+                    </td>
+                    <td className="px-2 py-2 text-right">{rowActions(row)}</td>
+                  </tr>
+                  {panel?.studentId === row.student_id ? (
+                    <tr>
+                      <td colSpan={5} className="px-2 pb-3">
+                        {panelForm()}
+                      </td>
+                    </tr>
+                  ) : null}
+                </Fragment>
               ))}
             </tbody>
           </table>

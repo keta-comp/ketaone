@@ -1756,6 +1756,17 @@ const table: Record<string, string> = {
   "Kechikdi": "Keshikti",
   "Ota-ona yoki mas’ul shaxs": "Ata-ana yaki juwapkershili tulıq",
   "Ro‘yxatdan o‘tgan sana": "Dizimnen ótgen sánesi",
+  "{v1} uchun to‘lov yozildi — qoldiq {v0}": "{v1} ushın tólew jazıldı — qaldıq {v0}",
+  "O‘quvchi topilmadi.": "Oqıwshı tabılmadı.",
+  "To‘lov yozilmadi": "Tólew jazılǵan joq",
+  "Narx saqlandi": "Baha saqlandı",
+  "To‘lov summasi": "Tólew summası",
+  "Qoldiq": "Qaldıq",
+  "To‘lov usuli": "Tólew usılı",
+  "Yozish": "Jazıw",
+  "Shaxsiy oylik narx": "Jeke oylıq bahası",
+  "Guruh narxiga qaytarish": "Topar bahasına qaytarıw",
+  "Chiqarish": "Shıǵarıw",
 };
 
 export default table;
