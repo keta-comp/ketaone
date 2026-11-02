@@ -1,7 +1,13 @@
 // @ts-nocheck
 import { describe, expect, test } from "bun:test";
 
-import { attendanceDayCounts, enrolledStudentCount, tuitionTotals } from "./education";
+import {
+  attendanceDayCounts,
+  attendanceRate,
+  enrolledStudentCount,
+  studentMonthStatus,
+  tuitionTotals,
+} from "./education";
 import { hasLessonOn, isoWeekday } from "./groups";
 
 describe("oylik to‘lov aylanmasi", () => {
@@ -104,5 +110,31 @@ describe("bugungi dars kunlari", () => {
     // Cheklov kunlari o‘zida ham dars bor.
     expect(hasLessonOn({ ...group, starts_on: "2026-11-02" }, "2026-11-02", 1)).toBe(true);
     expect(hasLessonOn({ ...group, ends_on: "2026-11-02" }, "2026-11-02", 1)).toBe(true);
+  });
+});
+
+describe("o‘quvchi profilining hisob-kitobi", () => {
+  test("davomat fo‘izi keldi + kechikdi bo‘yicha, sababli ham qatnagan", () => {
+    expect(attendanceRate({ present: 3, late: 1, absent: 2, excused: 0 })).toBe(67);
+    expect(attendanceRate({ present: 4, late: 1, absent: 0, excused: 0 })).toBe(100);
+  });
+
+  test("belgisi yo‘q o‘quvchida davomat 0 — «kelgan» deb ko‘rsatish xato", () => {
+    expect(attendanceRate({ present: 0, late: 0, absent: 0, excused: 0 })).toBe(0);
+  });
+
+  test("oylik qoldiq narxdan yig‘ilganni ayiradi", () => {
+    const status = studentMonthStatus([{ status: "partial", amount: "70000" }], 100_000);
+    expect(status).toEqual({ paid: 70_000, balance: 30_000, invoiced: true });
+  });
+
+  test("ortiqcha to‘lov qo‘shni oy qarzin yopmaydi", () => {
+    const status = studentMonthStatus([{ status: "paid", amount: 150_000 }], 100_000);
+    expect(status.balance).toBe(0);
+    expect(status.paid).toBe(150_000);
+  });
+
+  test("oylik hisoblanmagan o‘quvchida «invoiced» false", () => {
+    expect(studentMonthStatus([], 90_000)).toEqual({ paid: 0, balance: 90_000, invoiced: false });
   });
 });

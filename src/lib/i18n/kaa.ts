@@ -1726,13 +1726,36 @@ const table: Record<string, string> = {
   "Davomat belgilari: ": "Davomat belgileri: ",
   "keldi": "keldi",
   "kechikdi": "kechikti",
-  "kelmadi": "kelmedi",
   "sababli": "sebepli",
   "Bugun dars kunlari rejalashtirilmagan — guruhda dars kunlarini belgilang.":
     "Búgin sabaq kúnleri belgilengen emes — guruhta sabaq kúnlerin belgileń.",
   "O‘qituvisiz": "Uqıtıwshısız",
   "{v0} ta o‘quvchi": "{v0} oqıwshı",
   "A’zolar": "Músheler",
+  "O‘qish": "Oqıw",
+  "Guruhlari": "Toparları",
+  "Shu oy to‘langan": "Bul ayda tóleniwi",
+  "Shu oy qoldig‘i": "Bul ayda qaldıǵı",
+  "Guruhlar va kurslar": "Toparlar hám kurslar",
+  "Barcha guruhlar": "Barlıq toparlar",
+  "O‘quvchi hali birortada guruhga qo‘shilmagan — Guruhlar bo‘limidan a’zo qiling.":
+    "Oqıwshı házirde bir toparǵa qosılǵan emes — «Toparlar» bóliminen qosıń.",
+  "Kurs tanlanmagan": "Kurs tanlanǵan emes",
+  "Dars kunlari belgilanmagan": "Sabaq kúnleri belgilengen emes",
+  "Guruhga qo‘shilgan": "Toparǵa qosılǵan",
+  "Yig‘ilgan: {v0} • Qoldiq: {v1}": "Jıınaǵan: {v0} • Qaldıq: {v1}",
+  "To‘lov yozuvlari yo‘q. Guruh oyliklarini To‘lovlar bo‘limidan yozing.":
+    "Tólew jazbaları joq — topar oyliklerin «Tólewler» bóliminen jazıń.",
+  "Oy ko‘rsatilmagan": "Ay kórsetilgen emes",
+  "Guruh ko‘rsatilmagan": "Topar kórsetilgen emes",
+  "Davomat tarixi": "Davomat tariyxı",
+  "Belgilangan: {v0}": "Belgilengen: {v0}",
+  "Davomatni ochish": "Davomattı ashıw",
+  "Hozircha davomat belgilari yo‘q.": "Házirde davomat belgileri joq.",
+  "Izoh yo‘q": "Izoh joq",
+  "Kechikdi": "Keshikti",
+  "Ota-ona yoki mas’ul shaxs": "Ata-ana yaki juwapkershili tulıq",
+  "Ro‘yxatdan o‘tgan sana": "Dizimnen ótgen sánesi",
 };
 
 export default table;

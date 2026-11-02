@@ -1726,13 +1726,36 @@ const table: Record<string, string> = {
   "Davomat belgilari: ": "Attendance marks: ",
   "keldi": "present",
   "kechikdi": "late",
-  "kelmadi": "absent",
   "sababli": "excused",
   "Bugun dars kunlari rejalashtirilmagan — guruhda dars kunlarini belgilang.":
     "No lesson is scheduled for today — set the lesson days in the group.",
   "O‘qituvisiz": "No teacher assigned",
   "{v0} ta o‘quvchi": "{v0} students",
   "A’zolar": "Members",
+  "O‘qish": "Study",
+  "Guruhlari": "Groups",
+  "Shu oy to‘langan": "Paid this month",
+  "Shu oy qoldig‘i": "Balance this month",
+  "Guruhlar va kurslar": "Groups and courses",
+  "Barcha guruhlar": "All groups",
+  "O‘quvchi hali birortada guruhga qo‘shilmagan — Guruhlar bo‘limidan a’zo qiling.":
+    "This student has not joined a group yet — add them in the Groups section.",
+  "Kurs tanlanmagan": "No course selected",
+  "Dars kunlari belgilanmagan": "No lesson days set",
+  "Guruhga qo‘shilgan": "Joined",
+  "Yig‘ilgan: {v0} • Qoldiq: {v1}": "Collected: {v0} • Outstanding: {v1}",
+  "To‘lov yozuvlari yo‘q. Guruh oyliklarini To‘lovlar bo‘limidan yozing.":
+    "No tuition records yet — post group monthly fees in the Payments section.",
+  "Oy ko‘rsatilmagan": "No month recorded",
+  "Guruh ko‘rsatilmagan": "No group recorded",
+  "Davomat tarixi": "Attendance history",
+  "Belgilangan: {v0}": "Marked: {v0}",
+  "Davomatni ochish": "Open attendance",
+  "Hozircha davomat belgilari yo‘q.": "No attendance marks yet.",
+  "Izoh yo‘q": "No note",
+  "Kechikdi": "Late",
+  "Ota-ona yoki mas’ul shaxs": "Parent or responsible person",
+  "Ro‘yxatdan o‘tgan sana": "Enrolment date",
 };
 
 export default table;

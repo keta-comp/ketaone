@@ -9,6 +9,7 @@ import { ErrorState, LoadingState, StatCard, StatusBadge } from "@/components/ap
 import { CustomerDialog, PaymentDialog, TaskDialog } from "@/components/app/crm-dialogs";
 import { DentalChart, useOdontogrammaEnabled } from "@/components/app/DentalChart";
 import { PatientDocuments } from "@/components/app/PatientDocuments";
+import { StudentStudy } from "@/components/app/StudentStudy";
 import { TreatmentPlan } from "@/components/app/TreatmentPlan";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -26,7 +27,13 @@ import {
 import { formatMoney } from "@/lib/types";
 import { useSectionVisibility } from "@/lib/section-visibility";
 import { useTerminology } from "@/lib/terminology";
-import { medicalCardModuleKey, medicalDocumentModuleKey, medicalPlanModuleKey, menuForPreset } from "@/lib/presets";
+import {
+  isEducationPreset,
+  medicalCardModuleKey,
+  medicalDocumentModuleKey,
+  medicalPlanModuleKey,
+  menuForPreset,
+} from "@/lib/presets";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/friendly-error";
 
@@ -69,6 +76,9 @@ function CustomerProfile() {
   const planKey = medicalPlanModuleKey(presetId);
   // Hujjatlar ro'yxati ham shu kalitdan: stomatologiyada «rentgen», klinikada «hujjatlar».
   const docKey = medicalDocumentModuleKey(presetId);
+  // O‘qish bo‘limi faqat o‘quv markazida ochiladi: guruh, davomat va oylik
+  // yozuvlari shu sohaning jadvallarida yuritiladi.
+  const isEducation = isEducationPreset(presetId);
   const documents = docKey
     ? documentsForPatient(
         (linked.data ?? []).filter((row) => row.moduleKey === docKey),
@@ -280,12 +290,25 @@ function CustomerProfile() {
           {docKey ? (
             <TabsTrigger value="docs">{t("Hujjatlar (")}{documents.length})</TabsTrigger>
           ) : null}
+          {isEducation ? <TabsTrigger value="study">{t("O‘qish")}</TabsTrigger> : null}
           <TabsTrigger value="linked">{t("Sohaviy yozuvlar")} ({linked.data?.length ?? 0})</TabsTrigger>
           <TabsTrigger value="activity">{t("Tarix")}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="overview" className="clay-panel mt-3 space-y-3 p-5">
-          <Field label={t("Izoh")} value={customer.notes || "—"} />
+          {/* O‘quv markazida «Izoh» maydoni ota-ona/mas’ul shaxs ma’lumoti sifatida
+              to‘ldiriladi (mijoz formasi shu savolni beradi), shuning uchun profil
+              ham shu maydonni shu nomda ko‘rsatadi. */}
+          <Field
+            label={isEducation ? t("Ota-ona yoki mas’ul shaxs") : t("Izoh")}
+            value={customer.notes || "—"}
+          />
+          {isEducation ? (
+            <Field
+              label={t("Ro‘yxatdan o‘tgan sana")}
+              value={new Date(customer.created_at).toLocaleDateString("uz-UZ")}
+            />
+          ) : null}
           <Field
             label={t("Oxirgi aloqa")}
             value={
@@ -471,6 +494,12 @@ function CustomerProfile() {
               patientName={customer.full_name ?? ""}
               moduleKey={docKey}
             />
+          </TabsContent>
+        ) : null}
+
+        {isEducation ? (
+          <TabsContent value="study" className="mt-3">
+            <StudentStudy customerId={id} />
           </TabsContent>
         ) : null}
 

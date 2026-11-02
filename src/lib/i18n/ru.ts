@@ -1726,13 +1726,36 @@ const table: Record<string, string> = {
   "Davomat belgilari: ": "Отметки посещаемости: ",
   "keldi": "пришёл",
   "kechikdi": "опоздал",
-  "kelmadi": "не пришёл",
   "sababli": "уважительно",
   "Bugun dars kunlari rejalashtirilmagan — guruhda dars kunlarini belgilang.":
     "На сегодня занятия не запланированы — укажите дни занятий в группе.",
   "O‘qituvisiz": "Без преподавателя",
   "{v0} ta o‘quvchi": "{v0} учеников",
   "A’zolar": "Участники",
+  "O‘qish": "Обучение",
+  "Guruhlari": "Группы",
+  "Shu oy to‘langan": "Оплачено за месяц",
+  "Shu oy qoldig‘i": "Остаток за месяц",
+  "Guruhlar va kurslar": "Группы и курсы",
+  "Barcha guruhlar": "Все группы",
+  "O‘quvchi hali birortada guruhga qo‘shilmagan — Guruhlar bo‘limidan a’zo qiling.":
+    "Ученик ещё не закреплён ни за одной группой — добавьте его в разделе «Группы».",
+  "Kurs tanlanmagan": "Курс не выбран",
+  "Dars kunlari belgilanmagan": "Дни занятий не указаны",
+  "Guruhga qo‘shilgan": "Добавлен",
+  "Yig‘ilgan: {v0} • Qoldiq: {v1}": "Собрано: {v0} • Долг: {v1}",
+  "To‘lov yozuvlari yo‘q. Guruh oyliklarini To‘lovlar bo‘limidan yozing.":
+    "Записей об оплате нет — месячные взносы оформляйте в разделе «Оплаты».",
+  "Oy ko‘rsatilmagan": "Месяц не указан",
+  "Guruh ko‘rsatilmagan": "Группа не указана",
+  "Davomat tarixi": "История посещаемости",
+  "Belgilangan: {v0}": "Отмечено: {v0}",
+  "Davomatni ochish": "Открыть посещаемость",
+  "Hozircha davomat belgilari yo‘q.": "Отметок посещаемости пока нет.",
+  "Izoh yo‘q": "Без примечания",
+  "Kechikdi": "Опоздал",
+  "Ota-ona yoki mas’ul shaxs": "Родитель или ответственное лицо",
+  "Ro‘yxatdan o‘tgan sana": "Дата зачисления",
 };
 
 export default table;

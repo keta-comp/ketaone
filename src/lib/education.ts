@@ -70,3 +70,29 @@ export function attendanceDayCounts(rows: AttendanceDayRow[]): AttendanceDayCoun
   }
   return counts;
 }
+
+/**
+ * Davomat fo'izi: kelgan + kechikkan qatorlarning belgilangan qatorlarga nisbati.
+ * Belgisi yo'q o'quvchida 0 qaytadi — "barchasiga kelgan" deb ko'rsatish xato.
+ */
+export function attendanceRate(counts: AttendanceDayCounts): number {
+  const marked = counts.present + counts.absent + counts.late + counts.excused;
+  if (!marked) return 0;
+  return Math.round(((counts.present + counts.late) / marked) * 100);
+}
+
+export type StudentMonthStatus = { paid: number; balance: number; invoiced: boolean };
+
+/**
+ * O‘quvchining bir guruhdagi shu oy holati: oylik hisoblanganmi, qancha yig‘ilgan
+ * va qancha qoldiq. Qoldiq narxdan yig‘ilganni ayiradi, lekin nolga tushiriladi —
+ * ortiqcha to‘lov boshqa oyning qarzin yopmaydi.
+ */
+export function studentMonthStatus(rows: TuitionRow[], price: number): StudentMonthStatus {
+  const totals = tuitionTotals(rows);
+  return {
+    paid: totals.collected,
+    balance: Math.max(price - totals.collected, 0),
+    invoiced: totals.collected + totals.debt > 0,
+  };
+}

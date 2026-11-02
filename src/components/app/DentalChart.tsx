@@ -509,7 +509,7 @@ export function DentalChart({
 }
 
 /** Kichik ko'rsatkich kartochkasi — odontogramma va davolash rejasida bir xil. */
-export function Metric({ label, value, tone }: { label: string; value: string; tone?: "alert" }) {
+export function Metric({ label, value, tone }: { label: string; value: string; tone?: "alert" | undefined }) {
   return (
     <div className="clay-inset rounded-2xl px-4 py-3">
       <p className="text-xs uppercase tracking-wide text-muted-foreground">{label}</p>
