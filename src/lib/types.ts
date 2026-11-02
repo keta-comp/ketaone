@@ -74,6 +74,15 @@ export function formatMoney(value: number | string | null | undefined, currency 
   return `${new Intl.NumberFormat("en-US").format(Math.round(n))} ${currency}`;
 }
 
+/**
+ * CRM pul maydonlari erkin matn — "1 200 000" ham, "250000" ham bir xil summa.
+ * Manfiy va o'qib bo'lmagan yozuvlar nol: hisob-kitob chala qator tufayli buzilmasin.
+ */
+export function moneyValue(value: unknown): number {
+  const parsed = Number.parseFloat(String(value ?? "").replace(/\s/g, ""));
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+}
+
 export function stockState(stock: number, reserved: number, threshold: number) {
   const free = stock - reserved;
   if (free <= 0) return "out_of_stock" as const;

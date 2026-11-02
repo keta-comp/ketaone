@@ -17,6 +17,7 @@ import { invalidateCrmAgentContext } from "./crm-config.server";
 import {
   backedTableOf,
   deleteBackedRecord,
+  differenceSumOfRows,
   listBackedRecords,
   saveBackedRecord,
   backedWidgetValue,
@@ -37,6 +38,7 @@ import {
   type PresetDefaults,
 } from "./presets";
 import { can, type MemberRole } from "./roles";
+import { moneyValue } from "./types";
 import { logAiUsage, logAudit } from "./audit.server";
 import { requireBusinessId } from "./tenant.server";
 
@@ -198,6 +200,7 @@ function normalizeWidget(raw: unknown, fallbackKey: string): CrmWidget | null {
     "module_count",
     "module_count_today",
     "field_sum",
+    "field_difference",
     "legacy_today_revenue",
     "legacy_today_orders",
     "legacy_today_leads",
@@ -212,6 +215,7 @@ function normalizeWidget(raw: unknown, fallbackKey: string): CrmWidget | null {
   };
   if (typeof r["moduleKey"] === "string") widget.moduleKey = r["moduleKey"];
   if (typeof r["fieldKey"] === "string") widget.fieldKey = r["fieldKey"];
+  if (typeof r["minusKey"] === "string") widget.minusKey = r["minusKey"];
   if (r["where"] && typeof r["where"] === "object") {
     const w = r["where"] as Record<string, unknown>;
     if (typeof w["field"] === "string" && typeof w["value"] === "string") {
@@ -1031,13 +1035,17 @@ export const getWidgetStats = createServerFn({ method: "GET" })
           if (
             widget.kind === "module_count" ||
             widget.kind === "module_count_today" ||
-            widget.kind === "field_sum"
+            widget.kind === "field_sum" ||
+            widget.kind === "field_difference"
           ) {
             if (!widget.moduleKey) return;
+            const jsonbValue = widget.kind === "field_sum" || widget.kind === "field_difference";
             const linkedModule = cfg.modules.find((m) => m.key === widget.moduleKey);
             if (linkedModule) {
               const table = widgetTableOf(linkedModule);
-              if (table) {
+              // Qoldiq hisobi ikki jsonb maydonni taqqasiga o'qiydi — yadro jadvalida
+              // bunday juftlik yo'q, shuning uchun field_difference shu yerda to'xtaydi.
+              if (table && widget.kind !== "field_difference") {
                 stats[widget.key] = await backedWidgetValue(sb, businessId, linkedModule, widget.kind, {
                   where: widget.where,
                   todayStart: todayStart.toISOString(),
@@ -1047,7 +1055,7 @@ export const getWidgetStats = createServerFn({ method: "GET" })
               }
             }
             const linkedTable = linkedModule?.link ? LINKED_COUNT_TABLE[linkedModule.link] : undefined;
-            if (linkedTable && widget.kind !== "field_sum") {
+            if (linkedTable && !jsonbValue) {
               let linkedQuery = sb.from(linkedTable).select("id").eq("business_id", businessId);
               if (widget.kind === "module_count_today") {
                 linkedQuery = linkedQuery.gte("created_at", todayStart.toISOString());
@@ -1057,18 +1065,19 @@ export const getWidgetStats = createServerFn({ method: "GET" })
               stats[widget.key] = linkedRows?.length ?? 0;
               return;
             }
-            let query = sb.from("crm_records").select(widget.kind === "field_sum" ? "data" : "id");
-            if (widget.kind === "field_sum") query = query.limit(1000);
+            let query = sb.from("crm_records").select(jsonbValue ? "data" : "id");
+            if (jsonbValue) query = query.limit(1000);
             query = query.eq("business_id", businessId).eq("module_key", widget.moduleKey);
             if (widget.where) query = query.eq(`data->>${widget.where.field}`, widget.where.value);
             if (widget.kind === "module_count_today") query = query.gte("created_at", todayStart.toISOString());
             const { data: rows, error } = await query;
             if (error) return;
-            if (widget.kind === "field_sum") {
-              const sum = (rows as { data: Record<string, unknown> }[]).reduce((acc, r) => {
-                const v = Number(r.data?.[widget.fieldKey ?? ""]);
-                return Number.isFinite(v) ? acc + v : acc;
-              }, 0);
+            const jsonbRows = (rows ?? []) as { data: Record<string, unknown> | null }[];
+            if (widget.kind === "field_difference") {
+              stats[widget.key] =
+                Math.round(differenceSumOfRows(jsonbRows, widget.fieldKey ?? "", widget.minusKey ?? "") * 100) / 100;
+            } else if (widget.kind === "field_sum") {
+              const sum = jsonbRows.reduce((acc, r) => acc + moneyValue(r.data?.[widget.fieldKey ?? ""]), 0);
               stats[widget.key] = Math.round(sum * 100) / 100;
             } else {
               stats[widget.key] = rows?.length ?? 0;

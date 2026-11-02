@@ -1382,6 +1382,8 @@ const table: Record<string, string> = {
   "Rejalashtirilgan tugash": "Rejelestirilgen tamamlanıw",
   "Rejadagi davolashlar": "Rejedegi dawlawlar",
   "Davom etayotgan davolashlar": "Dawam etip atırǵan dawlawlar",
+  "Yakunlangan davolashlar": "Juwmaqlanǵan dawlawlar",
+  "Davolash qarzdorligi": "Dawlaw qarızdarlıǵı",
   "Sog‘lom": "Saw",
   "Plomba": "Plomba",
   "Kanallar davolangan": "Kanalları dawlanǵan",

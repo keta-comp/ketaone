@@ -9,6 +9,7 @@
  */
 
 import { relationIdKey, type CrmModule } from "./crm-config";
+import { moneyValue } from "./types";
 import {
   DEFAULT_BUSINESS_TZ,
   appointmentEnd,
@@ -551,6 +552,22 @@ export async function backedWidgetValue(
   if (error) return 0;
   if (kind !== "field_sum") return (rows ?? []).length;
   return (rows ?? []).reduce((sum: number, row: any) => sum + Number(row[sumColumn] ?? 0), 0);
+}
+
+/**
+ * Qoldiq summa — narx maydonidan to‘langanini ayirish, har qator uchun nolga tushirilgan
+ * (ortiqcha to'lov boshqa qarzni kamaytirmasin). CRM pul maydonlari erkin matn:
+ * "1 200 000" ham, "250000" ham to‘g‘ri son bo'ladi, chiqib ketgan yozuv nol.
+ */
+export function differenceSumOfRows(
+  rows: { data: Record<string, unknown> | null }[],
+  fromKey: string,
+  minusKey: string,
+): number {
+  return rows.reduce((sum, row) => {
+    const owed = moneyValue(row.data?.[fromKey]);
+    return sum + Math.max(0, owed - moneyValue(row.data?.[minusKey]));
+  }, 0);
 }
 
 /** `where: {holat: "To'lanmagan"}` → status='pending'; xarita bo'lmasa jsonb bo'yicha solinadi. */

@@ -7,6 +7,8 @@
  * chart renders — all pure, so it can be tested without React or Supabase.
  */
 
+import { moneyValue } from "./types";
+
 export const ODONTOGRAMMA_MODULE = "odontogramma";
 
 /** Field keys inside crm_records.data — must match the module definition in crm-config.ts. */
@@ -368,12 +370,6 @@ export interface TreatmentPlanSummary {
   credit: number;
 }
 
-/** CRM money fields are free text — "1 200 000" and "250000" both mean 1200000. */
-function amountValue(value: unknown): number {
-  const parsed = Number.parseFloat(text(value).replace(/\s/g, ""));
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
-}
-
 export function isTreatmentStageDone(stage: string): boolean {
   return TREATMENT_DONE_STAGES.has(stage.trim());
 }
@@ -388,8 +384,8 @@ export function stageStyle(stage: string): string {
 export function toTreatmentStage(row: TreatmentRow): TreatmentStage {
   const data = row.data ?? {};
   const stage = text(data[TREATMENT_FIELD_KEYS.stage]).trim();
-  const price = amountValue(data[TREATMENT_FIELD_KEYS.price]);
-  const paid = amountValue(data[TREATMENT_FIELD_KEYS.paid]);
+  const price = moneyValue(data[TREATMENT_FIELD_KEYS.price]);
+  const paid = moneyValue(data[TREATMENT_FIELD_KEYS.paid]);
   return {
     id: row.id,
     // `xizmat` names the procedure in stomatology, `maqsad` in the clinic preset.

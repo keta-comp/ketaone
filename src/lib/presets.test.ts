@@ -320,6 +320,38 @@ describe("preset registry", () => {
     }
   });
 
+  test("tibbiy ish ekrani qarzdorlikni reja modulidan o'qiydi", () => {
+    const dental = crmConfigForPreset("stomatologiya").dashboardWidgets;
+    expect(dental.find((w) => w.key === "davolash_qarzdorlik")).toMatchObject({
+      kind: "field_difference",
+      moduleKey: "davolash",
+      fieldKey: "narx",
+      minusKey: "tolangan",
+    });
+    expect(dental.find((w) => w.key === "davolash_tugadi")).toMatchObject({
+      kind: "module_count",
+      moduleKey: "davolash",
+      where: { field: "bosqich", value: "Tugadi" },
+    });
+
+    // Klinika bir xil panelni o'z reja moduli bilan ishlatadi.
+    const clinic = crmConfigForPreset("klinika").dashboardWidgets;
+    expect(clinic.find((w) => w.key === "reja_qarzdorlik")).toMatchObject({
+      kind: "field_difference",
+      moduleKey: "davolash_rejasi",
+      fieldKey: "narx",
+      minusKey: "tolangan",
+    });
+
+    // Qoldiq hisobi tibbiy sohalarga xos — boshqa yo'nalishlarda vidjet paydo bo'lmaydi.
+    for (const id of PRESET_IDS) {
+      if (id === "stomatologiya" || id === "klinika") continue;
+      for (const widget of crmConfigForPreset(id).dashboardWidgets) {
+        expect(widget.kind).not.toBe("field_difference");
+      }
+    }
+  });
+
   test("sync proposes only registry parts a stored config predates", () => {
     for (const id of PRESET_IDS) {
       const fresh = attachPresetId(presetForId(id).industryKey, { ...crmConfigForPreset(id), presetId: id });

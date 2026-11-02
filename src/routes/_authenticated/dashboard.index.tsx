@@ -298,7 +298,9 @@ function Overview() {
               key={widget.key}
               label={t(widget.label)}
               value={
-                widget.kind === "legacy_today_revenue" || widget.kind === "field_sum"
+                widget.kind === "legacy_today_revenue" ||
+                widget.kind === "field_sum" ||
+                widget.kind === "field_difference"
                   ? formatMoney(widgetStats.data?.widgets?.[widget.key] ?? 0, currency)
                   : (widgetStats.data?.widgets?.[widget.key] ?? 0)
               }

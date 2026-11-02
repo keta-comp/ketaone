@@ -88,6 +88,8 @@ export interface CrmWidget {
     | "module_count"
     | "module_count_today"
     | "field_sum"
+    /** Bir maydondan ikincisini ayirib, qator bo'yicha nolga tushirib yig'adi (narx − to‘langan). */
+    | "field_difference"
     | "legacy_today_revenue"
     | "legacy_today_orders"
     | "legacy_today_leads"
@@ -95,6 +97,8 @@ export interface CrmWidget {
     | "legacy_handoffs";
   moduleKey?: string;
   fieldKey?: string;
+  /** field_difference uchun ayiriladigan maydon (masalan «tolangan»). */
+  minusKey?: string;
   where?: { field: string; value: string };
 }
 
@@ -319,6 +323,9 @@ const BASE_PRESETS: Record<string, CrmConfigData> = {
       { key: "kutilayotgan_tolov", label: "Kutilayotgan to‘lovlar", kind: "module_count", moduleKey: "tolovlar", where: { field: "holat", value: "To‘lanmagan" } },
       { key: "davolash_rejada", label: "Rejadagi davolashlar", kind: "module_count", moduleKey: "davolash", where: { field: "bosqich", value: "Rejalashtirildi" } },
       { key: "davolash_davom", label: "Davom etayotgan davolashlar", kind: "module_count", moduleKey: "davolash", where: { field: "bosqich", value: "Davom etmoqda" } },
+      { key: "davolash_tugadi", label: "Yakunlangan davolashlar", kind: "module_count", moduleKey: "davolash", where: { field: "bosqich", value: "Tugadi" } },
+      // Qarzdorlik — reja qatorlaridagi narxdan to‘langanini ayirgan qoldiq (har qator nolga tushadi).
+      { key: "davolash_qarzdorlik", label: "Davolash qarzdorligi", kind: "field_difference", moduleKey: "davolash", fieldKey: "narx", minusKey: "tolangan" },
     ],
   }),
 
@@ -764,6 +771,9 @@ const BASE_PRESETS: Record<string, CrmConfigData> = {
         where: { field: "holat", value: "Topshirildi" },
       },
       { key: "bemorlar", label: "Bemorlar", kind: "module_count", moduleKey: "bemorlar" },
+      // Reja paneli bilan bir xil manba: bosqichlar «davolash_rejasi» qatorlarida turadi.
+      { key: "reja_tugadi", label: "Yakunlangan davolashlar", kind: "module_count", moduleKey: "davolash_rejasi", where: { field: "bosqich", value: "Yakunlandi" } },
+      { key: "reja_qarzdorlik", label: "Davolash qarzdorligi", kind: "field_difference", moduleKey: "davolash_rejasi", fieldKey: "narx", minusKey: "tolangan" },
     ],
   }),
 
