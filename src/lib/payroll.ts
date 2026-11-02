@@ -26,11 +26,20 @@ export type StatementInput = {
   bonusAmount?: number;
   advanceAmount?: number;
   deductionAmount?: number;
+  /** Bir dars soati uchun haq va davrdagi o'tilgan soatlar. */
+  hourlyRate?: number;
+  lessonHours?: number;
+  /** Bir o'quvchi uchun oylik haq va davrdagi faol o'quvchilar soni. */
+  perStudentRate?: number;
+  studentCount?: number;
 };
 
 export type StatementTotals = {
   serviceRevenue: number;
   commissionAmount: number;
+  /** Dars soatlari va o'quvchilar soni bo'yicha qo'shimcha haq. */
+  lessonAmount: number;
+  studentAmount: number;
   totalComputed: number;
 };
 
@@ -38,6 +47,9 @@ export type StatementTotals = {
  * Commission is computed per completed appointment: the per-service override on
  * employee_services wins over the payroll_rules percent. Prices are the booking
  * snapshots, so later price changes never rewrite history.
+ *
+ * Soat va o'quvchi bo'yicha haq alohida yig'iladi: `hourlyRate` va
+ * `perStudentRate` nol bo'lsa (eski qoidalar shunday) hisob oldingi kabi qoladi.
  */
 export function computeStatement(input: StatementInput): StatementTotals {
   const overrideByService = new Map(input.overrides.map((o) => [o.service_id, o.commission_percent]));
@@ -54,10 +66,26 @@ export function computeStatement(input: StatementInput): StatementTotals {
   const bonus = input.bonusAmount ?? 0;
   const advance = input.advanceAmount ?? 0;
   const deduction = input.deductionAmount ?? 0;
-  const totalComputed = roundMoney(
-    (input.baseSalary ?? 0) + roundMoney(commissionAmount) + bonus - advance - deduction,
+  const lessonAmount = roundMoney(Math.max(input.hourlyRate ?? 0, 0) * Math.max(input.lessonHours ?? 0, 0));
+  const studentAmount = roundMoney(
+    Math.max(input.perStudentRate ?? 0, 0) * Math.max(input.studentCount ?? 0, 0),
   );
-  return { serviceRevenue: roundMoney(serviceRevenue), commissionAmount: roundMoney(commissionAmount), totalComputed };
+  const totalComputed = roundMoney(
+    (input.baseSalary ?? 0) +
+      roundMoney(commissionAmount) +
+      lessonAmount +
+      studentAmount +
+      bonus -
+      advance -
+      deduction,
+  );
+  return {
+    serviceRevenue: roundMoney(serviceRevenue),
+    commissionAmount: roundMoney(commissionAmount),
+    lessonAmount,
+    studentAmount,
+    totalComputed,
+  };
 }
 
 /* --------------------------- teacher tuition base --------------------------- */
@@ -75,7 +103,23 @@ export type TuitionPayment = {
 
 export type TuitionWindow = { from: string; to: string; firstMonth: string; lastMonth: string };
 
-export type GroupTuition = { id: string; name: string; collected: number; planned: number };
+/**
+ * Guruhning davrdagi dars yuklamasi. `heldDays` — davomat belgilangan kunlar
+ * (dars haqiqatda o'tgani shundan ko'rinadi), `scheduledDays` — jadvaldagi kunlar
+ * soni. Belgilanmagan guruhlar rejadagi kunlar bilan hisoblanadi va `basis`
+ * shuni ko'rsatadi, agar xodim davomat yuritmasa haq yo'qolib qolmasin.
+ */
+export type GroupLessons = {
+  group_id: string;
+  heldDays: number;
+  scheduledDays: number;
+  durationMinutes: number;
+  students: number;
+};
+
+export type GroupLessonLoad = { lessons: number; hours: number; students: number; basis: "held" | "planned" };
+
+export type GroupTuition = GroupLessonLoad & { id: string; name: string; collected: number; planned: number };
 
 export type TuitionSummary = {
   /** One commission row per collected payment, keyed to the group's course. */
@@ -83,7 +127,31 @@ export type TuitionSummary = {
   groups: GroupTuition[];
   collected: number;
   planned: number;
+  /** Soat bo'yicha haq bazasi — bitta o'quvchi ikki guruhda bo'lsa ikkinchi
+   * guruh uchun ham hisoblanadi, chunki haq guruh bo'yicha to'lanadi. */
+  hours: number;
+  lessons: number;
+  students: number;
 };
+
+/** Dars sonidan soat: 90 daqiqalik 4 dars = 6 soat, teginishlar 2 xonagacha. */
+export function lessonHours(lessons: number, durationMinutes: number): number {
+  const count = Math.max(Number(lessons) || 0, 0);
+  const minutes = Math.max(Number(durationMinutes) || 0, 0);
+  return roundMoney((count * minutes) / 60);
+}
+
+export function groupLessonLoad(row: GroupLessons): GroupLessonLoad {
+  const held = Math.max(Number(row.heldDays) || 0, 0);
+  const scheduled = Math.max(Number(row.scheduledDays) || 0, 0);
+  const lessons = held > 0 ? held : scheduled;
+  return {
+    lessons,
+    hours: lessonHours(lessons, row.durationMinutes),
+    students: Math.max(Number(row.students) || 0, 0),
+    basis: held > 0 ? "held" : "planned",
+  };
+}
 
 export function tuitionWindow(periodStart: string, periodEnd: string): TuitionWindow {
   const bounds = dateBoundsIso(periodStart, periodEnd);
@@ -106,9 +174,11 @@ export function summariseTuition(
   groups: TaughtGroup[],
   payments: TuitionPayment[],
   window: TuitionWindow,
+  lessonRows: GroupLessons[] = [],
 ): TuitionSummary {
   const courseByGroup = new Map(groups.map((group) => [group.id, group.course_id]));
   const totals = new Map(groups.map((group) => [group.id, { collected: 0, planned: 0 }]));
+  const loadByGroup = new Map(lessonRows.map((row) => [row.group_id, groupLessonLoad(row)]));
   const rows: RevenueRow[] = [];
   const fromMs = Date.parse(window.from);
   const toMs = Date.parse(window.to);
@@ -133,17 +203,24 @@ export function summariseTuition(
     if (month >= window.firstMonth && month <= window.lastMonth) entry.planned += amount;
   }
 
-  const summary: GroupTuition[] = groups.map((group) => ({
-    id: group.id,
-    name: group.name,
-    collected: totals.get(group.id)?.collected ?? 0,
-    planned: totals.get(group.id)?.planned ?? 0,
-  }));
+  const summary: GroupTuition[] = groups.map((group) => {
+    const load = loadByGroup.get(group.id) ?? { lessons: 0, hours: 0, students: 0, basis: "planned" as const };
+    return {
+      id: group.id,
+      name: group.name,
+      collected: totals.get(group.id)?.collected ?? 0,
+      planned: totals.get(group.id)?.planned ?? 0,
+      ...load,
+    };
+  });
   return {
     rows,
     groups: summary,
     collected: summary.reduce((sum, group) => sum + group.collected, 0),
     planned: summary.reduce((sum, group) => sum + group.planned, 0),
+    lessons: summary.reduce((sum, group) => sum + group.lessons, 0),
+    hours: roundMoney(summary.reduce((sum, group) => sum + group.hours, 0)),
+    students: summary.reduce((sum, group) => sum + group.students, 0),
   };
 }
 

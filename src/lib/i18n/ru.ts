@@ -1797,6 +1797,23 @@ const table: Record<string, string> = {
   "Belgi yo‘q": "Нет отметок",
   "Ismsiz": "Без имени",
   "Va yana {v0} o‘quvchi — eng past davomat birinchi ko‘rsatilgan.": "И ещё {v0} учеников — в начале те, у кого посещаемость ниже.",
+  "Maosh plus komissiya: bajarilgan xizmatlar va o'z guruhlarining to'langan oyliklari asosida. Bu buxgalteriya yoki soliq maslahati emas.": "Оклад плюс комиссия: на основании оказанных услуг и собранных платежей его групп. Это не бухгалтерская или налоговая консультация.",
+  "Guruh oyliklari": "Платежи групп",
+  "Jami to'langan": "Всего собрано",
+  "Komissiya faqat to'langan oyliklardan hisoblanadi; kutilayotgan to'lovlar hisobga kirmaydi.": "Комиссия считается только с собранных платежей; ожидаемые оплаты не учитываются.",
+  "Bu foiz xodimning bajarilgan xizmatlariga va o'qitadigan guruhlarining to'langan oyliklariga qo'llanadi.": "Этот процент применяется к оказанным сотрудником услугам и к платежам, собранным с его групп.",
+  "Dars soati uchun haq": "Оплата за час занятия",
+  "Bir o'quvchi uchun haq": "Оплата за одного ученика",
+  "soatiga": "за час",
+  "o'quvchiga": "за ученика",
+  "Dars soatlari": "Часы занятий",
+  "O'quvchilar soni": "Число учеников",
+  "O'quvchilar": "Ученики",
+  "dars": "занятий",
+  "soat": "часов",
+  "jadval bo'yicha": "по расписанию",
+  "o'quvchi": "учеников",
+  "Dars soati: o'tilgan darslar soni (davomat belgilangan kunlar; belgi bo'lmasa jadval kunlari) × kurs davomiyligi. Bir o'quvchi: guruhdagi faol o'quvchilar soni. Uchala baza qo'shib hisoblanadi.": "Час занятия: число проведённых занятий (дни с отмеченной посещаемостью; если отметок нет — дни по расписанию) × длительность курса. За ученика: число активных учеников в группе. Все три базы суммируются.",
 };
 
 export default table;

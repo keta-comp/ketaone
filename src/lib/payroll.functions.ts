@@ -13,10 +13,12 @@ import {
   roundMoney,
   summariseTuition,
   tuitionWindow,
+  type GroupLessons,
   type TaughtGroup,
   type TuitionPayment,
   type TuitionSummary,
 } from "./payroll";
+import { lessonDatesInRange } from "./groups";
 
 type Client = DbClient;
 
@@ -56,9 +58,35 @@ async function requirePayrollAdmin(supabase: Client): Promise<string> {
 }
 
 /**
- * O'qituvchi sinfning o'zi: uning guruhlariga yozilgan oyliklar.
- * `pending` qatorlari bazaga kirmaydi, faqat reja sifatida qaytariladi.
+ * O'qituvchi sinfning o'zi: uning guruhlariga yozilgan oyliklar, dars yuklamasi
+ * va faol o'quvchilari. `pending` qatorlari bazaga kirmaydi, faqat reja sifatida
+ * qaytariladi.
+ *
+ * Darslar ikki manbadan sanaladi: davomat belgisi tushgan kunlar — dars haqiqatda
+ * o'tgani shundan ko'rinadi — va guruh jadvalidagi kunlar. Birinchi manba bo'sh
+ * bo'lsa ikkinchisi ishlaydi, aks holda davomat yuritmaydigan guruhning haqi
+ * nolga tushib qoladi.
  */
+type TeacherGroup = TaughtGroup & {
+  name: string;
+  status: string;
+  lesson_days: string | null;
+  starts_on: string | null;
+  ends_on: string | null;
+};
+
+const EMPTY_TUITION: TuitionSummary = {
+  rows: [],
+  groups: [],
+  collected: 0,
+  planned: 0,
+  lessons: 0,
+  hours: 0,
+  students: 0,
+};
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 async function teacherTuition(
   supabase: Client,
   businessId: string,
@@ -68,36 +96,93 @@ async function teacherTuition(
 ): Promise<TuitionSummary> {
   // Xodim tanlanmagan holatda ("none"/bo'sh) so'rovni bazaga yubormaymiz:
   // uuid ustuniga matn berilsa Postgres 22P02 bilan chetlab ketadi.
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(employeeId)) {
-    return { rows: [], groups: [], collected: 0, planned: 0 };
-  }
+  if (!UUID.test(employeeId)) return EMPTY_TUITION;
   const { data: groupRows, error } = await supabase
     .from("study_groups")
-    .select("id, name, course_id")
+    .select("id, name, course_id, status, lesson_days, starts_on, ends_on")
     .eq("business_id", businessId)
     .eq("teacher_id", employeeId)
     .order("name");
   if (error) throw new Error(error.message);
-  const groups = (groupRows ?? []) as unknown as TaughtGroup[];
-  if (!groups.length) return { rows: [], groups: [], collected: 0, planned: 0 };
+  const groups = (groupRows ?? []) as unknown as TeacherGroup[];
+  if (!groups.length) return EMPTY_TUITION;
 
-  const paymentRows = await fetchAll(() =>
+  const groupIds = groups.map((group) => group.id);
+  const groupNames = groups.map((group) => group.name);
+  const courseIds = [...new Set(groups.map((group) => group.course_id).filter((id): id is string => !!id))];
+
+  const [paymentRows, marksResult, membersResult, coursesResult] = await Promise.all([
+    fetchAll(() =>
+      supabase
+        .from("payments")
+        .select("group_id, amount, status, paid_at, created_at, period_month")
+        .eq("business_id", businessId)
+        .in("group_id", groupIds)
+        .in("status", ["paid", "partial", "pending"])
+        .order("id"),
+    ),
     supabase
-      .from("payments")
-      .select("group_id, amount, status, paid_at, created_at, period_month")
+      .from("attendance")
+      .select("group_name, lesson_date")
       .eq("business_id", businessId)
-      .in(
-        "group_id",
-        groups.map((group) => group.id),
-      )
-      .in("status", ["paid", "partial", "pending"])
-      .order("id"),
+      .in("group_name", groupNames)
+      .gte("lesson_date", periodStart)
+      .lte("lesson_date", periodEnd)
+      .limit(20_000),
+    supabase
+      .from("group_members")
+      .select("group_id, student_id")
+      .eq("business_id", businessId)
+      .in("group_id", groupIds)
+      .eq("status", "active")
+      .limit(5000),
+    courseIds.length
+      ? supabase
+          .from("services")
+          .select("id, duration_minutes")
+          .eq("business_id", businessId)
+          .in("id", courseIds)
+          .limit(200)
+      : Promise.resolve({ data: [] as { id: string; duration_minutes: number }[], error: null }),
+  ]);
+  if (marksResult.error) throw new Error(marksResult.error.message);
+  if (membersResult.error) throw new Error(membersResult.error.message);
+  if (coursesResult.error) throw new Error(coursesResult.error.message);
+
+  // Eski belgilar `group_name` ustunida yuritiladi va guruh nomi biznes ichida
+  // unikal — shuning uchun sanash nom bo'yicha qilinadi.
+  const heldDays = new Map<string, Set<string>>();
+  for (const mark of (marksResult.data ?? []) as { group_name: string; lesson_date: string }[]) {
+    const bucket = heldDays.get(mark.group_name) ?? new Set<string>();
+    bucket.add(mark.lesson_date);
+    heldDays.set(mark.group_name, bucket);
+  }
+  const students = new Map<string, Set<string>>();
+  for (const member of (membersResult.data ?? []) as { group_id: string; student_id: string }[]) {
+    const bucket = students.get(member.group_id) ?? new Set<string>();
+    bucket.add(member.student_id);
+    students.set(member.group_id, bucket);
+  }
+  const duration = new Map(
+    ((coursesResult.data ?? []) as { id: string; duration_minutes: number | string }[]).map((course) => [
+      course.id,
+      Math.max(Number(course.duration_minutes) || 0, 0),
+    ]),
   );
+
+  const lessonRows: GroupLessons[] = groups.map((group) => ({
+    group_id: group.id,
+    heldDays: heldDays.get(group.name)?.size ?? 0,
+    scheduledDays: lessonDatesInRange(group, periodStart, periodEnd).length,
+    durationMinutes: group.course_id ? (duration.get(group.course_id) ?? 0) : 0,
+    students: students.get(group.id)?.size ?? 0,
+  }));
 
   return summariseTuition(
     groups,
     paymentRows as TuitionPayment[],
     tuitionWindow(periodStart, periodEnd),
+    lessonRows,
   );
 }
 
@@ -126,6 +211,10 @@ export const savePayrollRule = createServerFn({ method: "POST" })
         employee_id: z.string(),
         base_salary: z.number().nonnegative(),
         commission_percent: z.number().min(0).max(100),
+        /** Bir dars soati uchun haq (o'quv markazlari). */
+        hourly_rate: z.number().nonnegative().optional(),
+        /** Bir faol o'quvchi uchun oyiga haq (o'quv markazlari). */
+        per_student_rate: z.number().nonnegative().optional(),
       })
       .parse(input),
   )
@@ -143,6 +232,8 @@ export const savePayrollRule = createServerFn({ method: "POST" })
     const row = {
       base_salary: data.base_salary,
       commission_percent: data.commission_percent,
+      hourly_rate: data.hourly_rate ?? 0,
+      per_student_rate: data.per_student_rate ?? 0,
     };
     if (data.id) {
       const { error } = await context.supabase.from("payroll_rules").update(row).eq("id", data.id);
@@ -160,7 +251,9 @@ export const savePayrollRule = createServerFn({ method: "POST" })
       entityType: "payroll_rule",
       entityId: data.id ?? data.employee_id,
       action: data.id ? "payroll_rule_updated" : "payroll_rule_created",
-      detail: `${employee.full_name}: maosh ${row.base_salary}, komissiya ${row.commission_percent}%`,
+      detail: `${employee.full_name}: maosh ${row.base_salary}, komissiya ${row.commission_percent}%${
+        row.hourly_rate ? `, dars soati ${row.hourly_rate}` : ""
+      }${row.per_student_rate ? `, o'quvchi ${row.per_student_rate}` : ""}`,
       actorUserId: context.userId,
     });
     return { ok: true };
@@ -281,12 +374,18 @@ export const generatePayrollStatement = createServerFn({ method: "POST" })
       bonusAmount: data.bonus_amount ?? Number(existing?.bonus_amount ?? 0),
       advanceAmount: data.advance_amount ?? Number(existing?.advance_amount ?? 0),
       deductionAmount: data.deduction_amount ?? Number(existing?.deduction_amount ?? 0),
+      hourlyRate: Number(rule?.hourly_rate ?? 0),
+      lessonHours: tuition.hours,
+      perStudentRate: Number(rule?.per_student_rate ?? 0),
+      studentCount: tuition.students,
     });
 
     const row = {
       service_revenue: totals.serviceRevenue,
       base_amount: Number(rule?.base_salary ?? 0),
       commission_amount: totals.commissionAmount,
+      lesson_amount: totals.lessonAmount,
+      students_amount: totals.studentAmount,
       bonus_amount: data.bonus_amount ?? Number(existing?.bonus_amount ?? 0),
       advance_amount: data.advance_amount ?? Number(existing?.advance_amount ?? 0),
       deduction_amount: data.deduction_amount ?? Number(existing?.deduction_amount ?? 0),
@@ -329,6 +428,8 @@ export const generatePayrollStatement = createServerFn({ method: "POST" })
       action: "payroll_generated",
       detail: `${employee.full_name} ${data.period_start}…${data.period_end}: ${totals.totalComputed}${
         tuition.collected > 0 ? ` (guruh oyliklari ${tuition.collected})` : ""
+      }${totals.lessonAmount > 0 ? ` · dars soatlari ${tuition.hours}` : ""}${
+        totals.studentAmount > 0 ? ` · o'quvchilar ${tuition.students}` : ""
       }`,
       actorUserId: context.userId,
     });
@@ -400,7 +501,13 @@ export const updatePayrollStatement = createServerFn({ method: "POST" })
         advance_amount: advance,
         deduction_amount: deduction,
         total_computed: roundMoney(
-          Number(statement.base_amount) + Number(statement.commission_amount) + bonus - advance - deduction,
+          Number(statement.base_amount) +
+            Number(statement.commission_amount) +
+            Number(statement.lesson_amount ?? 0) +
+            Number(statement.students_amount ?? 0) +
+            bonus -
+            advance -
+            deduction,
         ),
         note: data.note ?? statement.note,
       })

@@ -29,8 +29,10 @@ import {
   updatePayrollStatement,
 } from "@/lib/payroll.functions";
 import { PAYROLL_STATUS_LABELS, monthPeriod, type PayrollStatus } from "@/lib/payroll";
+import { isEducationPreset } from "@/lib/presets";
 import { crmLabel } from "@/lib/crm-core";
 import { t } from "@/lib/i18n";
+import { useTerminology } from "@/lib/terminology";
 import { formatMoney } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { friendlyError } from "@/lib/friendly-error";
@@ -111,6 +113,9 @@ type StatementRow = {
   service_revenue: number;
   base_amount: number;
   commission_amount: number;
+  /** O'quv markazlari: dars soatlari va o'quvchilar soni bo'yicha haq. */
+  lesson_amount?: number | null;
+  students_amount?: number | null;
   bonus_amount: number;
   advance_amount: number;
   deduction_amount: number;
@@ -161,12 +166,11 @@ function StatementsTab({ employees }: { employees: EmployeeOption[] }) {
   });
 
   const rules = useQuery({ queryKey: ["payroll-rules"], queryFn: () => fetchRules() });
-  const commissionPercent = useMemo(() => {
-    const rule = ((rules.data ?? []) as unknown as RuleRow[]).find(
-      (row) => row.employee_id === employeeId,
-    );
-    return Number(rule?.commission_percent ?? 0);
-  }, [rules.data, employeeId]);
+  const activeRule = useMemo(
+    () => ((rules.data ?? []) as unknown as RuleRow[]).find((row) => row.employee_id === employeeId),
+    [rules.data, employeeId],
+  );
+  const commissionPercent = Number(activeRule?.commission_percent ?? 0);
 
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: ["payroll-statements"] });
@@ -319,7 +323,13 @@ function StatementsTab({ employees }: { employees: EmployeeOption[] }) {
         </p>
       </div>
 
-      <TuitionBasis employeeId={employeeId} period={period} commissionPercent={commissionPercent} />
+      <TuitionBasis
+        employeeId={employeeId}
+        period={period}
+        commissionPercent={commissionPercent}
+        hourlyRate={Number(activeRule?.hourly_rate ?? 0)}
+        perStudentRate={Number(activeRule?.per_student_rate ?? 0)}
+      />
 
       {statements.isPending ? (
         <LoadingState />
@@ -405,6 +415,12 @@ function StatementsTab({ employees }: { employees: EmployeeOption[] }) {
                   <span>{t("Tushum")}: <b className="tabular-nums">{formatMoney(Number(row.service_revenue))}</b></span>
                   <span>{t("Maosh")}: <b className="tabular-nums">{formatMoney(Number(row.base_amount))}</b></span>
                   <span>{t("Komissiya")}: <b className="tabular-nums">{formatMoney(Number(row.commission_amount))}</b></span>
+                  {Number(row.lesson_amount ?? 0) > 0 ? (
+                    <span>{t("Dars soatlari")}: <b className="tabular-nums">{formatMoney(Number(row.lesson_amount))}</b></span>
+                  ) : null}
+                  {Number(row.students_amount ?? 0) > 0 ? (
+                    <span>{t("O'quvchilar soni")}: <b className="tabular-nums">{formatMoney(Number(row.students_amount))}</b></span>
+                  ) : null}
                   <span>{t("Bonus")}: <b className="tabular-nums">{formatMoney(Number(row.bonus_amount))}</b></span>
                   <span>{t("Avans")}: <b className="tabular-nums">{formatMoney(Number(row.advance_amount))}</b></span>
                   <span>{t("Ushlab qolish")}: <b className="tabular-nums">{formatMoney(Number(row.deduction_amount))}</b></span>
@@ -456,16 +472,21 @@ function StatementsTab({ employees }: { employees: EmployeeOption[] }) {
 
 /**
  * O'qituvchi haqining bazasi — tanlangan xodim o'qitadigan guruhlarining
- * to'langan oyliklari. Hisoblash tugmasini bosmasdan turib tekshiriladi.
+ * to'langan oyliklari, o'tilgan darslari va faol o'quvchilari. Hisoblash
+ * tugmasini bosmasdan turib tekshiriladi.
  */
 function TuitionBasis({
   employeeId,
   period,
   commissionPercent,
+  hourlyRate,
+  perStudentRate,
 }: {
   employeeId: string;
   period: { period_start: string; period_end: string };
   commissionPercent: number;
+  hourlyRate: number;
+  perStudentRate: number;
 }) {
   const fetchTuition = useServerFn(listTeacherTuition);
   const tuition = useQuery({
@@ -484,12 +505,20 @@ function TuitionBasis({
   const data = tuition.data;
   if (!data || data.groups.length === 0) return null;
   const commission = Math.round((data.collected * commissionPercent) / 100);
+  const lessonPay = Math.round(data.hours * hourlyRate);
+  const studentPay = Math.round(data.students * perStudentRate);
 
   return (
     <section className="clay-panel grid gap-2 p-4">
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="font-display text-base font-semibold">{t("Guruh oyliklari")}</h2>
         <Badge className="border-0 bg-muted text-muted-foreground">{commissionPercent}%</Badge>
+        {hourlyRate > 0 ? (
+          <Badge className="border-0 bg-muted text-muted-foreground">{`${t("soatiga")} ${formatMoney(hourlyRate)}`}</Badge>
+        ) : null}
+        {perStudentRate > 0 ? (
+          <Badge className="border-0 bg-muted text-muted-foreground">{`${t("o'quvchiga")} ${formatMoney(perStudentRate)}`}</Badge>
+        ) : null}
       </div>
       <p className="text-xs text-muted-foreground">
         {t(
@@ -506,6 +535,12 @@ function TuitionBasis({
             <span className="tabular-nums text-xs text-muted-foreground">
               {t("To'langan")}: {formatMoney(group.collected)}
               {group.planned > 0 ? ` · ${t("Kutilmoqda")}: ${formatMoney(group.planned)}` : ""}
+              {group.lessons > 0
+                ? ` · ${group.lessons} ${t("dars")} (${group.hours} ${t("soat")}${
+                    group.basis === "planned" ? `, ${t("jadval bo'yicha")}` : ""
+                  })`
+                : ""}
+              {group.students > 0 ? ` · ${group.students} ${t("o'quvchi")}` : ""}
             </span>
           </div>
         ))}
@@ -520,6 +555,26 @@ function TuitionBasis({
         <span>
           {t("Komissiya")}: <b className="tabular-nums">{formatMoney(commission)}</b>
         </span>
+        {data.lessons > 0 ? (
+          <span>
+            {t("Darslar")}: <b className="tabular-nums">{`${data.lessons} · ${data.hours} ${t("soat")}`}</b>
+          </span>
+        ) : null}
+        {data.students > 0 ? (
+          <span>
+            {t("O'quvchilar")}: <b className="tabular-nums">{data.students}</b>
+          </span>
+        ) : null}
+        {lessonPay > 0 ? (
+          <span>
+            {t("Dars soatlari")}: <b className="tabular-nums">{formatMoney(lessonPay)}</b>
+          </span>
+        ) : null}
+        {studentPay > 0 ? (
+          <span>
+            {t("O'quvchilar soni")}: <b className="tabular-nums">{formatMoney(studentPay)}</b>
+          </span>
+        ) : null}
       </div>
     </section>
   );
@@ -532,6 +587,8 @@ type RuleRow = {
   employee_id: string;
   base_salary: number;
   commission_percent: number;
+  hourly_rate?: number | null;
+  per_student_rate?: number | null;
   employees: { full_name?: string | null } | null;
 };
 
@@ -541,6 +598,30 @@ type OverrideRow = {
   services: { name?: string } | null;
 };
 
+type RuleForm = {
+  id: string;
+  employee_id: string;
+  base_salary: string;
+  commission_percent: string;
+  hourly_rate: string;
+  per_student_rate: string;
+};
+
+function emptyRuleForm(employeeId = ""): RuleForm {
+  return { id: "", employee_id: employeeId, base_salary: "", commission_percent: "", hourly_rate: "", per_student_rate: "" };
+}
+
+function ruleToForm(rule: RuleRow): RuleForm {
+  return {
+    id: rule.id,
+    employee_id: rule.employee_id,
+    base_salary: String(rule.base_salary),
+    commission_percent: String(rule.commission_percent),
+    hourly_rate: Number(rule.hourly_rate ?? 0) ? String(rule.hourly_rate) : "",
+    per_student_rate: Number(rule.per_student_rate ?? 0) ? String(rule.per_student_rate) : "",
+  };
+}
+
 function RulesTab({ employees }: { employees: EmployeeOption[] }) {
   const queryClient = useQueryClient();
   const fetchRules = useServerFn(listPayrollRules);
@@ -548,8 +629,10 @@ function RulesTab({ employees }: { employees: EmployeeOption[] }) {
   const fetchOverrides = useServerFn(listServiceOverrides);
   const saveOverride = useServerFn(saveServiceOverride);
   const fetchServices = useServerFn(listServices);
+  const { presetId } = useTerminology();
+  const isEducation = isEducationPreset(presetId);
 
-  const [ruleForm, setRuleForm] = useState({ id: "", employee_id: employees[0]?.id ?? "", base_salary: "", commission_percent: "" });
+  const [ruleForm, setRuleForm] = useState<RuleForm>(() => emptyRuleForm(employees[0]?.id ?? ""));
   const [overrideEmployee, setOverrideEmployee] = useState<string>(employees[0]?.id ?? "none");
   const [newOverride, setNewOverride] = useState({ service_id: "", commission_percent: "" });
 
@@ -571,11 +654,13 @@ function RulesTab({ employees }: { employees: EmployeeOption[] }) {
           employee_id: ruleForm.employee_id,
           base_salary: Number(ruleForm.base_salary || 0),
           commission_percent: Number(ruleForm.commission_percent || 0),
+          hourly_rate: Number(ruleForm.hourly_rate || 0),
+          per_student_rate: Number(ruleForm.per_student_rate || 0),
         },
       }),
     onSuccess: () => {
       toast.success(t("Qoida saqlandi"));
-      setRuleForm({ id: "", employee_id: employees[0]?.id ?? "", base_salary: "", commission_percent: "" });
+      setRuleForm(emptyRuleForm(employees[0]?.id ?? ""));
       void queryClient.invalidateQueries({ queryKey: ["payroll-rules"] });
     },
     onError,
@@ -632,6 +717,20 @@ function RulesTab({ employees }: { employees: EmployeeOption[] }) {
           <Input id="rule-percent" type="number" min="0" max="100" step="0.5" value={ruleForm.commission_percent} placeholder="0"
             onChange={(event) => setRuleForm({ ...ruleForm, commission_percent: event.target.value })} />
         </div>
+        {isEducation ? (
+          <>
+            <div>
+              <Label htmlFor="rule-hourly">{t("Dars soati uchun haq")}</Label>
+              <Input id="rule-hourly" type="number" min="0" step="1000" value={ruleForm.hourly_rate} placeholder="0"
+                onChange={(event) => setRuleForm({ ...ruleForm, hourly_rate: event.target.value })} />
+            </div>
+            <div>
+              <Label htmlFor="rule-student">{t("Bir o'quvchi uchun haq")}</Label>
+              <Input id="rule-student" type="number" min="0" step="1000" value={ruleForm.per_student_rate} placeholder="0"
+                onChange={(event) => setRuleForm({ ...ruleForm, per_student_rate: event.target.value })} />
+            </div>
+          </>
+        ) : null}
         <div className="flex items-end">
           <Button type="submit" className="w-full" disabled={saveRuleMutation.isPending || !ruleForm.employee_id}>
             {ruleForm.id ? t("Yangilash") : t("Qoida qo'shish")}
@@ -642,6 +741,13 @@ function RulesTab({ employees }: { employees: EmployeeOption[] }) {
             "Bu foiz xodimning bajarilgan xizmatlariga va o'qitadigan guruhlarining to'langan oyliklariga qo'llanadi.",
           )}
         </p>
+        {isEducation ? (
+          <p className="text-xs text-muted-foreground sm:col-span-5">
+            {t(
+              "Dars soati: o'tilgan darslar soni (davomat belgilangan kunlar; belgi bo'lmasa jadval kunlari) × kurs davomiyligi. Bir o'quvchi: guruhdagi faol o'quvchilar soni. Uchala baza qo'shib hisoblanadi.",
+            )}
+          </p>
+        ) : null}
       </form>
 
       {rules.isPending ? (
@@ -662,19 +768,16 @@ function RulesTab({ employees }: { employees: EmployeeOption[] }) {
                   </p>
                   <p className="mt-0.5 text-xs tabular-nums text-muted-foreground">
                     {formatMoney(Number(rule.base_salary))} · {Number(rule.commission_percent)}%
+                    {Number(rule.hourly_rate ?? 0) > 0 ? ` · ${t("soatiga")} ${formatMoney(Number(rule.hourly_rate))}` : ""}
+                    {Number(rule.per_student_rate ?? 0) > 0
+                      ? ` · ${t("o'quvchiga")} ${formatMoney(Number(rule.per_student_rate))}`
+                      : ""}
                   </p>
                 </div>
                 <Button
                   variant="ghost"
                   size="sm"
-                  onClick={() =>
-                    setRuleForm({
-                      id: rule.id,
-                      employee_id: rule.employee_id,
-                      base_salary: String(rule.base_salary),
-                      commission_percent: String(rule.commission_percent),
-                    })
-                  }
+                  onClick={() => setRuleForm(ruleToForm(rule))}
                 >
                   <Pencil className="size-3.5" />
                   {t("Tahrir")}
@@ -690,6 +793,12 @@ function RulesTab({ employees }: { employees: EmployeeOption[] }) {
                 <th className="px-4 py-3">{t("Xodim")}</th>
                 <th className="px-4 py-3">{t("Oylik maosh")}</th>
                 <th className="px-4 py-3">{t("Komissiya (%)")}</th>
+                {isEducation ? (
+                  <>
+                    <th className="px-4 py-3">{t("Dars soati uchun haq")}</th>
+                    <th className="px-4 py-3">{t("Bir o'quvchi uchun haq")}</th>
+                  </>
+                ) : null}
                 <th className="px-4 py-3" />
               </tr>
             </thead>
@@ -699,19 +808,18 @@ function RulesTab({ employees }: { employees: EmployeeOption[] }) {
                   <td className="px-4 py-3 font-medium">{rule.employees?.full_name ?? t("Xodim")}</td>
                   <td className="px-4 py-3 tabular-nums">{formatMoney(Number(rule.base_salary))}</td>
                   <td className="px-4 py-3 tabular-nums">{Number(rule.commission_percent)}%</td>
+                  {isEducation ? (
+                    <>
+                      <td className="px-4 py-3 tabular-nums">
+                        {Number(rule.hourly_rate ?? 0) > 0 ? formatMoney(Number(rule.hourly_rate)) : "—"}
+                      </td>
+                      <td className="px-4 py-3 tabular-nums">
+                        {Number(rule.per_student_rate ?? 0) > 0 ? formatMoney(Number(rule.per_student_rate)) : "—"}
+                      </td>
+                    </>
+                  ) : null}
                   <td className="px-4 py-3 text-right">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() =>
-                        setRuleForm({
-                          id: rule.id,
-                          employee_id: rule.employee_id,
-                          base_salary: String(rule.base_salary),
-                          commission_percent: String(rule.commission_percent),
-                        })
-                      }
-                    >
+                    <Button variant="ghost" size="sm" onClick={() => setRuleForm(ruleToForm(rule))}>
                       <Pencil className="size-3.5" />
                       {t("Tahrir")}
                     </Button>

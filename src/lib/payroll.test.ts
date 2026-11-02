@@ -6,6 +6,8 @@ import {
   buildPayrollExpense,
   computeStatement,
   dateBoundsIso,
+  groupLessonLoad,
+  lessonHours,
   monthPeriod,
   roundMoney,
   summariseTuition,
@@ -209,8 +211,17 @@ describe("summariseTuition", () => {
   test("every taught group is listed even without payments", () => {
     const summary = summariseTuition(groups, [payment()], window);
     expect(summary.groups).toEqual([
-      { id: "g1", name: "Matematika A", collected: 200_000, planned: 0 },
-      { id: "g2", name: "Ingliz tili B", collected: 0, planned: 0 },
+      {
+        id: "g1",
+        name: "Matematika A",
+        collected: 200_000,
+        planned: 0,
+        lessons: 0,
+        hours: 0,
+        students: 0,
+        basis: "planned",
+      },
+      { id: "g2", name: "Ingliz tili B", collected: 0, planned: 0, lessons: 0, hours: 0, students: 0, basis: "planned" },
     ]);
   });
 
@@ -229,5 +240,124 @@ describe("summariseTuition", () => {
     // g1 → kurs c1: 25% of 200k, g2 → kursi yo'q: qoida 10% of 100k
     expect(totals.commissionAmount).toBe(60_000);
     expect(totals.serviceRevenue).toBe(300_000);
+  });
+});
+
+describe("dars soati va o'quvchilar soni bo'yicha haq", () => {
+  test("nol stavka hisobni avvalgidek qoldiradi", () => {
+    const totals = computeStatement({
+      baseSalary: 800_000,
+      ruleCommissionPercent: 10,
+      rows: [{ service_id: "c1", price: 100_000 }],
+      overrides: [],
+    });
+    expect(totals.lessonAmount).toBe(0);
+    expect(totals.studentAmount).toBe(0);
+    expect(totals.commissionAmount).toBe(10_000);
+    expect(totals.totalComputed).toBe(810_000);
+  });
+
+  test("soat va o'quvchi haqi komissiyaga qo'shib hisoblanadi, alohida yig'iladi", () => {
+    const totals = computeStatement({
+      baseSalary: 500_000,
+      ruleCommissionPercent: 20,
+      rows: [{ service_id: "c1", price: 100_000 }],
+      overrides: [],
+      hourlyRate: 25_000,
+      lessonHours: 12.5,
+      perStudentRate: 15_000,
+      studentCount: 9,
+      bonusAmount: 50_000,
+      advanceAmount: 100_000,
+      deductionAmount: 20_000,
+    });
+    expect(totals.commissionAmount).toBe(20_000);
+    expect(totals.lessonAmount).toBe(312_500);
+    expect(totals.studentAmount).toBe(135_000);
+    expect(totals.totalComputed).toBe(897_500);
+  });
+
+  test("manfiy stavka va sonlar hisobga olinmaydi", () => {
+    const totals = computeStatement({
+      baseSalary: 0,
+      ruleCommissionPercent: 0,
+      rows: [],
+      overrides: [],
+      hourlyRate: -5_000,
+      lessonHours: 10,
+      perStudentRate: 10_000,
+      studentCount: -3,
+    });
+    expect(totals.lessonAmount).toBe(0);
+    expect(totals.studentAmount).toBe(0);
+    expect(totals.totalComputed).toBe(0);
+  });
+});
+
+describe("lessonHours", () => {
+  test("dars soni kurs davomiyligidan soatga aylanadi", () => {
+    expect(lessonHours(4, 90)).toBe(6);
+    expect(lessonHours(3, 45)).toBe(2.25);
+    expect(lessonHours(1, 50)).toBe(0.83);
+  });
+
+  test("davomiyligi belgilanmagan guruh soat bermaydi", () => {
+    expect(lessonHours(8, 0)).toBe(0);
+    expect(lessonHours(-2, 60)).toBe(0);
+  });
+});
+
+describe("groupLessonLoad", () => {
+  const base = { group_id: "g1", heldDays: 0, scheduledDays: 0, durationMinutes: 60, students: 0 };
+
+  test("davomat belgilangan kunlar dars o'tganini isbotlaydi", () => {
+    expect(groupLessonLoad({ ...base, heldDays: 10, students: 8 })).toEqual({
+      lessons: 10,
+      hours: 10,
+      students: 8,
+      basis: "held",
+    });
+  });
+
+  test("birorta belgi bo'lmasa jadval kunlari ishlatiladi", () => {
+    const load = groupLessonLoad({ ...base, scheduledDays: 12, durationMinutes: 90 });
+    expect(load.lessons).toBe(12);
+    expect(load.hours).toBe(18);
+    expect(load.basis).toBe("planned");
+  });
+
+  test("har ikki manba bo'sh — nolinan yuklama", () => {
+    expect(groupLessonLoad(base).hours).toBe(0);
+  });
+});
+
+describe("summariseTuition + dars yuklamasi", () => {
+  const window = tuitionWindow("2026-10-01", "2026-10-31");
+  const groups = [
+    { id: "g1", name: "Matematika A", course_id: "c1" },
+    { id: "g2", name: "Ingliz tili B", course_id: "c2" },
+  ];
+
+  test("soat, dars va o'quvchilar guruhlar bo'yicha yig'iladi", () => {
+    const summary = summariseTuition(
+      groups,
+      [{ group_id: "g1", amount: 200_000, status: "paid", paid_at: "2026-10-15T10:00:00+05:00", created_at: null, period_month: "2026-10" }],
+      window,
+      [
+        { group_id: "g1", heldDays: 8, scheduledDays: 12, durationMinutes: 90, students: 10 },
+        { group_id: "g2", heldDays: 0, scheduledDays: 4, durationMinutes: 60, students: 5 },
+      ],
+    );
+    expect(summary.lessons).toBe(12);
+    expect(summary.hours).toBe(16);
+    expect(summary.students).toBe(15);
+    expect(summary.groups[0]).toMatchObject({ lessons: 8, basis: "held" });
+    expect(summary.groups[1]).toMatchObject({ lessons: 4, basis: "planned" });
+  });
+
+  test("dars yuklamasi berilmasa pul hisobi o'zgarmaydi", () => {
+    const summary = summariseTuition(groups, [], window);
+    expect(summary.hours).toBe(0);
+    expect(summary.students).toBe(0);
   });
 });

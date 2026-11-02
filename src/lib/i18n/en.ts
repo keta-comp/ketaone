@@ -1797,6 +1797,23 @@ const table: Record<string, string> = {
   "Belgi yo‘q": "No marks",
   "Ismsiz": "Unnamed",
   "Va yana {v0} o‘quvchi — eng past davomat birinchi ko‘rsatilgan.": "And {v0} more students — lowest attendance first.",
+  "Maosh plus komissiya: bajarilgan xizmatlar va o'z guruhlarining to'langan oyliklari asosida. Bu buxgalteriya yoki soliq maslahati emas.": "Salary plus commission, based on completed services and tuition actually collected for the teacher's groups. Not accounting or tax advice.",
+  "Guruh oyliklari": "Group tuition",
+  "Jami to'langan": "Total collected",
+  "Komissiya faqat to'langan oyliklardan hisoblanadi; kutilayotgan to'lovlar hisobga kirmaydi.": "Commission applies only to tuition already collected; expected payments are not counted.",
+  "Bu foiz xodimning bajarilgan xizmatlariga va o'qitadigan guruhlarining to'langan oyliklariga qo'llanadi.": "This percent applies to the employee's completed services and the tuition collected for their groups.",
+  "Dars soati uchun haq": "Pay per lesson hour",
+  "Bir o'quvchi uchun haq": "Pay per student",
+  "soatiga": "per hour",
+  "o'quvchiga": "per student",
+  "Dars soatlari": "Lesson hours",
+  "O'quvchilar soni": "Number of students",
+  "O'quvchilar": "Students",
+  "dars": "lessons",
+  "soat": "hours",
+  "jadval bo'yicha": "per schedule",
+  "o'quvchi": "students",
+  "Dars soati: o'tilgan darslar soni (davomat belgilangan kunlar; belgi bo'lmasa jadval kunlari) × kurs davomiyligi. Bir o'quvchi: guruhdagi faol o'quvchilar soni. Uchala baza qo'shib hisoblanadi.": "Lesson hours: lessons held (days with attendance marks; if none, scheduled days) × course duration. Per student: active students in the group. All three bases are added together.",
 };
 
 export default table;

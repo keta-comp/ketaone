@@ -1797,6 +1797,23 @@ const table: Record<string, string> = {
   "Belgi yo‘q": "Belgi joq",
   "Ismsiz": "Atısız",
   "Va yana {v0} o‘quvchi — eng past davomat birinchi ko‘rsatilgan.": "Hámene {v0} oqıwshı — eń tómengi qatıw aldın kórsetiledi.",
+  "Maosh plus komissiya: bajarilgan xizmatlar va o'z guruhlarining to'langan oyliklari asosida. Bu buxgalteriya yoki soliq maslahati emas.": "Oylik plus komissiya: atqarılg'an xizmetler hám óz toplarınıń tólengen aylanıları tiykarında. Bul buxgalteriya yamasa salıq másláhátı emes.",
+  "Guruh oyliklari": "Top aylanıları",
+  "Jami to'langan": "Jámi tólendi",
+  "Komissiya faqat to'langan oyliklardan hisoblanadi; kutilayotgan to'lovlar hisobga kirmaydi.": "Komissiya tek ǵana tólengen aylanılardan esaplanadı; kútilip atırǵan tólemler esapǵa kirmeydi.",
+  "Bu foiz xodimning bajarilgan xizmatlariga va o'qitadigan guruhlarining to'langan oyliklariga qo'llanadi.": "Bul pirsent xızmetkerdiń atqarılg'an xizmetlerine hám oqıtatuǵın toplarınıń tólengen aylanılarına qollanıladı.",
+  "Dars soati uchun haq": "Dars saátı ushın haq",
+  "Bir o'quvchi uchun haq": "Bir oqıwshı ushın haq",
+  "soatiga": "saátına",
+  "o'quvchiga": "oqıwshıǵa",
+  "Dars soatlari": "Dars saátleri",
+  "O'quvchilar soni": "Oqıwshılar sanı",
+  "O'quvchilar": "Oqıwshılar",
+  "dars": "dars",
+  "soat": "saát",
+  "jadval bo'yicha": "jadval boyınca",
+  "o'quvchi": "oqıwshı",
+  "Dars soati: o'tilgan darslar soni (davomat belgilangan kunlar; belgi bo'lmasa jadval kunlari) × kurs davomiyligi. Bir o'quvchi: guruhdagi faol o'quvchilar soni. Uchala baza qo'shib hisoblanadi.": "Dars saátı: ótkerilgen darslar sanı (qatıw belgilengen kúnler; belgi bolmasa jadval kúnleri) × kurs dawamlıǵı. Bir oqıwshı: toptag'ı belsendi oqıwshılar sanı. Úshlew baza qosıp esaplanadı.",
 };
 
 export default table;

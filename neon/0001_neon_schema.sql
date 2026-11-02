@@ -3720,6 +3720,20 @@ CREATE INDEX IF NOT EXISTS idx_services_business_category
 ALTER TABLE public.customers
   ADD COLUMN IF NOT EXISTS birth_date DATE;
 
+-- 20261102170000_payroll_lesson_and_student_rates.sql
+ALTER TABLE public.payroll_rules
+  ADD COLUMN IF NOT EXISTS hourly_rate NUMERIC(14,2) NOT NULL DEFAULT 0
+    CHECK (hourly_rate >= 0);
+ALTER TABLE public.payroll_rules
+  ADD COLUMN IF NOT EXISTS per_student_rate NUMERIC(14,2) NOT NULL DEFAULT 0
+    CHECK (per_student_rate >= 0);
+ALTER TABLE public.payroll_statements
+  ADD COLUMN IF NOT EXISTS lesson_amount NUMERIC(14,2) NOT NULL DEFAULT 0
+    CHECK (lesson_amount >= 0);
+ALTER TABLE public.payroll_statements
+  ADD COLUMN IF NOT EXISTS students_amount NUMERIC(14,2) NOT NULL DEFAULT 0
+    CHECK (students_amount >= 0);
+
 -- ============ epilogue ============
 -- Migratsiyalar yaratgan barcha ketma-ketliklarga huquq (default privileges
 -- faqat keyingi obyektlarga ta'sir qiladi). Jadval huquqlari har migratsiyada

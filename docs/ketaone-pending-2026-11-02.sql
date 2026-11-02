@@ -3,10 +3,13 @@
 --   1) supabase/migrations/20261101110000_dd182a2f-0c27-416e-a9e0-713937eef8aa.sql
 --   2) supabase/migrations/20261101120000_storage_objects.sql
 --   3) supabase/migrations/20261102100000_appointments_unassigned_slot_guard.sql
+--   4) supabase/migrations/20261102170000_payroll_lesson_and_student_rates.sql
 -- Barchasi idempotent: CREATE TABLE IF NOT EXISTS / CREATE POLICY oldidan DROP,
 -- constraint oldidan tekshiruv. 1–2 qatorlari allaqachon turgan bo'lsa, hech narsa
 -- o'zgarmaydi. 3-qator tarixda xodimsiz ustma-ust onlayn bron bo'lsa ataylab xato
 -- beradi — o'shanda yozuvni to'xtatib, qaysi qatorlar ekanligini so'rang.
+-- 4-qator o'qituvchi haqini dars soati va o'quvchilar soni bo'yicha hisoblashga
+-- kerak: u bajarilmaguncha «Qoidalar» saqlanmaydi.
 
 -- ===== 0. TEKSHIRIB KO'RISH (o'qish only — hech narsani o'zgartirmaydi) =====
 SELECT tablename
@@ -120,3 +123,33 @@ ALTER TABLE public.appointments
     AND created_by IS NULL
     AND status IN ('new', 'confirmed', 'arrived')
   );
+
+-- ===== 4. O'qituvchi haqi: dars soati va o'quvchilar soni =====
+-- Mavjud ustun, yozuv va RLS o'zgarmaydi — faqat yangi ustunlar, defaultsi 0.
+-- Shuning uchun hozirgicha qoidalar (maosh + oylik foizi) avvalgidek hisoblanadi.
+--   hourly_rate      — bir dars SOATI uchun haq. Soat = o'tilgan darslar soni ×
+--                      kurs davomiyligi (services.duration_minutes). Darslar
+--                      avval davomat belgilangan kunlardan olinadi; guruhda
+--                      umuman belgi bo'lmasa jadvaldagi kunlar ishlatiladi.
+--   per_student_rate — bir FAOL O'QUVCHI uchun oyiga haq.
+ALTER TABLE public.payroll_rules
+  ADD COLUMN IF NOT EXISTS hourly_rate NUMERIC(14,2) NOT NULL DEFAULT 0
+    CHECK (hourly_rate >= 0);
+ALTER TABLE public.payroll_rules
+  ADD COLUMN IF NOT EXISTS per_student_rate NUMERIC(14,2) NOT NULL DEFAULT 0
+    CHECK (per_student_rate >= 0);
+
+-- Hisob-kitobda ikkala yig'indi alohida ko'rinadi, «komissiya»ga aralashmaydi.
+ALTER TABLE public.payroll_statements
+  ADD COLUMN IF NOT EXISTS lesson_amount NUMERIC(14,2) NOT NULL DEFAULT 0
+    CHECK (lesson_amount >= 0);
+ALTER TABLE public.payroll_statements
+  ADD COLUMN IF NOT EXISTS students_amount NUMERIC(14,2) NOT NULL DEFAULT 0
+    CHECK (students_amount >= 0);
+
+SELECT table_name, column_name, data_type, column_default
+  FROM information_schema.columns
+ WHERE table_schema = 'public'
+   AND ((table_name = 'payroll_rules' AND column_name IN ('hourly_rate', 'per_student_rate'))
+     OR (table_name = 'payroll_statements' AND column_name IN ('lesson_amount', 'students_amount')))
+ ORDER BY table_name, column_name;
