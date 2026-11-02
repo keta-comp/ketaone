@@ -3734,6 +3734,9 @@ ALTER TABLE public.payroll_statements
   ADD COLUMN IF NOT EXISTS students_amount NUMERIC(14,2) NOT NULL DEFAULT 0
     CHECK (students_amount >= 0);
 
+-- 20261102210000_teacher_role.sql
+ALTER TYPE public.app_role ADD VALUE IF NOT EXISTS 'teacher';
+
 -- ============ epilogue ============
 -- Migratsiyalar yaratgan barcha ketma-ketliklarga huquq (default privileges
 -- faqat keyingi obyektlarga ta'sir qiladi). Jadval huquqlari har migratsiyada

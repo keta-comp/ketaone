@@ -4,12 +4,15 @@
 --   2) supabase/migrations/20261101120000_storage_objects.sql
 --   3) supabase/migrations/20261102100000_appointments_unassigned_slot_guard.sql
 --   4) supabase/migrations/20261102170000_payroll_lesson_and_student_rates.sql
+--   5) supabase/migrations/20261102210000_teacher_role.sql
 -- Barchasi idempotent: CREATE TABLE IF NOT EXISTS / CREATE POLICY oldidan DROP,
 -- constraint oldidan tekshiruv. 1–2 qatorlari allaqachon turgan bo'lsa, hech narsa
 -- o'zgarmaydi. 3-qator tarixda xodimsiz ustma-ust onlayn bron bo'lsa ataylab xato
 -- beradi — o'shanda yozuvni to'xtatib, qaysi qatorlar ekanligini so'rang.
 -- 4-qator o'qituvchi haqini dars soati va o'quvchilar soni bo'yicha hisoblashga
 -- kerak: u bajarilmaguncha «Qoidalar» saqlanmaydi.
+-- 5-qator «O‘qituvchi» roli: u bajarilmaguncha «Jamoada» bu rol chiqmaydi va
+-- o‘qituvchini o‘z guruhlariga qisqartirib bo‘lmaydi.
 
 -- ===== 0. TEKSHIRIB KO'RISH (o'qish only — hech narsani o'zgartirmaydi) =====
 SELECT tablename
@@ -153,3 +156,19 @@ SELECT table_name, column_name, data_type, column_default
    AND ((table_name = 'payroll_rules' AND column_name IN ('hourly_rate', 'per_student_rate'))
      OR (table_name = 'payroll_statements' AND column_name IN ('lesson_amount', 'students_amount')))
  ORDER BY table_name, column_name;
+
+
+-- ===== 5. «O‘qituvchi» roli — faqat o‘z guruhlari va o‘quvchilari =====
+-- Manba: supabase/migrations/20261102210000_teacher_role.sql
+-- Yangi jadval YO‘Q: chegara koddan hisoblanadi (login → employees.user_id →
+-- study_groups.teacher_id), RLS esa biznes bo‘yicha oldingidek qat'qilagan.
+-- Rol kassir/qabul kabi «xizmatchi» emas: u faqat davomat belgilaydi, o‘z
+-- guruhlarining o‘quvchilari, kartasi va hisobotlarini ko‘radi.
+-- ADD VALUE Postgres tranzaksiyasi ichida xato bersa, bu buyruqni alohida bajaring.
+ALTER TYPE public.app_role ADD VALUE IF NOT EXISTS 'teacher';
+
+SELECT e.enumlabel
+  FROM pg_type t
+  JOIN pg_enum e ON e.enumtypid = t.oid
+ WHERE t.typname = 'app_role'
+ ORDER BY e.enumsortorder;

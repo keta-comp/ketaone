@@ -1,10 +1,10 @@
 // Browser-safe role model for business members. Mirrors the app_role enum in Postgres.
-export type MemberRole = "owner" | "admin" | "manager" | "receptionist" | "cashier";
+export type MemberRole = "owner" | "admin" | "manager" | "receptionist" | "cashier" | "teacher";
 
-export const MEMBER_ROLES: MemberRole[] = ["owner", "admin", "manager", "receptionist", "cashier"];
+export const MEMBER_ROLES: MemberRole[] = ["owner", "admin", "manager", "receptionist", "cashier", "teacher"];
 
 /** Assignable through the team UI — owner is granted only by founding or transfer. */
-export const ASSIGNABLE_ROLES: MemberRole[] = ["admin", "manager", "receptionist", "cashier"];
+export const ASSIGNABLE_ROLES: MemberRole[] = ["admin", "manager", "receptionist", "cashier", "teacher"];
 
 export const ROLE_LABELS: Record<MemberRole, string> = {
   owner: "Ega",
@@ -12,6 +12,7 @@ export const ROLE_LABELS: Record<MemberRole, string> = {
   manager: "Menejer",
   receptionist: "Qabul",
   cashier: "Kassir",
+  teacher: "O‘qituvchi",
 };
 
 export type Permission =
@@ -22,6 +23,7 @@ export type Permission =
   | "catalog.manage"
   | "sales.manage"
   | "appointments.manage"
+  | "attendance.manage"
   | "reports.export"
   | "medical.view";
 
@@ -33,6 +35,7 @@ const OWNER_ADMIN: Permission[] = [
   "catalog.manage",
   "sales.manage",
   "appointments.manage",
+  "attendance.manage",
   "reports.export",
   "medical.view",
 ];
@@ -46,11 +49,15 @@ const PERMISSIONS: Record<MemberRole, Permission[]> = {
     "catalog.manage",
     "sales.manage",
     "appointments.manage",
+    "attendance.manage",
     "reports.export",
     "medical.view",
   ],
-  receptionist: ["appointments.manage", "sales.manage"],
+  receptionist: ["appointments.manage", "sales.manage", "attendance.manage"],
   cashier: ["sales.manage"],
+  // O‘qituvchi — faqat o‘z guruhlarida davomat belgilaydi; maosh, mijoz bazasi,
+  // sozlama va eksportga chiqishi yo‘q. Guruh chegarasi server tomonida qo‘yiladi.
+  teacher: ["attendance.manage"],
 };
 
 export function can(role: MemberRole | null | undefined, permission: Permission): boolean {

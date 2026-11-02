@@ -7,6 +7,8 @@ import { ATTENDANCE_STATUSES, shiftDayIso } from "./attendance";
 import { attendanceCountsByStudent, attendanceDayCounts, attendanceRate } from "./education";
 import { requirePermission } from "./guards.server";
 import { lessonDatesInRange, unmarkedLessonDays } from "./groups";
+import { filterScopedGroups, scopeAllows, scopeDeniedMessage, type StudyScope } from "./teacher-scope";
+import { studyScopeFor } from "./teacher-scope.server";
 import { requireBusinessId } from "./tenant.server";
 
 const DAY = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Sana YYYY-MM-DD ko‘rinishida bo‘lsin");
@@ -39,6 +41,48 @@ async function findStudyGroup(
     .eq("business_id", businessId)
     .maybeSingle();
   return (data as StudyGroup | null) ?? null;
+}
+
+async function findStudyGroupByName(
+  supabase: Client,
+  businessId: string,
+  name: string,
+): Promise<StudyGroup | null> {
+  if (!name) return null;
+  const { data } = await supabase
+    .from("study_groups")
+    .select(GROUP_SELECT)
+    .eq("name", name)
+    .eq("business_id", businessId)
+    .maybeSingle();
+  return (data as StudyGroup | null) ?? null;
+}
+
+/**
+ * Yozish uchun guruhni aniqlaydi va o‘qituvchi chegarasini tekshiradi.
+ *
+ * `groupId` bo‘lsa — shu guruh chegarada bo‘lishi shart (aks holda «topilmadi»:
+ * begona guruh bormasligini ochmaymiz). Guruhsiz (eski, nom bo‘yicha) so‘rovga
+ * faqat cheklovsiz rol yo‘l oladi; o‘qituvchi nom bersa ham u nom o‘z guruhlaridan
+ * bo‘lishi kerak.
+ */
+async function resolveMarkGroup(
+  supabase: Client,
+  businessId: string,
+  scope: StudyScope,
+  groupId: string | undefined,
+  groupName: string | undefined,
+): Promise<StudyGroup | null> {
+  if (groupId) {
+    const group = await findStudyGroup(supabase, businessId, groupId);
+    if (!group) throw new Error("Guruh topilmadi — sahifani yangilang.");
+    if (!scopeAllows(scope, group.id)) throw new Error(scopeDeniedMessage());
+    return group;
+  }
+  if (scope.unrestricted) return null;
+  const byName = await findStudyGroupByName(supabase, businessId, groupName ?? "");
+  if (byName && scopeAllows(scope, byName.id)) return byName;
+  throw new Error(scopeDeniedMessage());
 }
 
 /**
@@ -80,13 +124,18 @@ export const getAttendanceDay = createServerFn({ method: "GET" })
   )
   .handler(async ({ data, context }) => {
     const businessId = await requireBusinessId(context.supabase);
+    const scope = await studyScopeFor(context.supabase, businessId, context.userId);
     const from = shiftDayIso(data.date, -60);
 
     const group = data.groupId
       ? await findStudyGroup(context.supabase, businessId, data.groupId)
       : null;
     if (data.groupId && !group) throw new Error("Guruh topilmadi — sahifani yangilang.");
-    const groupName = group?.name ?? data.group ?? "";
+    if (group && !scopeAllows(scope, group.id)) throw new Error(scopeDeniedMessage());
+    // O‘qituvchi tanlagan nomi o‘z guruhi bo‘lmasa — nomni boshamiz: begona
+    // guruh nomini yuborib belgilarini o‘qib bo‘lmasin.
+    const groupName = group?.name ?? (scope.unrestricted ? (data.group ?? "") : "");
+    const groups = filterScopedGroups(scope, await studyGroupsFor(context.supabase, businessId));
 
     // Belgilar `group_name` bo'yicha o'qiladi: eski (qo'lda yozilgan) davomat ham
     // shu ustunda, yangi yozuvlarda esa nom guruhdan olinadi — ikkalasi bir ro'yxatda.
@@ -98,7 +147,7 @@ export const getAttendanceDay = createServerFn({ method: "GET" })
       .gte("lesson_date", from)
       .lte("lesson_date", data.date);
 
-    const [membersResult, studentsResult, marksResult, groups] = await Promise.all([
+    const [membersResult, studentsResult, marksResult] = await Promise.all([
       group
         ? context.supabase
             .from("group_members")
@@ -114,7 +163,6 @@ export const getAttendanceDay = createServerFn({ method: "GET" })
         .order("full_name", { ascending: true })
         .limit(2000),
       marksQuery,
-      studyGroupsFor(context.supabase, businessId),
     ]);
     if (studentsResult.error) throw new Error(studentsResult.error.message);
     if (marksResult.error) throw new Error(marksResult.error.message);
@@ -128,19 +176,24 @@ export const getAttendanceDay = createServerFn({ method: "GET" })
     );
     const markedBy = new Map(dayMarks.map((row: { student_id: string }) => [row.student_id, row]));
 
-    const roster = (group ? students.filter((student) => memberIds.has(student.id)) : students).map(
-      (student) => {
-        const mark = markedBy.get(student.id) as
-          { status: (typeof ATTENDANCE_STATUSES)[number]; note: string } | undefined;
-        return {
-          id: student.id,
-          full_name: student.full_name ?? "",
-          phone: student.phone ?? "",
-          status: mark?.status ?? null,
-          note: mark?.note ?? "",
-        };
-      },
-    );
+    // Guruh tanlanmasa: cheklovsiz rol butun biznes ro'yxatini ko'radi, o'qituvchi
+    // esa hech narsa — u avval o'z guruhini tanlashi kerak.
+    const visibleStudents = group
+      ? students.filter((student) => memberIds.has(student.id))
+      : scope.unrestricted
+        ? students
+        : [];
+    const roster = visibleStudents.map((student) => {
+      const mark = markedBy.get(student.id) as
+        { status: (typeof ATTENDANCE_STATUSES)[number]; note: string } | undefined;
+      return {
+        id: student.id,
+        full_name: student.full_name ?? "",
+        phone: student.phone ?? "",
+        status: mark?.status ?? null,
+        note: mark?.note ?? "",
+      };
+    });
 
     // Guruhnomasi bo'yicha qolgan eski belgilar ham tanlanishi uchun ular ro'yxatda qoladi.
     const legacyGroups = [
@@ -179,13 +232,17 @@ export const setAttendanceMark = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const businessId = await requirePermission(
       context.supabase,
-      "appointments.manage",
-      "Davomatni faqat qabul, menejer, admin yoki egasi belgilaydi.",
+      "attendance.manage",
+      "Davomatni o‘qituvchi, qabul, menejer, admin yoki egasi belgilaydi.",
     );
-    const group = data.groupId
-      ? await findStudyGroup(context.supabase, businessId, data.groupId)
-      : null;
-    if (data.groupId && !group) throw new Error("Guruh topilmadi — sahifani yangilang.");
+    const scope = await studyScopeFor(context.supabase, businessId, context.userId);
+    const group = await resolveMarkGroup(
+      context.supabase,
+      businessId,
+      scope,
+      data.groupId,
+      data.group,
+    );
     const groupName = group?.name ?? data.group ?? "";
 
     if (data.status === null) {
@@ -239,15 +296,19 @@ export const setAttendanceMany = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const businessId = await requirePermission(
       context.supabase,
-      "appointments.manage",
-      "Davomatni faqat qabul, menejer, admin yoki egasi belgilaydi.",
+      "attendance.manage",
+      "Davomatni o‘qituvchi, qabul, menejer, admin yoki egasi belgilaydi.",
     );
     if (!data.studentIds.length) return { ok: true as const, count: 0 };
 
-    const group = data.groupId
-      ? await findStudyGroup(context.supabase, businessId, data.groupId)
-      : null;
-    if (data.groupId && !group) throw new Error("Guruh topilmadi — sahifani yangilang.");
+    const scope = await studyScopeFor(context.supabase, businessId, context.userId);
+    const group = await resolveMarkGroup(
+      context.supabase,
+      businessId,
+      scope,
+      data.groupId,
+      data.group,
+    );
     const groupName = group?.name ?? data.group ?? "";
 
     if (data.status === null) {
@@ -291,12 +352,14 @@ export const getAttendanceWeek = createServerFn({ method: "GET" })
   )
   .handler(async ({ data, context }) => {
     const businessId = await requireBusinessId(context.supabase);
+    const scope = await studyScopeFor(context.supabase, businessId, context.userId);
     const from = shiftDayIso(data.date, -6);
 
     const group = data.groupId
       ? await findStudyGroup(context.supabase, businessId, data.groupId)
       : null;
-    const groupName = group?.name ?? data.group ?? "";
+    if (group && !scopeAllows(scope, group.id)) throw new Error(scopeDeniedMessage());
+    const groupName = group?.name ?? (scope.unrestricted ? (data.group ?? "") : "");
 
     const { data: rows, error } = await context.supabase
       .from("attendance")
@@ -340,6 +403,7 @@ export const getAttendanceReport = createServerFn({ method: "GET" })
   )
   .handler(async ({ data, context }) => {
     const businessId = await requireBusinessId(context.supabase);
+    const scope = await studyScopeFor(context.supabase, businessId, context.userId);
     if (data.from > data.to) throw new Error("Davr noto‘g‘ri: boshlanish sanasi tugashdan keyin bo‘ladi.");
     const daySpan = Math.round((Date.parse(`${data.to}T00:00:00Z`) - Date.parse(`${data.from}T00:00:00Z`)) / 86_400_000) + 1;
     if (daySpan > 370) throw new Error("Hisobot uchun 370 kundan uzun davr tanlamang.");
@@ -355,7 +419,8 @@ export const getAttendanceReport = createServerFn({ method: "GET" })
     if (group?.error) throw new Error(group.error.message);
     if (data.groupId && !group?.data) throw new Error("Guruh topilmadi — sahifani yangilang.");
     const schedule = (group?.data ?? null) as GroupSchedule | null;
-    const groupName = schedule?.name ?? data.group ?? "";
+    if (schedule && !scopeAllows(scope, schedule.id)) throw new Error(scopeDeniedMessage());
+    const groupName = schedule?.name ?? (scope.unrestricted ? (data.group ?? "") : "");
 
     let marksQuery = context.supabase
       .from("attendance")
@@ -365,6 +430,14 @@ export const getAttendanceReport = createServerFn({ method: "GET" })
       .lte("lesson_date", data.to)
       .limit(20_000);
     if (schedule) marksQuery = marksQuery.eq("group_name", groupName);
+    else if (!scope.unrestricted) {
+      // Umumiy hisobotda o‘qituvchi faqat o‘z guruhlari nomidagi belgilarni oladi;
+      // guruh tanlanmagan cheklovsiz rol esa butun biznes bo‘yicha yig‘adi.
+      const ownNames = filterScopedGroups(scope, await studyGroupsFor(context.supabase, businessId)).map(
+        (entry) => entry.name,
+      );
+      marksQuery = marksQuery.in("group_name", ownNames);
+    }
     const [marksResult, studentsResult, membersResult] = await Promise.all([
       marksQuery,
       context.supabase

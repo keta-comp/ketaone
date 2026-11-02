@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm"
 
 const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });
 
-export const appRole = pgEnum("app_role", ['admin', 'operator', 'owner', 'manager', 'cashier', 'receptionist', 'doctor', 'lab_assistant'])
+export const appRole = pgEnum("app_role", ['admin', 'operator', 'owner', 'manager', 'cashier', 'receptionist', 'doctor', 'lab_assistant', 'teacher'])
 export const conversationMode = pgEnum("conversation_mode", ['ai', 'human'])
 export const leadScore = pgEnum("lead_score", ['hot', 'warm', 'cold'])
 export const leadStatus = pgEnum("lead_status", ['new', 'needs_attention', 'assigned', 'contacted', 'negotiating', 'won', 'lost'])

@@ -5,6 +5,8 @@ import { requireSupabaseAuth } from "@/lib/auth-middleware";
 import { requirePermission } from "./guards.server";
 import { planTuitionPayment } from "./education";
 import { GROUP_STATUSES, isFull, lastDayOfMonth, monthLabel, tuitionPrice } from "./groups";
+import { filterScopedGroups, scopeAllows, scopeDeniedMessage } from "./teacher-scope";
+import { studyScopeFor } from "./teacher-scope.server";
 import { requireBusinessId } from "./tenant.server";
 
 const ID = z.string().uuid();
@@ -62,6 +64,7 @@ export const listStudyGroups = createServerFn({ method: "GET" })
   )
   .handler(async ({ data, context }) => {
     const businessId = await requireBusinessId(context.supabase);
+    const scope = await studyScopeFor(context.supabase, businessId, context.userId);
 
     const groupsQuery = data.includeArchived
       ? context.supabase.from("study_groups").select("*").eq("business_id", businessId)
@@ -83,7 +86,9 @@ export const listStudyGroups = createServerFn({ method: "GET" })
     ]);
     if (groupsResult.error) throw new Error(groupsResult.error.message);
 
-    const groups = (groupsResult.data ?? []) as GroupRef[];
+    // O‘qituvchi faqat o‘z guruhlarini ko‘radi; a'zolar soni shu to‘plam ustida
+    // hisoblanadi, aks holda begona guruhning o‘quvchilari sanalgan bo‘lardi.
+    const groups = filterScopedGroups(scope, (groupsResult.data ?? []) as GroupRef[]);
     const courseById = new Map(
       ((coursesResult.data ?? []) as CourseRef[]).map((row) => [row.id, row]),
     );
@@ -214,6 +219,8 @@ export const listStudyGroupMembers = createServerFn({ method: "GET" })
   )
   .handler(async ({ data, context }) => {
     const businessId = await requireBusinessId(context.supabase);
+    const scope = await studyScopeFor(context.supabase, businessId, context.userId);
+    if (!scopeAllows(scope, data.groupId)) throw new Error(scopeDeniedMessage());
     const [{ data: group }, { data: members, error }] = await Promise.all([
       context.supabase
         .from("study_groups")
@@ -469,13 +476,19 @@ export const listStudentGroups = createServerFn({ method: "GET" })
   .inputValidator((input: unknown) => z.object({ studentId: ID }).parse(input))
   .handler(async ({ data, context }) => {
     const businessId = await requireBusinessId(context.supabase);
+    const scope = await studyScopeFor(context.supabase, businessId, context.userId);
     const { data: rows } = await context.supabase
       .from("group_members")
       .select("group_id")
       .eq("business_id", businessId)
       .eq("student_id", data.studentId)
       .eq("status", "active");
-    return { groupIds: (rows ?? []).map((row) => row.group_id) };
+    // O‘qituvchi begona guruhni ko‘rsatmaydi: a'zo bo‘lsa ham ro‘yxatdan chiqadi.
+    return {
+      groupIds: ((rows ?? []) as { group_id: string }[])
+        .map((row) => row.group_id)
+        .filter((groupId) => scopeAllows(scope, groupId)),
+    };
   });
 
 /**

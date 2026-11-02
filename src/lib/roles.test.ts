@@ -36,6 +36,23 @@ describe("role permissions", () => {
     expect(can("cashier", "appointments.manage")).toBe(false);
   });
 
+  test("teacher marks attendance in own groups and nothing else", () => {
+    expect(can("teacher", "attendance.manage")).toBe(true);
+    expect(can("teacher", "sales.manage")).toBe(false);
+    expect(can("teacher", "appointments.manage")).toBe(false);
+    expect(can("teacher", "finance.view")).toBe(false);
+    expect(can("teacher", "members.manage")).toBe(false);
+    expect(can("teacher", "settings.manage")).toBe(false);
+    expect(can("teacher", "customers.delete")).toBe(false);
+    expect(can("teacher", "catalog.manage")).toBe(false);
+    expect(can("teacher", "reports.export")).toBe(false);
+    expect(can("teacher", "medical.view")).toBe(false);
+    // Rol jamoa sahifasidan tanlanadi, lekin boshqaruv huquqini bermaydi.
+    expect(ASSIGNABLE_ROLES).toContain("teacher");
+    expect(isAdminRole("teacher")).toBe(false);
+    expect(ROLE_LABELS.teacher).toBe("O‘qituvchi");
+  });
+
   test("patient data belongs to clinical roles only", () => {
     for (const role of ["owner", "admin", "manager"] as const) expect(can(role, "medical.view")).toBe(true);
     for (const role of ["receptionist", "cashier", null, undefined] as const) {

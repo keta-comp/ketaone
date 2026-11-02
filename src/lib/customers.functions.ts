@@ -7,6 +7,7 @@ import { withAssigneeName, withAssigneeNames } from "./assignee.server";
 import { compact } from "./compact";
 import { canonicalPhone, phoneCore, phoneVariants } from "./phone";
 import { can, isAdminRole, type MemberRole } from "./roles";
+import { resolveStudyScope, studyStudentIds } from "./teacher-scope.server";
 import { requireBusinessId } from "./tenant.server";
 
 type Client = DbClient;
@@ -85,6 +86,16 @@ export const listCrmCustomers = createServerFn({ method: "GET" })
       .parse(input ?? {}),
   )
   .handler(async ({ data, context }) => {
+    const { businessId, role } = await memberContext(context.supabase);
+    // O‘qituvchi — faqat o‘z guruhlaridagi o‘quvchilar. Boshqa rollar uchun
+    // `studyStudentIds` birinchi qatorda `null` qaytaradi va so‘rov o‘zgarmaydi.
+    const ownStudents = await studyStudentIds(
+      context.supabase,
+      businessId,
+      await resolveStudyScope(context.supabase, businessId, context.userId, role),
+    );
+    if (ownStudents && !ownStudents.length) return [];
+
     let query = context.supabase
       .from("customers")
       .select(
@@ -92,6 +103,7 @@ export const listCrmCustomers = createServerFn({ method: "GET" })
       )
       .limit(500);
 
+    if (ownStudents) query = query.in("id", ownStudents);
     if (data.status && data.status !== "all") query = query.eq("status", data.status);
     if (data.source && data.source !== "all") query = query.eq("source", data.source);
     if (data.memberId && data.memberId !== "all")
@@ -186,7 +198,17 @@ export const getCustomerProfile = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => z.object({ id: z.string() }).parse(input))
   .handler(async ({ data, context }) => {
-    const { role } = await memberContext(context.supabase);
+    const { businessId, role } = await memberContext(context.supabase);
+    // O‘qituvchi begona o‘quvchining kartasini ochmaydi: profil «topilmadi» bo‘ladi,
+    // chunki ma'lumot borligini ochish ham sizdiruv.
+    const ownStudents = await studyStudentIds(
+      context.supabase,
+      businessId,
+      await resolveStudyScope(context.supabase, businessId, context.userId, role),
+    );
+    if (ownStudents && !ownStudents.includes(data.id)) {
+      throw new Error("Mijoz topilmadi — sahifani yangilab qayta urinib ko‘ring.");
+    }
     const [customer, orders, payments, tasks, activities, conversations, appointments] = await Promise.all([
       context.supabase
         .from("customers")

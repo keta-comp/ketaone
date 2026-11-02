@@ -87,7 +87,7 @@ export const setMemberRole = createServerFn({ method: "POST" })
     z
       .object({
         memberId: z.string().uuid(),
-        role: z.enum(["owner", "admin", "manager", "receptionist", "cashier"]),
+        role: z.enum(["owner", "admin", "manager", "receptionist", "cashier", "teacher"]),
       })
       .parse(input),
   )
