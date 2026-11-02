@@ -1706,6 +1706,33 @@ const table: Record<string, string> = {
   "Fayl biriktirilmagan": "Файл не прикреплён",
   "Hujjatlar bo‘sh. Yangi rentgen yoki hujjatni shu bemorga bog‘lab saqlang.":
     "Документов пока нет. Сохраните новый рентген или документ, привязанный к этому пациенту.",
+  "Bugungi darslar": "Занятия сегодня",
+  "Guruh jadvalidagi dars kunlari bo‘yicha": "По дням занятий, заданным в группах",
+  "{v0} oylik hisobi — guruhlar, davomat va to‘lovlar bazadan.":
+    "Расчёт за {v0} — группы, посещаемость и платежи из базы данных.",
+  "Guruhda yurgan: {v0}": "Зачислены в группу: {v0}",
+  "Yangi o‘quvchilar": "Новые ученики",
+  "Shu oyda ro‘yxatdan o‘tgan": "Зарегистрированы в этом месяце",
+  "Faol guruhlar": "Активные группы",
+  "{v0} ta guruh to‘planyapti": "{v0} групп ещё набираются",
+  "Oylik tushum": "Доход за месяц",
+  "Hisoblangan: {v0}": "Начислено: {v0}",
+  "Oylik xarajat": "Расходы за месяц",
+  "Ish haqi, joy, kommunal va reklama": "Зарплата, аренда, коммуналка и реклама",
+  "Sof foyda (oy)": "Чистая прибыль (месяц)",
+  "Tushumdan xarajat ayirilgan": "Из дохода вычтены расходы",
+  "O‘quvchilar qarzdorligi": "Задолженность учеников",
+  "{v0} ta to‘lanmagan oylik": "{v0} неоплаченных месячных взносов",
+  "Davomat belgilari: ": "Отметки посещаемости: ",
+  "keldi": "пришёл",
+  "kechikdi": "опоздал",
+  "kelmadi": "не пришёл",
+  "sababli": "уважительно",
+  "Bugun dars kunlari rejalashtirilmagan — guruhda dars kunlarini belgilang.":
+    "На сегодня занятия не запланированы — укажите дни занятий в группе.",
+  "O‘qituvisiz": "Без преподавателя",
+  "{v0} ta o‘quvchi": "{v0} учеников",
+  "A’zolar": "Участники",
 };
 
 export default table;

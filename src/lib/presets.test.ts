@@ -27,6 +27,7 @@ import {
   isRouteAllowed,
   isSectionVisible,
   isClubPreset,
+  isEducationPreset,
   isMedicalPreset,
   menuForPreset,
   medicalCardModuleKey,
@@ -798,6 +799,18 @@ describe("preset registry", () => {
     expect(missing).toEqual([]);
   });
 
+  test("o‘quv markazi belgisi faqat guruh sahifasi bor sohani oladi", () => {
+    expect(isEducationPreset("oquv")).toBe(true);
+    // Guruh, dars kuni va oylik panellari boshqa yo'nalishlarga aralashmasin.
+    for (const id of PRESET_IDS) {
+      if (id === "oquv") continue;
+      expect(isEducationPreset(id)).toBe(false);
+    }
+    expect(isEducationPreset(null)).toBe(false);
+    expect(isEducationPreset(undefined)).toBe(false);
+    expect(isEducationPreset("not-a-preset")).toBe(false);
+  });
+
   test("tibbiy soha belgisi faqat klinika va stomatologiyani oladi", () => {
     expect(isMedicalPreset("klinika")).toBe(true);
     expect(isMedicalPreset("stomatologiya")).toBe(true);
@@ -875,6 +888,33 @@ describe("preset registry", () => {
       "Hujjat qo‘shish",
       "Fayl biriktirilmagan",
       "Hujjatlar bo‘sh. Yangi rentgen yoki hujjatni shu bemorga bog‘lab saqlang.",
+      "O‘quv markazi",
+      "O‘quvchilar",
+      "Guruhda yurgan: {v0}",
+      "Yangi o‘quvchilar",
+      "Shu oyda ro‘yxatdan o‘tgan",
+      "Faol guruhlar",
+      "{v0} ta guruh to‘planyapti",
+      "Bugungi darslar",
+      "Guruh jadvalidagi dars kunlari bo‘yicha",
+      "{v0} oylik hisobi — guruhlar, davomat va to‘lovlar bazadan.",
+      "Oylik tushum",
+      "Hisoblangan: {v0}",
+      "Oylik xarajat",
+      "Ish haqi, joy, kommunal va reklama",
+      "Sof foyda (oy)",
+      "Tushumdan xarajat ayirilgan",
+      "O‘quvchilar qarzdorligi",
+      "{v0} ta to‘lanmagan oylik",
+      "Davomat belgilari: ",
+      "keldi",
+      "kechikdi",
+      "kelmadi",
+      "sababli",
+      "Bugun dars kunlari rejalashtirilmagan — guruhda dars kunlarini belgilang.",
+      "O‘qituvisiz",
+      "{v0} ta o‘quvchi",
+      "A’zolar",
     ];
     const missing = [];
     for (const key of keys) {

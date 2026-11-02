@@ -1156,6 +1156,16 @@ export function isMedicalPreset(id: string | null | undefined): boolean {
   return medicalModuleKeys(id ?? "").length > 0;
 }
 
+/**
+ * O‘quv markazi — guruh, dars kunlari va oylik to‘lov yozuvlari ishlaydigan soha.
+ * Belgini menyudagi Guruhlar sahifasi beradi: panel shu yo'nalishning haqiqiy
+ * jadvallariga (`study_groups`, `group_members`) tayanadi, boshqa sohalarda
+ * bunday ma'lumot yo'q.
+ */
+export function isEducationPreset(id: string | null | undefined): boolean {
+  return (PRESETS[id ?? ""]?.industryItems ?? []).some((item) => item.to === "/dashboard/groups");
+}
+
 /** Anamnez o'qiladigan bitta modul kaliti; tibbiy bo'lmagan sohada `null`. */
 export function medicalCardModuleKey(id: string): string | null {
   return PRESETS[id]?.medicalCardModuleKey ?? null;

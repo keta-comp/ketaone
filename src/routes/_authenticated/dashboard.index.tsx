@@ -6,10 +6,12 @@ import {
   ArrowRight,
   CalendarCheck,
   ClipboardList,
+  Layers,
   ShoppingCart,
   TrendingDown,
   TrendingUp,
   UserRoundPlus,
+  Users,
   Wallet,
 } from "lucide-react";
 
@@ -19,9 +21,17 @@ import { Button } from "@/components/ui/button";
 import { LIVE_REFETCH_MS } from "@/lib/polling";
 import { getBookingSummary } from "@/lib/appointments.functions";
 import { getMyCrmConfig, getMedicalDoctorActivity, getWidgetStats } from "@/lib/crm-config.functions";
+import { getEducationOverview } from "@/lib/education.functions";
 import { mergeDoctorActivity } from "@/lib/dental";
+import { monthLabel } from "@/lib/groups";
 import { getDashboardKpis } from "@/lib/workspace.functions";
-import { hiddenRoutesForPreset, homeRouteForPreset, isMedicalPreset, resolvePresetId } from "@/lib/presets";
+import {
+  hiddenRoutesForPreset,
+  homeRouteForPreset,
+  isEducationPreset,
+  isMedicalPreset,
+  resolvePresetId,
+} from "@/lib/presets";
 import { listOrders } from "@/lib/orders.functions";
 import { formatMoney } from "@/lib/types";
 import { intlLocale, t } from "@/lib/i18n";
@@ -49,11 +59,14 @@ function Overview() {
   const fetchWidgets = useServerFn(getWidgetStats);
   const fetchBookings = useServerFn(getBookingSummary);
   const fetchDoctorPlans = useServerFn(getMedicalDoctorActivity);
+  const fetchEducation = useServerFn(getEducationOverview);
 
   const crmConfig = useQuery({ queryKey: ["crm-config"], queryFn: () => fetchConfig() });
   const presetId = resolvePresetId(crmConfig.data?.industry, crmConfig.data?.config?.presetId);
   // Tibbiy sohada shifokor faoliyati ko'rsatkichi kerak: qabulxona emas, davolash.
   const isMedical = isMedicalPreset(presetId);
+  // O‘quv markazida ish ekrani guruh, dars kuni va oylik qoldig‘ini ko‘rsatadi.
+  const isEducation = isEducationPreset(presetId);
   // Klub presetlarida «Umumiy ko‘rinish» bo‘limi yo‘q — dashboard raqam so‘ramaydi,
   // birinchi bo‘limga yuboradi.
   const landing = homeRouteForPreset(presetId);
@@ -89,6 +102,13 @@ function Overview() {
     queryFn: () => fetchDoctorPlans(),
     refetchInterval: LIVE_REFETCH_MS,
     enabled: !landing && isMedical,
+  });
+  // O‘quv markazi ko‘rsatkichlari yadro jadvallarida: CRM modullari yashirilgan.
+  const education = useQuery({
+    queryKey: ["education-overview"],
+    queryFn: () => fetchEducation(),
+    refetchInterval: LIVE_REFETCH_MS,
+    enabled: !landing && isEducation,
   });
 
   if (!crmConfig.isPending && landing) return <Navigate to={landing} replace />;
@@ -179,6 +199,146 @@ function Overview() {
           />
         </Link>
       </div>
+
+      {education.data ? (
+        <section className="clay-panel p-5">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="font-display text-lg font-semibold">{t("O‘quv markazi")}</h2>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                {t("{v0} oylik hisobi — guruhlar, davomat va to‘lovlar bazadan.", {
+                  v0: monthLabel(education.data.period),
+                })}
+              </p>
+            </div>
+            <Button asChild variant="ghost" size="sm">
+              <Link to="/dashboard/groups">{t("Guruhlar")}</Link>
+            </Button>
+          </div>
+
+          <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <Link to="/dashboard/customers" className="block">
+              <StatCard
+                label={t("O‘quvchilar")}
+                value={education.data.students}
+                hint={t("Guruhda yurgan: {v0}", { v0: education.data.enrolled })}
+                icon={<Users className="size-4" />}
+              />
+            </Link>
+            <Link to="/dashboard/customers" className="block">
+              <StatCard
+                label={t("Yangi o‘quvchilar")}
+                value={education.data.newStudents}
+                hint={t("Shu oyda ro‘yxatdan o‘tgan")}
+                icon={<UserRoundPlus className="size-4" />}
+              />
+            </Link>
+            <Link to="/dashboard/groups" className="block">
+              <StatCard
+                label={t("Faol guruhlar")}
+                value={education.data.activeGroups}
+                hint={t("{v0} ta guruh to‘planyapti", { v0: education.data.collectingGroups })}
+                icon={<Layers className="size-4" />}
+              />
+            </Link>
+            <Link to="/dashboard/attendance" className="block">
+              <StatCard
+                label={t("Bugungi darslar")}
+                value={education.data.lessonsToday.length}
+                hint={t("Guruh jadvalidagi dars kunlari bo‘yicha")}
+                icon={<CalendarCheck className="size-4" />}
+              />
+            </Link>
+            <Link to="/dashboard/payments" search={{ status: "all" }} className="block">
+              <StatCard
+                label={t("Oylik tushum")}
+                value={formatMoney(education.data.tuition.collected, currency)}
+                hint={t("Hisoblangan: {v0}", { v0: formatMoney(education.data.tuition.planned, currency) })}
+                icon={<TrendingUp className="size-4" />}
+              />
+            </Link>
+            <Link to="/dashboard/finance" className="block">
+              <StatCard
+                label={t("Oylik xarajat")}
+                value={formatMoney(data.expenseMonth, currency)}
+                hint={t("Ish haqi, joy, kommunal va reklama")}
+                icon={<TrendingDown className="size-4" />}
+              />
+            </Link>
+            <Link to="/dashboard/finance" className="block">
+              <StatCard
+                label={t("Sof foyda (oy)")}
+                value={formatMoney(data.profitMonth, currency)}
+                hint={t("Tushumdan xarajat ayirilgan")}
+                icon={data.profitMonth < 0 ? <TrendingDown className="size-4" /> : <TrendingUp className="size-4" />}
+              />
+            </Link>
+            <Link to="/dashboard/payments" search={{ status: "pending" }} className="block">
+              <StatCard
+                label={t("O‘quvchilar qarzdorligi")}
+                value={formatMoney(education.data.tuition.debt, currency)}
+                hint={t("{v0} ta to‘lanmagan oylik", { v0: education.data.tuition.debtCount })}
+                icon={<Wallet className="size-4" />}
+              />
+            </Link>
+          </div>
+
+          <div className="mt-4 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm font-semibold">{t("Bugungi darslar")}</p>
+              <p className="text-xs text-muted-foreground tabular-nums">
+                {t("Davomat belgilari: ") +
+                  `${education.data.attendance.present} ${t("keldi")} · ${education.data.attendance.late} ${t("kechikdi")} · ${education.data.attendance.absent} ${t("kelmadi")} · ${education.data.attendance.excused} ${t("sababli")}`}
+              </p>
+            </div>
+            {education.data.lessonsToday.length === 0 ? (
+              <p className="clay-inset rounded-2xl px-3 py-2 text-sm text-muted-foreground">
+                {t("Bugun dars kunlari rejalashtirilmagan — guruhda dars kunlarini belgilang.")}
+              </p>
+            ) : (
+              education.data.lessonsToday.map((lesson) => (
+                <div
+                  key={lesson.id}
+                  className="clay-inset flex flex-wrap items-center justify-between gap-2 rounded-2xl px-3 py-2"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium">
+                      {lesson.name}
+                      {lesson.courseName ? (
+                        <span className="ml-2 text-xs font-normal text-muted-foreground">
+                          {lesson.courseName}
+                        </span>
+                      ) : null}
+                    </p>
+                    <p className="truncate text-xs text-muted-foreground tabular-nums">
+                      {lesson.teacherName || t("O‘qituvisiz")} ·{" "}
+                      {t("{v0} ta o‘quvchi", {
+                        v0: lesson.capacity > 0 ? `${lesson.members}/${lesson.capacity}` : lesson.members,
+                      })}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-3">
+                    <Link
+                      to="/dashboard/attendance"
+                      search={{ group: lesson.id }}
+                      className="text-xs font-medium text-primary underline underline-offset-4"
+                    >
+                      {t("Davomat")}
+                    </Link>
+                    <Link
+                      to="/dashboard/groups"
+                      search={{ group: lesson.id }}
+                      className="text-xs font-medium text-primary underline underline-offset-4"
+                    >
+                      {t("A’zolar")}
+                    </Link>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </section>
+      ) : null}
 
       <section className="clay-panel p-5">
         <h2 className="font-display text-lg font-semibold">{t("Bugun nima qilish kerak?")}</h2>

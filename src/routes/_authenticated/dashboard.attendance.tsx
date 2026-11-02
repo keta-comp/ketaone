@@ -10,6 +10,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
+import { z } from "zod";
 
 import { EmptyState, ErrorState, LoadingState, PageHeader } from "@/components/app/primitives";
 import { Button } from "@/components/ui/button";
@@ -35,7 +36,20 @@ import { useSectionTitle, useTerminology } from "@/lib/terminology";
 import { cn } from "@/lib/utils";
 import { friendlyError } from "@/lib/friendly-error";
 
+/**
+ * Ish ekranidagi «Bugungi darslar» kartasi shu yerdan ochiladi:
+ * `?group=<id>` — tanlangan guruh, `?date=<YYYY-MM-DD>` — ko‘rilayotgan kun.
+ */
+const attendanceSearchSchema = z.object({
+  group: z.string().uuid().optional(),
+  date: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional(),
+});
+
 export const Route = createFileRoute("/_authenticated/dashboard/attendance")({
+  validateSearch: attendanceSearchSchema,
   head: () => ({
     meta: [
       { title: t("Davomat — KetaOne") },
@@ -86,8 +100,11 @@ function AttendancePage() {
   const { term } = useTerminology();
   const person = term("customers");
 
-  const [date, setDate] = useState(todayIso());
-  const [selection, setSelection] = useState<Selection>(null);
+  const params = Route.useSearch();
+  const [date, setDate] = useState(params.date ?? todayIso());
+  const [selection, setSelection] = useState<Selection>(
+    params.group ? { id: params.group } : null,
+  );
   const [search, setSearch] = useState("");
 
   useSectionTitle(t("Davomat"));

@@ -56,11 +56,13 @@ import { friendlyError } from "@/lib/friendly-error";
 
 /**
  * «Keyingi qadam» o‘quvchini shu yerda guruhga biriktirish uchun ochadi:
- * `?student=<id>&studentName=<ism>`.
+ * `?student=<id>&studentName=<ism>`. `?group=<id>` ish ekranidagi bugungi dars
+ * kartasidan shu guruhning a’zolari va oylik qoldig‘ini ochadi.
  */
 const groupsSearchSchema = z.object({
   student: z.string().max(60).optional(),
   studentName: z.string().max(200).optional(),
+  group: z.string().max(60).optional(),
 });
 
 export const Route = createFileRoute("/_authenticated/dashboard/groups")({
@@ -139,7 +141,7 @@ function GroupsPage() {
   const [isOpen, setIsOpen] = useState(false);
   const [courseFilter, setCourseFilter] = useState(ANY_COURSE);
   const [search, setSearch] = useState("");
-  const [membersFor, setMembersFor] = useState<string | null>(null);
+  const [membersFor, setMembersFor] = useState<string | null>(prefill.group ?? null);
 
   useSectionTitle(t("Guruhlar"));
   const { loading, offers } = useSectionVisibility();

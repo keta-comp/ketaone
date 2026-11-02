@@ -1706,6 +1706,33 @@ const table: Record<string, string> = {
   "Fayl biriktirilmagan": "Fayl biriktirilmegen",
   "Hujjatlar bo‘sh. Yangi rentgen yoki hujjatni shu bemorga bog‘lab saqlang.":
     "Hújjatlar házirsha jo‘q. Jańa rentgen yamasa hújjattı osı naawısqa baylap saqlań.",
+  "Bugungi darslar": "Búgingi sabaqlar",
+  "Guruh jadvalidagi dars kunlari bo‘yicha": "Guruh jadvalidaǵı sabaq kúnleri boyınsha",
+  "{v0} oylik hisobi — guruhlar, davomat va to‘lovlar bazadan.":
+    "{v0} ushın oylik esap — guruhlar, davomat hám tólovler bazadan.",
+  "Guruhda yurgan: {v0}": "Guruhqa qosılǵan: {v0}",
+  "Yangi o‘quvchilar": "Jańa oqıwshılar",
+  "Shu oyda ro‘yxatdan o‘tgan": "Bul ayda dizimnen ótken",
+  "Faol guruhlar": "Belgi guruhlar",
+  "{v0} ta guruh to‘planyapti": "{v0} guruh hám jıynalmaqta",
+  "Oylik tushum": "Aylıq túsım",
+  "Hisoblangan: {v0}": "Esaplanǵan: {v0}",
+  "Oylik xarajat": "Aylıq shıǵın",
+  "Ish haqi, joy, kommunal va reklama": "Jısh haqı, joy, kommunal hám reklama",
+  "Sof foyda (oy)": "Taza payda (ay)",
+  "Tushumdan xarajat ayirilgan": "Túsımdan shıǵın ayırılǵan",
+  "O‘quvchilar qarzdorligi": "Oqıwshılardıń qarızı",
+  "{v0} ta to‘lanmagan oylik": "{v0} tólenbegen oylik",
+  "Davomat belgilari: ": "Davomat belgileri: ",
+  "keldi": "keldi",
+  "kechikdi": "kechikti",
+  "kelmadi": "kelmedi",
+  "sababli": "sebepli",
+  "Bugun dars kunlari rejalashtirilmagan — guruhda dars kunlarini belgilang.":
+    "Búgin sabaq kúnleri belgilengen emes — guruhta sabaq kúnlerin belgileń.",
+  "O‘qituvisiz": "Uqıtıwshısız",
+  "{v0} ta o‘quvchi": "{v0} oqıwshı",
+  "A’zolar": "Músheler",
 };
 
 export default table;

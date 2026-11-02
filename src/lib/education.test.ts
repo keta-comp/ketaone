@@ -1,0 +1,108 @@
+// @ts-nocheck
+import { describe, expect, test } from "bun:test";
+
+import { attendanceDayCounts, enrolledStudentCount, tuitionTotals } from "./education";
+import { hasLessonOn, isoWeekday } from "./groups";
+
+describe("oylik to‘lov aylanmasi", () => {
+  test("paid va partial yig‘ilgan, pending qoldiq hisoblanadi", () => {
+    const totals = tuitionTotals([
+      { status: "paid", amount: "100000" },
+      { status: "partial", amount: 40_000 },
+      { status: "pending", amount: "60000" },
+      { status: "pending", amount: 20_000 },
+    ]);
+    expect(totals).toEqual({ collected: 140_000, debt: 80_000, debtCount: 2, planned: 220_000 });
+  });
+
+  test("qaytarilgan pul na tushum, na qarz", () => {
+    const totals = tuitionTotals([
+      { status: "refunded", amount: 50_000 },
+      { status: "pending", amount: 30_000 },
+    ]);
+    expect(totals.collected).toBe(0);
+    expect(totals.debt).toBe(30_000);
+    expect(totals.debtCount).toBe(1);
+  });
+
+  test("noma'lum holat qoldiqda qoladi — egasi to‘langan deb ko‘rmasligi kerak", () => {
+    const totals = tuitionTotals([{ status: "unpaid", amount: 90_000 }]);
+    expect(totals).toEqual({ collected: 0, debt: 90_000, debtCount: 1, planned: 90_000 });
+  });
+
+  test("inkor va shu kabi buzilgan summa hisobga kirmaydi", () => {
+    const totals = tuitionTotals([
+      { status: "paid", amount: "-5000" },
+      { status: "pending", amount: "abc" },
+    ]);
+    expect(totals.collected).toBe(0);
+    expect(totals.debt).toBe(0);
+    expect(totals.debtCount).toBe(1);
+  });
+});
+
+describe("guruh va davomat sanoslari", () => {
+  test("ikki guruhda yurgan o‘quvchi bitta odam", () => {
+    expect(
+      enrolledStudentCount([
+        { group_id: "g1", student_id: "s1" },
+        { group_id: "g2", student_id: "s1" },
+        { group_id: "g2", student_id: "s2" },
+      ]),
+    ).toBe(2);
+  });
+
+  test("belgilar holat bo‘yicha sanaladi, notanish holat e'tiborga olinmaydi", () => {
+    const counts = attendanceDayCounts([
+      { status: "present" },
+      { status: "present" },
+      { status: "late" },
+      { status: "absent" },
+      { status: "excused" },
+      { status: "cancelled" },
+    ]);
+    expect(counts).toEqual({ present: 2, late: 1, absent: 1, excused: 1 });
+  });
+
+  test("bo‘sh kunda ham to‘rt holat chiqadi", () => {
+    expect(attendanceDayCounts([])).toEqual({ present: 0, absent: 0, late: 0, excused: 0 });
+  });
+});
+
+describe("bugungi dars kunlari", () => {
+  const group = {
+    status: "active",
+    lesson_days: "1,3,5",
+    starts_on: null,
+    ends_on: null,
+  };
+
+  test("dars kunlari ro‘yxatidagi kun bugun hisoblanadi", () => {
+    expect(hasLessonOn(group, "2026-11-02", isoWeekday(new Date("2026-11-02T12:00:00")))).toBe(true);
+    expect(hasLessonOn(group, "2026-11-03", 2)).toBe(false);
+  });
+
+  test("Yakshanba — 7, Dushanba — 1 (JS `getDay()` tartibi emas)", () => {
+    expect(isoWeekday(new Date("2026-11-02T12:00:00"))).toBe(1);
+    expect(isoWeekday(new Date("2026-11-08T12:00:00"))).toBe(7);
+  });
+
+  test("yashirilgan va tugagan guruh dars ro‘yxatiga kirmaydi", () => {
+    expect(hasLessonOn({ ...group, status: "archived" }, "2026-11-02", 1)).toBe(false);
+    expect(hasLessonOn({ ...group, status: "finished" }, "2026-11-02", 1)).toBe(false);
+    expect(hasLessonOn({ ...group, status: "collecting" }, "2026-11-02", 1)).toBe(true);
+  });
+
+  test("dars kunlari bo‘sh guruh hech qachon ro‘yxatda chiqmaydi", () => {
+    expect(hasLessonOn({ ...group, lesson_days: "" }, "2026-11-02", 1)).toBe(false);
+    expect(hasLessonOn({ ...group, lesson_days: "dushanba" }, "2026-11-02", 1)).toBe(false);
+  });
+
+  test("sana oralig‘i tekshiriladi, bo‘sh sana cheklemaydi", () => {
+    expect(hasLessonOn({ ...group, starts_on: "2026-11-09" }, "2026-11-02", 1)).toBe(false);
+    expect(hasLessonOn({ ...group, ends_on: "2026-10-30" }, "2026-11-02", 1)).toBe(false);
+    // Cheklov kunlari o‘zida ham dars bor.
+    expect(hasLessonOn({ ...group, starts_on: "2026-11-02" }, "2026-11-02", 1)).toBe(true);
+    expect(hasLessonOn({ ...group, ends_on: "2026-11-02" }, "2026-11-02", 1)).toBe(true);
+  });
+});

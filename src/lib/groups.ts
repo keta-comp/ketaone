@@ -57,6 +57,32 @@ export function parseLessonDays(days: string | null | undefined): number[] {
   return [...new Set(parsed)].sort((a, b) => a - b);
 }
 
+/** `date` kunining ISO tartibidagi raqami: 1=Dushanba ... 7=Yakshanba (`getDay()` 0 yakshanbani beradi). */
+export function isoWeekday(date: Date = new Date()): number {
+  const day = date.getDay();
+  return day === 0 ? 7 : day;
+}
+
+export type LessonSchedule = {
+  status: string;
+  lesson_days: string | null | undefined;
+  starts_on: string | null | undefined;
+  ends_on: string | null | undefined;
+};
+
+/**
+ * Bugun shu guruhda dars bormi: guruh arxivlanmagan, bugungi kun dars kunlari
+ * ro'yxatida turadi va sana boshlanish/tugash oralig'ida. Sanalar bo'sh bo'lsa
+ * oralig' cheklanmaydi — ko'p guruhlar «boshlanish sanasi»ni kiritmaydi.
+ */
+export function hasLessonOn(group: LessonSchedule, dayIso: string, weekday: number): boolean {
+  if (group.status === "archived" || group.status === "finished") return false;
+  if (!parseLessonDays(group.lesson_days).includes(weekday)) return false;
+  if (group.starts_on && dayIso < group.starts_on) return false;
+  if (group.ends_on && dayIso > group.ends_on) return false;
+  return true;
+}
+
 /** Sig'im 0 bo‘lsa cheksiz; aks holda joy qolganini aynan shu yerdan bilamiz. */
 export function seatsLeft(
   capacity: string | number | null | undefined,

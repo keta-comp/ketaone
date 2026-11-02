@@ -1012,6 +1012,18 @@ const LINKED_COUNT_TABLE: Partial<Record<CrmModuleLink, string>> = {
   "/dashboard/employees": "employees",
 };
 
+/**
+ * O‘quv markazida guruh, kurs va o‘qituvchi — haqiqiy obyektlar, ularning erkin
+ * matn modullari presetda yashirilgan. Vidget sanovi `crm_records`da qolsa kart
+ * abadiy 0 ko'rinadi, chunki yashirilgan modulga hech kim yozuv qo'shmaydi.
+ * Bu kalitlar boshqa hech bir sohada ishlatilmaydi.
+ */
+const OBJECT_COUNT_TABLE: Record<string, "study_groups" | "services" | "employees"> = {
+  guruhlar: "study_groups",
+  kurslar: "services",
+  oqituvchilar: "employees",
+};
+
 export const getWidgetStats = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
@@ -1065,6 +1077,18 @@ export const getWidgetStats = createServerFn({ method: "GET" })
               const { data: linkedRows, error: linkedError } = await linkedQuery;
               if (linkedError) return;
               stats[widget.key] = linkedRows?.length ?? 0;
+              return;
+            }
+            const objectTable = OBJECT_COUNT_TABLE[widget.moduleKey];
+            if (objectTable && !jsonbValue) {
+              let objectQuery = sb.from(objectTable).select("id").eq("business_id", businessId);
+              if (objectTable === "study_groups") objectQuery = objectQuery.neq("status", "archived");
+              if (widget.kind === "module_count_today") {
+                objectQuery = objectQuery.gte("created_at", todayStart.toISOString());
+              }
+              const { data: objectRows, error: objectError } = await objectQuery;
+              if (objectError) return;
+              stats[widget.key] = objectRows?.length ?? 0;
               return;
             }
             let query = sb.from("crm_records").select(jsonbValue ? "data" : "id");

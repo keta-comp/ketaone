@@ -1706,6 +1706,33 @@ const table: Record<string, string> = {
   "Fayl biriktirilmagan": "No file attached",
   "Hujjatlar bo‘sh. Yangi rentgen yoki hujjatni shu bemorga bog‘lab saqlang.":
     "No documents yet. Save a new X-ray or document linked to this patient.",
+  "Bugungi darslar": "Today's lessons",
+  "Guruh jadvalidagi dars kunlari bo‘yicha": "By the lesson days set in each group",
+  "{v0} oylik hisobi — guruhlar, davomat va to‘lovlar bazadan.":
+    "Monthly billing for {v0} — groups, attendance and payments read from the database.",
+  "Guruhda yurgan: {v0}": "Enrolled in a group: {v0}",
+  "Yangi o‘quvchilar": "New students",
+  "Shu oyda ro‘yxatdan o‘tgan": "Registered this month",
+  "Faol guruhlar": "Active groups",
+  "{v0} ta guruh to‘planyapti": "{v0} groups are still collecting",
+  "Oylik tushum": "Monthly income",
+  "Hisoblangan: {v0}": "Invoiced: {v0}",
+  "Oylik xarajat": "Monthly expenses",
+  "Ish haqi, joy, kommunal va reklama": "Salaries, rent, utilities and advertising",
+  "Sof foyda (oy)": "Net profit (month)",
+  "Tushumdan xarajat ayirilgan": "Expenses subtracted from income",
+  "O‘quvchilar qarzdorligi": "Student debt",
+  "{v0} ta to‘lanmagan oylik": "{v0} unpaid monthly fees",
+  "Davomat belgilari: ": "Attendance marks: ",
+  "keldi": "present",
+  "kechikdi": "late",
+  "kelmadi": "absent",
+  "sababli": "excused",
+  "Bugun dars kunlari rejalashtirilmagan — guruhda dars kunlarini belgilang.":
+    "No lesson is scheduled for today — set the lesson days in the group.",
+  "O‘qituvisiz": "No teacher assigned",
+  "{v0} ta o‘quvchi": "{v0} students",
+  "A’zolar": "Members",
 };
 
 export default table;
