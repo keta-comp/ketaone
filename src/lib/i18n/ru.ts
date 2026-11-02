@@ -1673,6 +1673,20 @@ const table: Record<string, string> = {
     "Привязанная учётная запись больше не в команде — сначала добавьте её в разделе «Команда».",
   "Xodim tizimga shu hisob bilan kiradi. Shifokor roli berganda u faqat o‘ziga yozilgan bemorlarni ko‘radi.":
     "Сотрудник входит в систему под этой учётной записью. Если ему назначена роль врача, он видит только своих пациентов.",
+  "Barcha yozuvlar": "Все записи",
+  "Reja bo‘yicha": "По плану",
+  "Bajarilgan bosqichlar": "Выполненные этапы",
+  "Rejaning bajarilishi": "Выполнение плана",
+  "Davolash bosqichlari": "Этапы лечения",
+  "Barcha bosqichlar yakunlangan.": "Все этапы завершены.",
+  "Qolgan bosqichlar: {v0}": "Оставшиеся этапы: {v0}",
+  "Oldindan to‘lov": "Предоплата",
+  "Bosqich qo‘shish": "Добавить этап",
+  "Hozircha davolash rejasi bo‘sh. Odontogrammadagi tavsiyani shu yerdan bosqichga aylantiring.":
+    "План лечения пока пуст. Превратите рекомендацию из одонтограммы в этап здесь.",
+  "Muolaja": "Процедура",
+  "Rejaga olish": "В план лечения",
+  "Bosqich davolash rejasiga qo‘shildi": "Этап добавлен в план лечения",
 };
 
 export default table;

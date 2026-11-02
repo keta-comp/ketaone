@@ -786,6 +786,19 @@ describe("preset registry", () => {
       "Bu xodim tizim hisobiga bog‘lanmagan.",
       "Bog‘langan hisob jamoda qolmagan — avval uni Jamoadan qo‘shing.",
       "Xodim tizimga shu hisob bilan kiradi. Shifokor roli berganda u faqat o‘ziga yozilgan bemorlarni ko‘radi.",
+      "Barcha yozuvlar",
+      "Reja bo‘yicha",
+      "Bajarilgan bosqichlar",
+      "Rejaning bajarilishi",
+      "Davolash bosqichlari",
+      "Barcha bosqichlar yakunlangan.",
+      "Qolgan bosqichlar: {v0}",
+      "Oldindan to‘lov",
+      "Bosqich qo‘shish",
+      "Hozircha davolash rejasi bo‘sh. Odontogrammadagi tavsiyani shu yerdan bosqichga aylantiring.",
+      "Muolaja",
+      "Rejaga olish",
+      "Bosqich davolash rejasiga qo‘shildi",
     ];
     const missing = [];
     for (const key of keys) {

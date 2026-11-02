@@ -247,3 +247,185 @@ export function toFindingDraft(finding: ToothFinding | null): ToothFindingDraft 
     note: finding?.note ?? "",
   };
 }
+
+/* ------------------------------ davolash rejasi ------------------------------ */
+
+/** Stomatologiyadagi reja moduli — klinikada kalit «davolash_rejasi». */
+export const DAVOLASH_MODULE = "davolash";
+
+/**
+ * Field keys of the treatment-plan module — `davolash` in stomatology and
+ * `davolash_rejasi` in the clinic preset use the same names, so one reader
+ * serves both. `bosqich` (stage), `narx` (price) and `tolangan` (paid) are the
+ * only three the money and progress maths need.
+ */
+export const TREATMENT_FIELD_KEYS = {
+  patientId: "bemor_id",
+  service: "xizmat",
+  goal: "maqsad",
+  tooth: "tish",
+  stage: "bosqich",
+  doctor: "shifokor",
+  start: "boshlanish",
+  due: "muddat",
+  price: "narx",
+  paid: "tolangan",
+  note: "izoh",
+} as const;
+
+/** The stage a plan row is created with, so a fresh plan never looks finished. */
+export const TREATMENT_FIRST_STAGE = "Rejalashtirildi";
+
+/** Both medical presets close a plan with a different word — treat them alike. */
+const TREATMENT_DONE_STAGES = new Set(["Tugadi", "Yakunlandi"]);
+
+/** The middle stage of every plan module's `bosqich` option list. */
+const TREATMENT_ACTIVE_STAGE = "Davom etmoqda";
+
+export interface TreatmentRow {
+  id: string;
+  created_at: string;
+  data: Record<string, unknown> | null;
+}
+
+export interface TreatmentStage {
+  id: string;
+  service: string;
+  tooth: string;
+  stage: string;
+  done: boolean;
+  doctor: string;
+  start: string;
+  due: string;
+  price: number;
+  paid: number;
+  /** What this row still owes — never negative, overpayment is not a debt. */
+  debt: number;
+  /** Paid ahead of the plan (prepayment) for this row. */
+  credit: number;
+  note: string;
+  createdAt: string;
+}
+
+export interface TreatmentPlanSummary {
+  total: number;
+  done: number;
+  remaining: number;
+  price: number;
+  paid: number;
+  debt: number;
+  credit: number;
+}
+
+/** CRM money fields are free text — "1 200 000" and "250000" both mean 1200000. */
+function amountValue(value: unknown): number {
+  const parsed = Number.parseFloat(text(value).replace(/\s/g, ""));
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+}
+
+export function isTreatmentStageDone(stage: string): boolean {
+  return TREATMENT_DONE_STAGES.has(stage.trim());
+}
+
+/** Stage chips reuse the chart's colour language: green = closed, blue = running. */
+export function stageStyle(stage: string): string {
+  if (isTreatmentStageDone(stage)) return "border-emerald-300 bg-emerald-50 text-emerald-800";
+  if (stage.trim() === TREATMENT_ACTIVE_STAGE) return "border-sky-300 bg-sky-50 text-sky-800";
+  return "border-dashed border-border bg-card text-muted-foreground";
+}
+
+export function toTreatmentStage(row: TreatmentRow): TreatmentStage {
+  const data = row.data ?? {};
+  const stage = text(data[TREATMENT_FIELD_KEYS.stage]).trim();
+  const price = amountValue(data[TREATMENT_FIELD_KEYS.price]);
+  const paid = amountValue(data[TREATMENT_FIELD_KEYS.paid]);
+  return {
+    id: row.id,
+    // `xizmat` names the procedure in stomatology, `maqsad` in the clinic preset.
+    service: text(data[TREATMENT_FIELD_KEYS.service]) || text(data[TREATMENT_FIELD_KEYS.goal]),
+    tooth: text(data[TREATMENT_FIELD_KEYS.tooth]).trim(),
+    stage,
+    done: isTreatmentStageDone(stage),
+    doctor: text(data[TREATMENT_FIELD_KEYS.doctor]),
+    start: text(data[TREATMENT_FIELD_KEYS.start]),
+    due: text(data[TREATMENT_FIELD_KEYS.due]),
+    price,
+    paid,
+    debt: Math.max(0, price - paid),
+    credit: Math.max(0, paid - price),
+    note: text(data[TREATMENT_FIELD_KEYS.note]),
+    createdAt: row.created_at,
+  };
+}
+
+/**
+ * Open work first and by the nearest deadline — that is the order a clinic reads
+ * a plan in. Rows without dates keep insertion order (newest first).
+ */
+export function sortStages(stages: TreatmentStage[]): TreatmentStage[] {
+  return [...stages].sort((a, b) => {
+    if (a.done !== b.done) return a.done ? 1 : -1;
+    const byDue = (a.due || "").localeCompare(b.due || "");
+    if (byDue !== 0) return byDue;
+    return (b.createdAt || "").localeCompare(a.createdAt || "");
+  });
+}
+
+/** Only rows linked to this patient reach the panel — `bemor_id` is the guard. */
+export function treatmentStagesForPatient(rows: TreatmentRow[], customerId: string): TreatmentStage[] {
+  return sortStages(
+    rows
+      .filter((row) => text((row.data ?? {})[TREATMENT_FIELD_KEYS.patientId]) === customerId)
+      .map(toTreatmentStage),
+  );
+}
+
+/** Every number is summed from stored rows — the panel never estimates. */
+export function treatmentSummary(stages: TreatmentStage[]): TreatmentPlanSummary {
+  const summary: TreatmentPlanSummary = {
+    total: stages.length,
+    done: 0,
+    remaining: 0,
+    price: 0,
+    paid: 0,
+    debt: 0,
+    credit: 0,
+  };
+  for (const stage of stages) {
+    if (stage.done) summary.done += 1;
+    else summary.remaining += 1;
+    summary.price += stage.price;
+    summary.paid += stage.paid;
+    summary.debt += stage.debt;
+    summary.credit += stage.credit;
+  }
+  return summary;
+}
+
+/**
+ * An odontogram recommendation turned into a plan row: the chart records what the
+ * tooth needs, the plan records who does it, for how much and whether it is paid.
+ * Field names match the treatment module, so the CRM editor opens the row as usual.
+ */
+export function toPlanData(finding: ToothFindingDraft): Record<string, unknown> {
+  return {
+    [TOOTH_FIELD_KEYS.patient]: finding.patient,
+    [TOOTH_FIELD_KEYS.patientId]: finding.patientId,
+    [TREATMENT_FIELD_KEYS.service]: finding.recommendation,
+    [TREATMENT_FIELD_KEYS.tooth]: String(finding.tooth),
+    [TREATMENT_FIELD_KEYS.stage]: TREATMENT_FIRST_STAGE,
+    [TREATMENT_FIELD_KEYS.start]: finding.date,
+    [TREATMENT_FIELD_KEYS.doctor]: finding.doctor,
+    [`${TREATMENT_FIELD_KEYS.doctor}_id`]: finding.doctorId || null,
+    [TREATMENT_FIELD_KEYS.price]: finding.price,
+    [TREATMENT_FIELD_KEYS.paid]: "",
+    [TREATMENT_FIELD_KEYS.note]: finding.note,
+  };
+}
+
+/** The CRM list names a plan row by its procedure and tooth. */
+export function planTitle(service: string, tooth: string): string {
+  const name = service.trim() || "Muolaja";
+  const number = tooth.trim();
+  return number ? `${name} — Tish ${number}` : name;
+}

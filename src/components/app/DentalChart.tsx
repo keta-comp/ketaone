@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { ListChecks, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { RelationCombobox } from "@/components/app/RelationCombobox";
@@ -31,6 +31,7 @@ import {
   saveCrmRecord,
 } from "@/lib/crm-config.functions";
 import {
+  DAVOLASH_MODULE,
   LOWER_TEETH,
   ODONTOGRAMMA_MODULE,
   TOOTH_CONDITIONS,
@@ -39,15 +40,17 @@ import {
   dentalSummary,
   findingsByTooth,
   odontogramTitle,
+  planTitle,
   quadrantName,
   toFindingData,
   toFindingDraft,
+  toPlanData,
   toToothFinding,
   toothName,
   type ToothFinding,
   type ToothFindingDraft,
 } from "@/lib/dental";
-import { isModuleEnabled, resolvePresetId } from "@/lib/presets";
+import { isModuleEnabled, medicalPlanModuleKey, resolvePresetId } from "@/lib/presets";
 import { can } from "@/lib/roles";
 import { formatMoney } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -57,13 +60,25 @@ import { friendlyError } from "@/lib/friendly-error";
 type FindingRow = { id: string; created_at: string; data: Record<string, unknown> | null };
 
 /** The chart only exists for tenants whose CRM offers the odontogramma module. */
-export function useOdontogrammaEnabled(): { enabled: boolean; loading: boolean } {
+export function useOdontogrammaEnabled(): {
+  enabled: boolean;
+  loading: boolean;
+  /** Bosqich yaratish mumkin bo'lgan reja moduli; yo'q bo'lsa tugma ko'rsatilmaydi. */
+  planModule: string | null;
+} {
   const fetchConfig = useServerFn(getMyCrmConfig);
   const config = useQuery({ queryKey: ["crm-config"], queryFn: () => fetchConfig() });
   const presetId = resolvePresetId(config.data?.industry, config.data?.config?.presetId);
-  const configured = !!config.data?.config?.modules.some((m) => m.key === ODONTOGRAMMA_MODULE && !m.link);
+  const modules = config.data?.config?.modules ?? [];
+  const configured = modules.some((m) => m.key === ODONTOGRAMMA_MODULE && !m.link);
   const mayView = can(config.data?.role, "medical.view");
-  return { loading: config.isPending, enabled: configured && mayView && isModuleEnabled(presetId, ODONTOGRAMMA_MODULE) };
+  const candidate = medicalPlanModuleKey(presetId) ?? DAVOLASH_MODULE;
+  const planModule = modules.some((m) => m.key === candidate && !m.link) ? candidate : null;
+  return {
+    loading: config.isPending,
+    enabled: configured && mayView && isModuleEnabled(presetId, ODONTOGRAMMA_MODULE),
+    planModule,
+  };
 }
 
 export function DentalChart({ customerId, patientName }: { customerId: string; patientName: string }) {
@@ -77,8 +92,9 @@ export function DentalChart({ customerId, patientName }: { customerId: string; p
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<ToothFindingDraft>(toFindingDraft(null));
   const [saving, setSaving] = useState(false);
+  const [planning, setPlanning] = useState<string | null>(null);
 
-  const { enabled, loading } = useOdontogrammaEnabled();
+  const { enabled, loading, planModule } = useOdontogrammaEnabled();
 
   const records = useQuery({
     queryKey: ["crm-records", ODONTOGRAMMA_MODULE],
@@ -162,6 +178,33 @@ export function DentalChart({ customerId, patientName }: { customerId: string; p
       toast.success(t("Yozuv o‘chirildi"));
     } catch (error) {
       toast.error(friendlyError(error, t("Xatolik")));
+    }
+  };
+
+  /**
+   * Tavsiyani davolash bosqichiga aylantiradi: yozuv reja moduliga tushadi,
+   * shuning uchun narx, bosqich va to'langan summa CRM tahrirlagichda ham
+   * ko'rinadi — ikkinchi, parallel rejalar jadvali paydo bo'lmaydi.
+   */
+  const addToPlan = async (finding: ToothFinding) => {
+    const tooth = finding.tooth;
+    if (!planModule || tooth === null || !finding.recommendation.trim()) return;
+    setPlanning(finding.id);
+    try {
+      await saveRecord({
+        data: {
+          moduleKey: planModule,
+          title: planTitle(finding.recommendation, String(tooth)),
+          stage: null,
+          data: toPlanData({ ...toFindingDraft(finding), tooth, patient: patientName, patientId: customerId }),
+        },
+      });
+      await refresh();
+      toast.success(t("Bosqich davolash rejasiga qo‘shildi"));
+    } catch (error) {
+      toast.error(friendlyError(error, t("Xatolik")));
+    } finally {
+      setPlanning(null);
     }
   };
 
@@ -265,6 +308,18 @@ export function DentalChart({ customerId, patientName }: { customerId: string; p
                     </p>
                   </div>
                   <div className="flex shrink-0 items-center gap-1">
+                    {planModule && finding.tooth !== null && finding.recommendation.trim() ? (
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        aria-label={t("Rejaga olish")}
+                        title={t("Rejaga olish")}
+                        disabled={planning === finding.id}
+                        onClick={() => void addToPlan(finding)}
+                      >
+                        <ListChecks className="size-4" />
+                      </Button>
+                    ) : null}
                     <Button size="icon" variant="ghost" aria-label={t("Tahrirlash")} onClick={() => openEdit(finding)}>
                       <Pencil className="size-4" />
                     </Button>
@@ -359,7 +414,8 @@ export function DentalChart({ customerId, patientName }: { customerId: string; p
   );
 }
 
-function Metric({ label, value, tone }: { label: string; value: string; tone?: "alert" }) {
+/** Kichik ko'rsatkich kartochkasi — odontogramma va davolash rejasida bir xil. */
+export function Metric({ label, value, tone }: { label: string; value: string; tone?: "alert" }) {
   return (
     <div className="clay-inset rounded-2xl px-4 py-3">
       <p className="text-xs uppercase tracking-wide text-muted-foreground">{label}</p>

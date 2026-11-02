@@ -9,19 +9,28 @@ import {
   ADULT_TEETH,
   LOWER_TEETH,
   TOOTH_CONDITIONS,
+  TREATMENT_FIELD_KEYS,
+  TREATMENT_FIRST_STAGE,
   UPPER_TEETH,
   conditionStyle,
   dentalSummary,
   findingsByTooth,
   isMissingTooth,
+  isTreatmentStageDone,
   needsAttention,
   odontogramTitle,
   parseTooth,
+  planTitle,
   quadrantName,
+  stageStyle,
   toFindingData,
   toFindingDraft,
+  toPlanData,
   toToothFinding,
+  toTreatmentStage,
   toothName,
+  treatmentStagesForPatient,
+  treatmentSummary,
 } from "@/lib/dental";
 
 function row(id: string, data: Record<string, unknown>, created_at = "2026-01-01T00:00:00Z") {
@@ -164,5 +173,119 @@ describe("dental chart model", () => {
     const draft = toFindingDraft(null);
     expect(draft.condition).toBe("");
     expect(draft.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+});
+
+describe("davolash rejasi", () => {
+  const patientId = "b0d4c0de-0000-4000-8000-000000000001";
+
+  function planRow(id: string, data: Record<string, unknown>, created_at = "2026-01-01T00:00:00Z") {
+    return { id, created_at, data: { [TREATMENT_FIELD_KEYS.patientId]: patientId, ...data } };
+  }
+
+  test("only the patient's own rows reach the plan", () => {
+    const stages = treatmentStagesForPatient(
+      [
+        planRow("a", { xizmat: "Plomba", tish: "24" }),
+        { id: "b", created_at: "2026-01-01T00:00:00Z", data: { [TREATMENT_FIELD_KEYS.patientId]: "other", xizmat: "Implant" } },
+        { id: "c", created_at: "2026-01-01T00:00:00Z", data: null },
+      ],
+      patientId,
+    );
+    expect(stages.map((s) => s.id)).toEqual(["a"]);
+  });
+
+  test("open stages come first, nearest deadline first", () => {
+    const stages = treatmentStagesForPatient(
+      [
+        planRow("done", { bosqich: "Tugadi", muddat: "2026-01-05" }, "2026-01-01T00:00:00Z"),
+        planRow("soon", { bosqich: "Rejalashtirildi", muddat: "2026-02-01" }, "2026-01-02T00:00:00Z"),
+        planRow("later", { bosqich: "Davom etmoqda", muddat: "2026-03-10" }, "2026-01-03T00:00:00Z"),
+      ],
+      patientId,
+    );
+    expect(stages.map((s) => s.id)).toEqual(["soon", "later", "done"]);
+  });
+
+  test("both presets close a plan with their own word", () => {
+    expect(isTreatmentStageDone("Tugadi")).toBe(true);
+    expect(isTreatmentStageDone("Yakunlandi")).toBe(true);
+    expect(isTreatmentStageDone("Rejalashtirildi")).toBe(false);
+    expect(isTreatmentStageDone("")).toBe(false);
+    expect(stageStyle("Yakunlandi")).toContain("emerald");
+    expect(stageStyle("Rejalashtirildi")).toContain("border-dashed");
+  });
+
+  test("debt never goes negative and overpayment is prepayment", () => {
+    const owing = toTreatmentStage(planRow("a", { narx: "500000", tolangan: "200000" }));
+    expect([owing.price, owing.paid, owing.debt, owing.credit]).toEqual([500000, 200000, 300000, 0]);
+
+    const ahead = toTreatmentStage(planRow("b", { narx: "300000", tolangan: "500000" }));
+    expect([ahead.debt, ahead.credit]).toEqual([0, 200000]);
+
+    const spaced = toTreatmentStage(planRow("c", { narx: "1 200 000" }));
+    expect(spaced.price).toBe(1200000);
+
+    const junk = toTreatmentStage(planRow("d", { narx: "-5000", tolangan: "abc" }));
+    expect([junk.price, junk.paid]).toEqual([0, 0]);
+  });
+
+  test("summary totals the stored rows only", () => {
+    const summary = treatmentSummary(
+      treatmentStagesForPatient(
+        [
+          planRow("a", { xizmat: "Plomba", narx: "300000", tolangan: "300000", bosqich: "Tugadi" }),
+          planRow("b", { xizmat: "Implant", narx: "4500000", tolangan: "1000000", bosqich: "Davom etmoqda" }),
+          planRow("c", { maqsad: "Gigiyena", narx: "150000", bosqich: "Rejalashtirildi" }),
+        ],
+        patientId,
+      ),
+    );
+    expect(summary).toEqual({
+      total: 3,
+      done: 1,
+      remaining: 2,
+      price: 4950000,
+      paid: 1300000,
+      debt: 3650000,
+      credit: 0,
+    });
+  });
+
+  test("an empty plan sums to zero", () => {
+    expect(treatmentSummary([]).total).toBe(0);
+    expect(treatmentSummary([]).debt).toBe(0);
+  });
+
+  test("the clinic plan module names its procedure in maqsad", () => {
+    const stage = toTreatmentStage(planRow("k", { maqsad: "QT tekshiruvi", bosqich: "Yakunlandi" }));
+    expect(stage.service).toBe("QT tekshiruvi");
+    expect(stage.done).toBe(true);
+  });
+
+  test("a recommendation becomes a plan row the CRM editor understands", () => {
+    const data = toPlanData({
+      ...toFindingDraft(null),
+      patient: "Dilnoza Akbarova",
+      patientId,
+      tooth: 24,
+      condition: "Karies",
+      recommendation: "Plomba",
+      date: "2026-11-02",
+      doctor: "Aziz Shifokor",
+      doctorId: "emp-1",
+      price: "300000",
+      note: "Lokal anesteziya",
+    });
+    // Relation fields store label + `${key}_id` — the same convention the CRM form uses.
+    expect(data[TREATMENT_FIELD_KEYS.patientId]).toBe(patientId);
+    expect(data[TREATMENT_FIELD_KEYS.service]).toBe("Plomba");
+    expect(data[TREATMENT_FIELD_KEYS.tooth]).toBe("24");
+    expect(data[TREATMENT_FIELD_KEYS.stage]).toBe(TREATMENT_FIRST_STAGE);
+    expect(data[TREATMENT_FIELD_KEYS.price]).toBe("300000");
+    expect(data[TREATMENT_FIELD_KEYS.paid]).toBe("");
+    expect(data.shifokor_id).toBe("emp-1");
+    expect(planTitle("Plomba", "24")).toBe("Plomba — Tish 24");
+    expect(planTitle("", "24")).toBe("Muolaja — Tish 24");
   });
 });

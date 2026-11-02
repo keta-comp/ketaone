@@ -1673,6 +1673,20 @@ const table: Record<string, string> = {
     "The linked account is no longer on the team — add it back in the Team section first.",
   "Xodim tizimga shu hisob bilan kiradi. Shifokor roli berganda u faqat o‘ziga yozilgan bemorlarni ko‘radi.":
     "This is the account the staff member signs in with. With the doctor role they see only the patients recorded for them.",
+  "Barcha yozuvlar": "All records",
+  "Reja bo‘yicha": "Plan total",
+  "Bajarilgan bosqichlar": "Stages completed",
+  "Rejaning bajarilishi": "Plan progress",
+  "Davolash bosqichlari": "Treatment stages",
+  "Barcha bosqichlar yakunlangan.": "All stages are completed.",
+  "Qolgan bosqichlar: {v0}": "Remaining stages: {v0}",
+  "Oldindan to‘lov": "Prepayment",
+  "Bosqich qo‘shish": "Add stage",
+  "Hozircha davolash rejasi bo‘sh. Odontogrammadagi tavsiyani shu yerdan bosqichga aylantiring.":
+    "The treatment plan is empty so far. Turn a recommendation from the odontogram into a stage here.",
+  "Muolaja": "Procedure",
+  "Rejaga olish": "Add to plan",
+  "Bosqich davolash rejasiga qo‘shildi": "Stage added to the treatment plan",
 };
 
 export default table;

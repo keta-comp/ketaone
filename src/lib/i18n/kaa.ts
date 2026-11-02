@@ -1673,6 +1673,20 @@ const table: Record<string, string> = {
     "Baylanısqan esaparı jamoda qalmadı — avılın onı Jamoa bóliminen qo'shiń.",
   "Xodim tizimga shu hisob bilan kiradi. Shifokor roli berganda u faqat o‘ziga yozilgan bemorlarni ko‘radi.":
     "Xızmetker tızımǵa osı esap penen kiredi. Dáriger roli berilgende ol tek ózine jazılǵan nawqaslardı kóredi.",
+  "Barcha yozuvlar": "Barlıq jazbalar",
+  "Reja bo‘yicha": "Reja boyısha",
+  "Bajarilgan bosqichlar": "Orınlanǵan basqıshlar",
+  "Rejaning bajarilishi": "Rejanıń orınlanıwı",
+  "Davolash bosqichlari": "Emlew basqıshları",
+  "Barcha bosqichlar yakunlangan.": "Barlıq basqıshlar juwmaqlandı.",
+  "Qolgan bosqichlar: {v0}": "Qalǵan basqıshlar: {v0}",
+  "Oldindan to‘lov": "Aldın tólew",
+  "Bosqich qo‘shish": "Basqısh qosıw",
+  "Hozircha davolash rejasi bo‘sh. Odontogrammadagi tavsiyani shu yerdan bosqichga aylantiring.":
+    "Házirshe emlew rejasi bos. Odontogrammadagı usınıstı mine jerden basqıshqa aylandırıń.",
+  "Muolaja": "Protsedura",
+  "Rejaga olish": "Rejaǵa alıw",
+  "Bosqich davolash rejasiga qo‘shildi": "Basqısh emlew rejasına qosıldı",
 };
 
 export default table;

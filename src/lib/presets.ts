@@ -168,6 +168,13 @@ export interface IndustryPreset {
    * ikki sohaning ikkalasida ham ishlashi uchun.
    */
   medicalCardModuleKey?: string;
+  /**
+   * Davolash bosqichlari yoziladigan modul. Stomatologiyada «Davolash»,
+   * klinikada «Davolash rejasi» — ikkala sohada ham narx/bosqich/to‘langan
+   * bir xil maydon kalitlarida turadi, shuning uchun profil bitta panel bilan
+   * qoplanadi. Tibbiy bo'lmagan sohalarda panel umuman ko'rinmaydi.
+   */
+  medicalPlanModuleKey?: string;
   reports: ReportKey[];
   defaults: PresetDefaults;
   /**
@@ -625,6 +632,7 @@ const PRESET_LIST: IndustryPreset[] = [
     hiddenCoreKeys: ["orders"],
     medicalModuleKeys: ["odontogramma", "bemor_kartasi", "rentgen"],
     medicalCardModuleKey: "bemor_kartasi",
+    medicalPlanModuleKey: "davolash",
     reports: ["revenue", "expenses", "profit", "customers", "appointments", "staff", "stock"],
     defaults: { ...DEFAULTS, slotMinutes: 60 },
   },
@@ -664,6 +672,7 @@ const PRESET_LIST: IndustryPreset[] = [
     hiddenCoreKeys: ["orders"],
     medicalModuleKeys: ["tibbiy_karta", "koriklar", "tahlillar", "hujjatlar"],
     medicalCardModuleKey: "tibbiy_karta",
+    medicalPlanModuleKey: "davolash_rejasi",
     reports: ["revenue", "expenses", "profit", "customers", "appointments", "staff"],
     defaults: { ...DEFAULTS, slotMinutes: 30 },
   },
@@ -1142,6 +1151,14 @@ export function isMedicalPreset(id: string | null | undefined): boolean {
 /** Anamnez o'qiladigan bitta modul kaliti; tibbiy bo'lmagan sohada `null`. */
 export function medicalCardModuleKey(id: string): string | null {
   return PRESETS[id]?.medicalCardModuleKey ?? null;
+}
+
+/**
+ * Davolash bosqichlari yozilgan modul kaliti; tibbiy bo'lmagan sohada `null`,
+ * shuning uchun profil paneli boshqa yo'nalishlarda paydo bo'lmaydi.
+ */
+export function medicalPlanModuleKey(id: string | null | undefined): string | null {
+  return PRESETS[id ?? ""]?.medicalPlanModuleKey ?? null;
 }
 
 /**

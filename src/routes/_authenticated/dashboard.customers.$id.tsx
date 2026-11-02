@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { ErrorState, LoadingState, StatCard, StatusBadge } from "@/components/app/primitives";
 import { CustomerDialog, PaymentDialog, TaskDialog } from "@/components/app/crm-dialogs";
 import { DentalChart, useOdontogrammaEnabled } from "@/components/app/DentalChart";
+import { TreatmentPlan } from "@/components/app/TreatmentPlan";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -23,7 +24,7 @@ import {
 import { formatMoney } from "@/lib/types";
 import { useSectionVisibility } from "@/lib/section-visibility";
 import { useTerminology } from "@/lib/terminology";
-import { medicalCardModuleKey, menuForPreset } from "@/lib/presets";
+import { medicalCardModuleKey, medicalPlanModuleKey, menuForPreset } from "@/lib/presets";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/friendly-error";
 
@@ -61,6 +62,9 @@ function CustomerProfile() {
   // Karta kaliti sohadan oladi: stomatologiyada «bemor_kartasi», klinikada
   // «tibbiy_karta». Bittasi qolsa, ikkinchi sohada anamnez umuman ko'rinmaydi.
   const cardKey = medicalCardModuleKey(presetId);
+  // Reja paneli ham shu kalitdan o'qiydi: stomatologiyada «Davolash», klinikada
+  // «Davolash rejasi» — bitta panel ikkala tibbiy sohada ishlaydi, ikkinchisida yo'q.
+  const planKey = medicalPlanModuleKey(presetId);
   const cardLabel = cardKey
     ? menuForPreset(presetId).find((item) => item.to === `/dashboard/crm/${cardKey}`)?.label
     : undefined;
@@ -262,6 +266,7 @@ function CustomerProfile() {
           ) : null}
           <TabsTrigger value="tasks">{t("Vazifalar (")}{tasks.length})</TabsTrigger>
           {dental.enabled ? <TabsTrigger value="dental">{t("Odontogramma")}</TabsTrigger> : null}
+          {planKey ? <TabsTrigger value="plan">{t("Davolash rejasi")}</TabsTrigger> : null}
           <TabsTrigger value="linked">{t("Sohaviy yozuvlar")} ({linked.data?.length ?? 0})</TabsTrigger>
           <TabsTrigger value="activity">{t("Tarix")}</TabsTrigger>
         </TabsList>
@@ -439,6 +444,12 @@ function CustomerProfile() {
         <TabsContent value="dental" className="mt-3">
           <DentalChart customerId={id} patientName={customer.full_name ?? ""} />
         </TabsContent>
+
+        {planKey ? (
+          <TabsContent value="plan" className="mt-3">
+            <TreatmentPlan customerId={id} patientName={customer.full_name ?? ""} moduleKey={planKey} />
+          </TabsContent>
+        ) : null}
 
         <TabsContent value="linked" className="mt-3 space-y-2">
           <CustomerLinkedRecords customerId={id} />
