@@ -171,6 +171,7 @@ export const saveService = createServerFn({ method: "POST" })
         duration_minutes: z.number().int().positive().max(1440),
         price: z.number().nonnegative(),
         is_active: z.boolean().optional(),
+        category: z.string().trim().max(80).optional(),
         deposit_type: z.enum(DEPOSIT_TYPES).optional(),
         deposit_value: z.number().nonnegative().max(1_000_000_000).optional(),
       })
@@ -182,6 +183,9 @@ export const saveService = createServerFn({ method: "POST" })
       "catalog.manage",
       "Katalogni faqat egasi, admin yoki menejer boshqaradi.",
     );
+    // Kategoriya yuborilmagani saqlanadi: «faol» tugmasi va depozit katakchasi
+    // butun qatorni yangilaydi, ular bosilganda guruh nomi o'chib ketmasligi kerak.
+    const categoryPatch = data.category === undefined ? {} : { category: data.category };
     // Qoida yuborilmagani saqlanadi: ro'yxatdagi faqat "faol" tugmasi bosilganda
     // depozit sozlamasining o'chib ketmasligi shundan.
     let depositPatch: Record<string, unknown> = {};
@@ -196,6 +200,7 @@ export const saveService = createServerFn({ method: "POST" })
       name: data.name,
       duration_minutes: data.duration_minutes,
       price: data.price,
+      ...categoryPatch,
       ...depositPatch,
     };
     if (data.id) {

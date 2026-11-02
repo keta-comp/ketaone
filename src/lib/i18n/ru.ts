@@ -1675,8 +1675,8 @@ const table: Record<string, string> = {
   "Bu xodim tizim hisobiga bog‘lanmagan.": "Этот сотрудник не привязан к учётной записи.",
   "Bog‘langan hisob jamoda qolmagan — avval uni Jamoadan qo‘shing.":
     "Привязанная учётная запись больше не в команде — сначала добавьте её в разделе «Команда».",
-  "Xodim tizimga shu hisob bilan kiradi. Shifokor roli berganda u faqat o‘ziga yozilgan bemorlarni ko‘radi.":
-    "Сотрудник входит в систему под этой учётной записью. Если ему назначена роль врача, он видит только своих пациентов.",
+  "Xodim tizimga shu hisob bilan kiradi. Qaysi bo‘limlar ochilishi Jamoadagi rolasiga qaraladi.":
+    "Сотрудник входит в систему под этой учётной записью. Какие разделы ему доступны, определяет его роль в «Команде».",
   "Barcha yozuvlar": "Все записи",
   "Reja bo‘yicha": "По плану",
   "Bajarilgan bosqichlar": "Выполненные этапы",
@@ -1844,6 +1844,8 @@ const table: Record<string, string> = {
   "{v0} — pul qaytarilgan deb belgilandi": "{v0} — отмечено как возвращённое",
   "Qaytariladigan to‘lov topilmadi": "Нет платежей для возврата",
   "Qaytarib bo‘lmadi": "Не удалось вернуть",
+  "Yangi kategoriya yoki tanlang": "Введите новую категорию или выберите",
+  "Kategoriya bo‘yicha filtr": "Фильтр по категории",
 };
 
 export default table;

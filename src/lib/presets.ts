@@ -700,11 +700,12 @@ const PRESET_LIST: IndustryPreset[] = [
       { to: "/dashboard/courses", label: "Kurslar", icon: "book", section: "industry" },
       { to: "/dashboard/groups", label: "Guruhlar", icon: "layers", section: "industry" },
       { to: "/dashboard/attendance", label: "Davomat", icon: "check", section: "industry" },
-      paymentsItem(),
     ],
     // Kurs endi `services` katalogidagi haqiqiy obyekt, o‘qituvchi esa xodim,
     // shuning uchun ularning erkin matn modullari va mahsulot katalogi yashiriladi.
-    hiddenModuleKeys: ["kurslar", "guruhlar", "oqituvchilar"],
+    // «To‘lovlar» menyuda yadro sahifasi bilan bir marta turadi: oylik yozuvi
+    // `payments` jadvalida, erkin matn moduli ikkinchi bo'lim bo'lib qolmasin.
+    hiddenModuleKeys: ["kurslar", "guruhlar", "oqituvchilar", "tolovlar"],
     hiddenCoreKeys: ["orders", "inventory", "products"],
     reports: ["revenue", "expenses", "profit", "customers", "staff"],
     defaults: { ...DEFAULTS, slotMinutes: 90 },

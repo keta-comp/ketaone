@@ -1675,8 +1675,8 @@ const table: Record<string, string> = {
   "Bu xodim tizim hisobiga bog‘lanmagan.": "Bul xızmetker tizım esabına baylanılmagan.",
   "Bog‘langan hisob jamoda qolmagan — avval uni Jamoadan qo‘shing.":
     "Baylanısqan esaparı jamoda qalmadı — avılın onı Jamoa bóliminen qo'shiń.",
-  "Xodim tizimga shu hisob bilan kiradi. Shifokor roli berganda u faqat o‘ziga yozilgan bemorlarni ko‘radi.":
-    "Xızmetker tızımǵa osı esap penen kiredi. Dáriger roli berilgende ol tek ózine jazılǵan nawqaslardı kóredi.",
+  "Xodim tizimga shu hisob bilan kiradi. Qaysi bo‘limlar ochilishi Jamoadagi rolasiga qaraladi.":
+    "Xızmetker tızımǵa osı esap penen kiredi. Qaysı bólimler ashılıwı onıń Jamoadagi rołasınan belgilenedi.",
   "Barcha yozuvlar": "Barlıq jazbalar",
   "Reja bo‘yicha": "Reja boyısha",
   "Bajarilgan bosqichlar": "Orınlanǵan basqıshlar",
@@ -1844,6 +1844,8 @@ const table: Record<string, string> = {
   "{v0} — pul qaytarilgan deb belgilandi": "{v0} — aqsha qaytarılǵan dep belgilendi",
   "Qaytariladigan to‘lov topilmadi": "Qaytarılatuǵın tólew tabılmadı",
   "Qaytarib bo‘lmadi": "Qaytarıw múmkin bolmadı",
+  "Yangi kategoriya yoki tanlang": "Jańa kategoriya jazıń yaki tańlań",
+  "Kategoriya bo‘yicha filtr": "Kategoriya boyısha filtr",
 };
 
 export default table;

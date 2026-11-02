@@ -435,7 +435,7 @@ function AccountEditor({ employee }: { employee: { id: string; user_id: string |
   return (
     <div className="grid gap-3">
       <p className="text-sm text-muted-foreground">
-        {t("Xodim tizimga shu hisob bilan kiradi. Shifokor roli berganda u faqat o‘ziga yozilgan bemorlarni ko‘radi.")}
+        {t("Xodim tizimga shu hisob bilan kiradi. Qaysi bo‘limlar ochilishi Jamoadagi rolasiga qaraladi.")}
       </p>
 
       <div className="clay-panel grid gap-3 p-4 sm:grid-cols-[1fr_auto] sm:items-end">
@@ -753,8 +753,8 @@ function EmployeesPage() {
   });
   const loads = useMemo(() => teacherLoads(groups.data ?? []), [groups.data]);
 
-  // Kirish hisobi — «har shifokor faqat o'z bemorlarini ko'radi» chegarasining
-  // asosi: faqat tibbiy soha va faqat uni bog'lay oladigan egasi/admin ko'radi.
+  // Kirish hisobi xodimni jamoa a'zosidagi tizim hisobiga bog'laydi — ochiladigan
+  // bo'limlar shu a'zoning rolasidan keladi. Bog'lashni faqat egasi/admin ko'radi.
   const showAccounts = isMedicalPreset(presetId) && team.data?.isAdmin === true;
   useSectionTitle(staff.many);
 

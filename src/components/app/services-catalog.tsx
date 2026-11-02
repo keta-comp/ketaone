@@ -7,7 +7,7 @@
  * komponentni ko'rsatadi: narxni ikki joyda boshqarib bo'lmasligi uchun.
  */
 
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Search, Trash2 } from "lucide-react";
@@ -41,17 +41,27 @@ type ServiceSaveInput = {
   duration_minutes: number;
   price: number;
   is_active?: boolean;
+  category?: string;
   deposit_type?: DepositType;
   deposit_value?: number;
 };
 
 const EMPTY_FORM = {
   name: "",
+  category: "",
   duration_minutes: "30",
   price: "",
   deposit_type: "none" as DepositType,
   deposit_value: "",
 };
+
+/** Filtrdagi «guruhsiz» qatorlar kaliti — bo'sh satr Select qiymati bo'la olmaydi. */
+const NO_CATEGORY = "__none__";
+
+/** Kategoriya yozilmagan xizmat bo'sh satrda qoladi — sxemadagi default ham shu. */
+function categoryOf(service: { category?: string | null }): string {
+  return (service.category ?? "").trim();
+}
 
 /** Telefonda 44px lik kiritish maydoni; keng ekranda avvalgi zich o'lcham qaytadi. */
 const TAP_INPUT = "h-11 text-base md:h-9 md:text-sm";
@@ -223,6 +233,7 @@ export function ServicesCatalog({
   const [editingId, setEditingId] = useState<string | null>(null);
   /** Tezkor qidiruv ro'yxatni filtrlaydi, forma yozuviga tegmaydi. */
   const [query, setQuery] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("all");
 
   const services = useQuery({
     queryKey: ["services", "all"],
@@ -238,12 +249,32 @@ export function ServicesCatalog({
     return byService;
   }, [team.data]);
 
+  const categories = useMemo(() => {
+    const names = new Set<string>();
+    for (const service of services.data ?? []) {
+      const name = categoryOf(service);
+      if (name) names.add(name);
+    }
+    return [...names].sort((a, b) => a.localeCompare(b, "uz"));
+  }, [services.data]);
+
   const visible = useMemo(() => {
-    const rows = services.data ?? [];
     const needle = query.trim().toLowerCase();
-    if (!needle) return rows;
-    return rows.filter((service) => service.name.toLowerCase().includes(needle));
-  }, [services.data, query]);
+    const rows = (services.data ?? []).filter((service) => {
+      if (needle && !service.name.toLowerCase().includes(needle)) return false;
+      if (categoryFilter === "all") return true;
+      const name = categoryOf(service);
+      return categoryFilter === NO_CATEGORY ? name === "" : name === categoryFilter;
+    });
+    // Kategoriya bo'yicha saralash guruh sarlavhalarining tartibini shu yerda hal qiladi.
+    return rows.sort((a, b) => {
+      const byCategory = categoryOf(a).localeCompare(categoryOf(b), "uz");
+      return byCategory || a.name.localeCompare(b.name, "uz");
+    });
+  }, [services.data, query, categoryFilter]);
+
+  // Hech kim kategoriya to'ldirmagan katalogda sarlavha va filtr shovqin bo'ladi.
+  const showGroups = categories.length > 0;
 
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: ["services"] });
@@ -280,6 +311,7 @@ export function ServicesCatalog({
     saveMutation.mutate({
       ...(editingId ? { id: editingId } : {}),
       name: form.name,
+      category: form.category.trim(),
       duration_minutes: duration,
       price,
       ...(editing ? { is_active: editing.is_active } : {}),
@@ -306,6 +338,22 @@ export function ServicesCatalog({
             value={form.name}
             onChange={(event) => setForm({ ...form, name: event.target.value })}
           />
+        </div>
+        <div className="min-w-40">
+          <Label htmlFor="svc-category">{t("Kategoriya")}</Label>
+          <Input
+            id="svc-category"
+            className={cn("w-44", TAP_INPUT)}
+            value={form.category}
+            list="svc-category-options"
+            onChange={(event) => setForm({ ...form, category: event.target.value })}
+            placeholder={t("Yangi kategoriya yoki tanlang")}
+          />
+          <datalist id="svc-category-options">
+            {categories.map((name) => (
+              <option key={name} value={name} />
+            ))}
+          </datalist>
         </div>
         <div>
           <Label htmlFor="svc-duration">{t("Davomiylik (min)")}</Label>
@@ -391,17 +439,38 @@ export function ServicesCatalog({
 
       {/* Ro'yxat uzun bo'lsa telefonda pastga siljish qiyin — tepada tezkor qidiruv. */}
       {(services.data ?? []).length > 0 ? (
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder={t("Nom bo‘yicha qidirish")}
-            enterKeyHint="search"
-            aria-label={t("Qidiruv")}
-            className={cn("pl-9", TAP_INPUT)}
-          />
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative min-w-52 flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder={t("Nom bo‘yicha qidirish")}
+              enterKeyHint="search"
+              aria-label={t("Qidiruv")}
+              className={cn("pl-9", TAP_INPUT)}
+            />
+          </div>
+          {showGroups ? (
+            <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+              <SelectTrigger
+                className={cn("w-52", TAP_INPUT)}
+                aria-label={t("Kategoriya bo‘yicha filtr")}
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">{t("Barcha kategoriyalar")}</SelectItem>
+                {categories.map((name) => (
+                  <SelectItem key={name} value={name}>
+                    {name}
+                  </SelectItem>
+                ))}
+                <SelectItem value={NO_CATEGORY}>{t("Kategoriyasiz")}</SelectItem>
+              </SelectContent>
+            </Select>
+          ) : null}
         </div>
       ) : null}
 
@@ -419,10 +488,19 @@ export function ServicesCatalog({
         <>
           {/* Telefonda 7 ustli jadval o'qilmaydi — xizmat kartochka bo'lib chiqadi. */}
           <div className="grid gap-2 sm:hidden">
-            {visible.map((service) => {
+            {visible.map((service, index) => {
               const masters = mastersByService.get(service.id) ?? [];
+              const previous = visible[index - 1];
+              const showHeading =
+                showGroups && (!previous || categoryOf(previous) !== categoryOf(service));
               return (
-                <div key={service.id} className="clay-panel p-4">
+                <Fragment key={service.id}>
+                  {showHeading ? (
+                    <p className="px-1 pt-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                      {categoryOf(service) || t("Kategoriyasiz")}
+                    </p>
+                  ) : null}
+                  <div className="clay-panel p-4">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="truncate font-medium">{service.name}</p>
@@ -486,6 +564,7 @@ export function ServicesCatalog({
                         setEditingId(service.id);
                         setForm({
                           name: service.name,
+                          category: service.category ?? "",
                           duration_minutes: String(service.duration_minutes),
                           price: String(service.price),
                           deposit_type: (service.deposit_type ?? "none") as DepositType,
@@ -507,6 +586,7 @@ export function ServicesCatalog({
                     </Button>
                   </div>
                 </div>
+                </Fragment>
               );
             })}
           </div>
@@ -525,10 +605,24 @@ export function ServicesCatalog({
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {visible.map((service) => {
+              {visible.map((service, index) => {
                 const masters = mastersByService.get(service.id) ?? [];
+                const previous = visible[index - 1];
+                const showHeading =
+                  showGroups && (!previous || categoryOf(previous) !== categoryOf(service));
                 return (
-                  <tr key={service.id} className="hover:bg-muted/40">
+                  <Fragment key={service.id}>
+                    {showHeading ? (
+                      <tr className="bg-muted/40">
+                        <td
+                          className="px-4 py-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+                          colSpan={7}
+                        >
+                          {categoryOf(service) || t("Kategoriyasiz")}
+                        </td>
+                      </tr>
+                    ) : null}
+                    <tr className="hover:bg-muted/40">
                     <td className="px-4 py-3 font-medium">{service.name}</td>
                     <td className="px-4 py-3 tabular-nums">{service.duration_minutes}</td>
                     <td className="px-4 py-3 tabular-nums">{formatMoney(Number(service.price))}</td>
@@ -590,6 +684,7 @@ export function ServicesCatalog({
                             setEditingId(service.id);
                             setForm({
                               name: service.name,
+                              category: service.category ?? "",
                               duration_minutes: String(service.duration_minutes),
                               price: String(service.price),
                               deposit_type: (service.deposit_type ?? "none") as DepositType,
@@ -611,6 +706,7 @@ export function ServicesCatalog({
                       </div>
                     </td>
                   </tr>
+                  </Fragment>
                 );
               })}
             </tbody>

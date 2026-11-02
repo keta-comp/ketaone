@@ -811,6 +811,20 @@ describe("preset registry", () => {
     expect(isEducationPreset("not-a-preset")).toBe(false);
   });
 
+  test("o‘quv markazida oylik to‘lov ikki joyda ko'rinmaydi", () => {
+    const menu = menuForPreset("oquv");
+    const targets = menu.map((item) => item.to);
+    for (const key of ["kurslar", "guruhlar", "oqituvchilar", "tolovlar"]) {
+      expect(targets).not.toContain(`/dashboard/crm/${key}`);
+      expect(isModuleEnabled("oquv", key)).toBe(false);
+    }
+    expect(targets).toContain("/dashboard/payments");
+    expect(crmConfigForPreset("oquv").modules.find((m) => m.key === "tolovlar")?.link).toBe(
+      "/dashboard/payments",
+    );
+    expect(new Set(menu.map((item) => item.label)).size).toBe(menu.length);
+  });
+
   test("tibbiy soha belgisi faqat klinika va stomatologiyani oladi", () => {
     expect(isMedicalPreset("klinika")).toBe(true);
     expect(isMedicalPreset("stomatologiya")).toBe(true);
@@ -859,7 +873,7 @@ describe("preset registry", () => {
       "A’zo",
       "Bu xodim tizim hisobiga bog‘lanmagan.",
       "Bog‘langan hisob jamoda qolmagan — avval uni Jamoadan qo‘shing.",
-      "Xodim tizimga shu hisob bilan kiradi. Shifokor roli berganda u faqat o‘ziga yozilgan bemorlarni ko‘radi.",
+      "Xodim tizimga shu hisob bilan kiradi. Qaysi bo‘limlar ochilishi Jamoadagi rolasiga qaraladi.",
       "Barcha yozuvlar",
       "Reja bo‘yicha",
       "Bajarilgan bosqichlar",
@@ -948,6 +962,11 @@ describe("preset registry", () => {
       "Shaxsiy oylik narx",
       "Guruh narxiga qaytarish",
       "Chiqarish",
+      "Kategoriya",
+      "Yangi kategoriya yoki tanlang",
+      "Barcha kategoriyalar",
+      "Kategoriyasiz",
+      "Kategoriya bo‘yicha filtr",
     ];
     const missing = [];
     for (const key of keys) {

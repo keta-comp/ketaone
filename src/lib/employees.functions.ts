@@ -128,8 +128,7 @@ export const deleteEmployee = createServerFn({ method: "POST" })
 /* ------------------------------ kirish hisobi ------------------------------- */
 
 /**
- * Xodimni tizim hisobiga bog'lash — «har shifokor faqat o'z bemorlarini ko'radi»
- * chegarasi shu bog'lanish ustida quriladi. Bog'lanadigan hisob shu biznesning
+ * Xodimni tizim hisobiga bog'lash. Bog'lanadigan hisob shu biznesning
  * a'zosi bo'lishi shart: begona biznes ID'sini yozib yuborsak, RLS bizning
  * qatorimizni o'zgartirishga cheq qo'ymaydi — tekshiruv shu yerda kerak.
  */

@@ -182,9 +182,9 @@ describe("server funksiya ruxsat qatlami", () => {
   });
 
   /**
-   * employees.user_id — «har shifokor faqat o'ziga yozilgan bemorlarni ko'radi»
-   * chegarasining asosi. Bog'lanish noto'g'ri yozilsa begona odamga bemor
-   * tarixi ochiladi, shuning uchun yozish faqat a'zolikni tekshirgan funksiya
+   * employees.user_id xodimni jamoa a'zosidagi tizim hisobiga bog'laydi.
+   * Noto'g'ri yozilsa begona odamning yozuvlari shu xodimga yo'naltiriladi,
+   * shuning uchun yozish faqat a'zolikni tekshirgan funksiya
    * orqali va xodim sahifasidagi oddiy tahrirdan alohida bo'lishi shart.
    */
   test("xodimni tizim hisobiga bog'lash shu biznes a'zoligini tekshiradi", () => {

@@ -365,7 +365,7 @@ const BASE_PRESETS: Record<string, CrmConfigData> = {
         icon: "user",
         fields: [textField("ism", "Ism"), phoneField(), textField("fan", "Fan"), noteField()],
       },
-      paymentModule(),
+      paymentModule("To‘lovlar", "/dashboard/payments"),
       { key: "davomat", label: "Davomat", icon: "check", link: "/dashboard/attendance" },
     ],
     pipelineStages: ["Yangi lead", "Aloqa qilindi", "Sinov darsi", "Ro‘yxatdan o‘tdi", "O‘qishni boshladi", "Faol", "Tugatdi"],
