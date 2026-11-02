@@ -8,10 +8,11 @@
 
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, Link, Navigate } from "@tanstack/react-router";
+import { createFileRoute, Link, Navigate, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { Plus, Users, Wallet, X } from "lucide-react";
 import { toast } from "sonner";
+import { z } from "zod";
 
 import { EmptyState, ErrorState, LoadingState, PageHeader } from "@/components/app/primitives";
 import { Button } from "@/components/ui/button";
@@ -53,7 +54,17 @@ import { cn } from "@/lib/utils";
 import { formatMoney } from "@/lib/types";
 import { friendlyError } from "@/lib/friendly-error";
 
+/**
+ * «Keyingi qadam» o‘quvchini shu yerda guruhga biriktirish uchun ochadi:
+ * `?student=<id>&studentName=<ism>`.
+ */
+const groupsSearchSchema = z.object({
+  student: z.string().max(60).optional(),
+  studentName: z.string().max(200).optional(),
+});
+
 export const Route = createFileRoute("/_authenticated/dashboard/groups")({
+  validateSearch: groupsSearchSchema,
   head: () => ({
     meta: [
       { title: t("Guruhlar — KetaOne") },
@@ -116,6 +127,8 @@ function formFromGroup(group: GroupRow) {
 
 function GroupsPage() {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const prefill = Route.useSearch();
   const fetchGroups = useServerFn(listStudyGroups);
   const fetchCourses = useServerFn(listServices);
   const fetchTeachers = useServerFn(listEmployees);
@@ -227,6 +240,18 @@ function GroupsPage() {
           </Button>
         }
       />
+
+      {prefill.student ? (
+        <AssignStudent
+          studentId={prefill.student}
+          studentName={prefill.studentName ?? ""}
+          groups={(groups.data ?? []).filter((group) => {
+            const left = seatsLeft(group.capacity, group.member_count);
+            return left === null || left > 0;
+          })}
+          onDone={() => void navigate({ to: "/dashboard/groups", search: {} })}
+        />
+      ) : null}
 
       {isOpen ? (
         <GroupForm
@@ -623,6 +648,75 @@ function TuitionButton({ period, groupId }: { period: string; groupId?: string }
       <Wallet className="size-4" />
       {groupId ? t("Oylikni hisoblash") : t("Barcha guruhlar oyligi")}
     </Button>
+  );
+}
+
+function AssignStudent({
+  studentId,
+  studentName,
+  groups,
+  onDone,
+}: {
+  studentId: string;
+  studentName: string;
+  groups: GroupRow[];
+  onDone: () => void;
+}) {
+  const add = useServerFn(addStudyGroupMembers);
+  const queryClient = useQueryClient();
+  const [groupId, setGroupId] = useState("");
+
+  const mutation = useMutation({
+    mutationFn: () => add({ data: { groupId, studentIds: [studentId] } }),
+    onSuccess: () => {
+      toast.success(t("Guruhga biriktirildi"));
+      void queryClient.invalidateQueries({ queryKey: ["study-groups"] });
+      void queryClient.invalidateQueries({ queryKey: ["study-group-members"] });
+      onDone();
+    },
+    onError: (error: unknown) => toast.error(friendlyError(error, t("Biriktirib bo‘lmadi"))),
+  });
+
+  if (groups.length === 0) {
+    return (
+      <section className="clay-panel grid gap-3 p-4">
+        <p className="text-sm">{t("Biriktiradigan guruh yo‘q — avval guruh oching.")}</p>
+        <Button variant="outline" className="w-fit" onClick={onDone}>
+          {t("Yopish")}
+        </Button>
+      </section>
+    );
+  }
+
+  return (
+    <section className="clay-panel grid gap-3 p-4 sm:grid-cols-[1fr_auto] sm:items-end">
+      <div className="space-y-2">
+        <Label>
+          {t("{name} — guruhga biriktirish", { name: studentName || "…" })}
+        </Label>
+        <Select value={groupId} onValueChange={setGroupId}>
+          <SelectTrigger className="h-11 text-base md:h-9 md:text-sm">
+            <SelectValue placeholder={t("Guruhni tanlang")} />
+          </SelectTrigger>
+          <SelectContent>
+            {groups.map((group) => (
+              <SelectItem key={group.id} value={group.id}>
+                {group.name}
+                {group.course_name ? ` · ${group.course_name}` : ""}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      <div className="flex gap-2">
+        <Button variant="outline" className="h-11 md:h-9" onClick={onDone}>
+          {t("Bekor qilish")}
+        </Button>
+        <Button className="h-11 md:h-9" disabled={!groupId || mutation.isPending} onClick={() => mutation.mutate()}>
+          {t("Biriktirish")}
+        </Button>
+      </div>
+    </section>
   );
 }
 

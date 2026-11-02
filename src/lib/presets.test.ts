@@ -9,6 +9,7 @@ import en from "@/lib/i18n/en";
 import kaa from "@/lib/i18n/kaa";
 import ru from "@/lib/i18n/ru";
 import {
+  ALL_CUSTOMER_FIELDS,
   INDUSTRIES,
   PRESETS,
   SUB_PRESETS,
@@ -16,6 +17,8 @@ import {
   attachPresetId,
   coreTerm,
   crmConfigForPreset,
+  customerFormForPreset,
+  customerNextStepsForPreset,
   droppedModulesForPreset,
   enabledModuleKeys,
   hiddenRoutesForPreset,
@@ -541,5 +544,134 @@ describe("preset registry", () => {
     expect(quickActionLabels(null).customer).toBe("Mijoz");
     // Saqlangan soha nomi soha kaliti emas — universal shaklga qaytadi.
     expect(quickActionLabels("O‘quv markazi").customer).toBe("Mijoz");
+  });
+
+  test("har presetning mijoz formasida barcha ustunlar bir marta saqlangan", () => {
+    const problems = [];
+    for (const id of PRESET_IDS) {
+      const profile = customerFormForPreset(id);
+      const listed = [...profile.core, ...profile.extra, ...profile.hidden];
+      if (new Set(listed).size !== listed.length) problems.push(`${id}: maydon ikki marta ko‘rsatilgan`);
+      for (const field of listed) {
+        if (!ALL_CUSTOMER_FIELDS.includes(field)) problems.push(`${id}: noma'lum maydon ${field}`);
+      }
+      // Yashirin maydon yozuvni yo'q qilmaydi — u profilda baribir turadi, shuning
+      // uchun forma holatida saqlanib, tahrirlashda ochiladi.
+      for (const field of ALL_CUSTOMER_FIELDS) {
+        if (!listed.includes(field)) problems.push(`${id}: ${field} profilda yo‘q`);
+      }
+      if (profile.core[0] !== "full_name" || !profile.core.includes("phone"))
+        problems.push(`${id}: ism va telefon asosiy qatorda emas`);
+    }
+    expect(problems).toEqual([]);
+  });
+
+  test("sohaga mos maydon savoli har bir tilda tarjima qilingan", () => {
+    const problems = [];
+    for (const id of PRESET_IDS) {
+      for (const [field, label] of Object.entries(customerFormForPreset(id).labels)) {
+        if (!(ALL_CUSTOMER_FIELDS as string[]).includes(field))
+          problems.push(`${id}: noma'lum maydon uchun savol — ${field}`);
+        for (const [name, table] of [["en", en], ["ru", ru], ["kaa", kaa]]) {
+          if (!Object.prototype.hasOwnProperty.call(table, label))
+            problems.push(`${id}/${name}: ${label}`);
+        }
+      }
+    }
+    expect(problems).toEqual([]);
+  });
+
+  test("savol bir xil ustundan soha nomini so'raydi", () => {
+    // Bazada ustunlar soni o'zgarmaydi (migratsiya yo'q), lekin forma har sohada
+    // boshqa savol beradi: klinika bemorni, o'quv markazi o'quvchi va ota-onani,
+    // avtoservis mijoz va avtomobilni, savdo xaridorni so'raydi.
+    const label = (id, field) => customerFormForPreset(id).labels[field];
+    expect(label("klinika", "full_name")).toBe("Bemor ismi *");
+    expect(label("stomatologiya", "notes")).toBe("Shikoyat yoki anamnez");
+    expect(label("oquv", "full_name")).toBe("O‘quvchi ismi *");
+    expect(label("oquv", "notes")).toBe("Ota-ona ismi va telefoni");
+    expect(label("avtoservis", "notes")).toBe("Avtomobil modeli va raqami");
+    expect(label("ecommerce", "full_name")).toBe("Xaridor ismi *");
+    expect(label("qurilish", "location")).toBe("Obyekt manzili");
+    expect(label("xizmat", "location")).toBe("Buyurtma manzili");
+    // Umumiy soha o'z nomini qaytarmaydi — forma eski savolni saqlaydi.
+    expect(customerFormForPreset("universal").labels).toEqual({});
+  });
+
+  test("profil e'lon qilmagan soha hech qanday maydonni yashirmaydi", () => {
+    const fallback = customerFormForPreset("hozircha-nomaalum");
+    expect(fallback.core).toEqual(["full_name", "phone"]);
+    expect(fallback.hidden).toEqual([]);
+    expect([...fallback.core, ...fallback.extra].sort()).toEqual([...ALL_CUSTOMER_FIELDS].sort());
+  });
+
+  test("keyingi qadam faqat ochiq sahifaga va mijozga bog'lanadigan maydonga olib kiradi", () => {
+    const problems = [];
+    for (const id of PRESET_IDS) {
+      for (const step of customerNextStepsForPreset(id)) {
+        if (step.kind === "module") {
+          if (!isModuleEnabled(id, step.moduleKey)) {
+            problems.push(`${id}: yashirin modulga qadam — ${step.moduleKey}`);
+            continue;
+          }
+          const to = `/dashboard/crm/${step.moduleKey}`;
+          if (!isRouteAllowed(id, to)) problems.push(`${id}: sahifa yashirin — ${to}`);
+          const module = crmConfigForPreset(id).modules.find((m) => m.key === step.moduleKey);
+          const field = (module?.fields ?? []).find((f) => f.key === step.linkField);
+          if (!field) problems.push(`${id}.${step.moduleKey}: ${step.linkField} maydoni yo‘q`);
+          else if (field.type !== "relation" || field.targetModule !== "customers")
+            problems.push(
+              `${id}.${step.moduleKey}.${step.linkField}: mijozga bog‘lanmaydi (${field.type}/${field.targetModule})`,
+            );
+        } else {
+          const to =
+            step.kind === "order"
+              ? "/dashboard/orders"
+              : step.kind === "group"
+                ? "/dashboard/groups"
+                : "/dashboard/appointments";
+          if (!isRouteAllowed(id, to)) problems.push(`${id}: sahifa yashirin — ${to}`);
+        }
+      }
+    }
+    expect(problems).toEqual([]);
+  });
+
+  test("klubdan tashqari har presetda sohaviy keyingi qadam taklif qilinadi", () => {
+    const silent = [];
+    for (const id of PRESET_IDS) {
+      if (isClubPreset(id)) continue;
+      if (customerNextStepsForPreset(id).length === 0) silent.push(id);
+    }
+    expect(silent).toEqual([]);
+  });
+
+  test("klub presetlarida mijoz formasini sozlash va qadam taklifi umuman yo'q", () => {
+    const clubs = PRESET_IDS.filter(isClubPreset);
+    expect(clubs.length).toBeGreaterThan(0);
+    for (const id of clubs) {
+      // Klub CRM yadrosini ishlatmaydi: forma profili bo'lsa keraksiz maydon
+      // ko'rsatilardi, qadam bo'lsa bron o'rniga mijoz varag'i ochilardi.
+      expect(PRESETS[id].customerForm).toBeUndefined();
+      expect(PRESETS[id].customerNextSteps).toBeUndefined();
+      expect(customerNextStepsForPreset(id)).toEqual([]);
+    }
+    // Bilyard va PlayStation bir-biridan ham alohida: birining bron obyekti
+    // ikkinchisida o'z nomi bilan ko'rinmaydi.
+    const terms = clubs.map((id) => serviceTermsForPreset(id).one);
+    expect(new Set(terms).size).toBe(terms.length);
+  });
+
+  test("keyingi qadam atamalari har bir tilda tarjima qilingan", () => {
+    const missing = [];
+    for (const id of PRESET_IDS) {
+      for (const step of customerNextStepsForPreset(id)) {
+        for (const [name, table] of [["en", en], ["ru", ru], ["kaa", kaa]]) {
+          if (!Object.prototype.hasOwnProperty.call(table, step.label))
+            missing.push(`${id}/${name}: ${step.label}`);
+        }
+      }
+    }
+    expect(missing).toEqual([]);
   });
 });

@@ -93,6 +93,42 @@ export interface PresetDefaults {
 export type ReportKey =
   "revenue" | "expenses" | "profit" | "customers" | "appointments" | "pipeline" | "staff" | "stock";
 
+/** Mijoz formasidagi maydonlar (`customers` jadvali ustunlari). */
+export type CustomerFieldKey =
+  | "full_name"
+  | "phone"
+  | "email"
+  | "location"
+  | "status"
+  | "source"
+  | "assigned_member_id"
+  | "notes";
+
+/**
+ * Soha uchun mijoz qo'shish formasining ko'rinishi.
+ * `core` — telefonda avval ko'rsatiladi; `extra` — «Qo'shimcha ma'lumotlar» ostida;
+ * `hidden` — yangi yozuvda so'ralmaydi (tahrirlashda ochiladi, saqlangan qiymati
+ * o'chmaydi: forma holati to'liq obyektni ushlab turadi va yuboradi).
+ */
+export interface PresetCustomerForm {
+  core: CustomerFieldKey[];
+  extra?: CustomerFieldKey[];
+  hidden?: CustomerFieldKey[];
+  /**
+   * Maydon savollari sohaga qarab o'zgaradi: bazada ustun bir xil qoladi, lekin
+   * klinikada "Shikoyat yoki anamnez", o'quv markazida "Ota-ona ismi va telefoni"
+   * deb so'raladi. Tarjima qilingan matn — `t()` orqali o'qiladi.
+   */
+  labels?: Partial<Record<CustomerFieldKey, string>>;
+}
+
+/** Yangi mijozdan keyin taklif qilinadigan amanning manzili. */
+export type PresetNextStep =
+  | { kind: "appointment"; label: string }
+  | { kind: "order"; label: string }
+  | { kind: "group"; label: string }
+  | { kind: "module"; label: string; moduleKey: string; linkField: string };
+
 export interface IndustryPreset {
   id: string;
   /** Key into INDUSTRY_PRESETS; sub-presets reuse their parent's data shape. */
@@ -149,6 +185,10 @@ export interface IndustryPreset {
    * so'zi ishlatilmaydi.
    */
   bookable?: { one: string; many: string };
+  /** Mijoz qo'shish formasida qaysi maydon avval, qaysi umuman ko'rinmasligini sohasi bo'yicha belgilaydi. */
+  customerForm?: PresetCustomerForm;
+  /** Saqlangandan keyin taklif qilinadigan ish jarayoni; klublarda bo'sh (CRM bo'limi yo'q). */
+  customerNextSteps?: PresetNextStep[];
 }
 
 const CORE_ITEMS: Record<CoreKey, PresetMenuItem> = {
@@ -374,6 +414,180 @@ const servicesItem = (label = "Xizmatlar"): PresetMenuItem => ({
   section: "industry",
 });
 
+/**
+ * Mijoz qo'shish formasi sohaga qarab o'zgaradi: telefonda avval ism va telefon
+ * so'raladi, soha uchun haqiqatan kerak bo'lgan maydon qoshiga chiqadi, keraksizi
+ * butunlay ko'rsatilmaydi. `hidden` yozuvni yo'q qilmaydi — tahrirlash formasida
+ * maydon ochiladi va saqlangan qiymat o'zgarmagan holda qayta yuboriladi.
+ */
+const customerForm = (
+  core: CustomerFieldKey[],
+  extra: CustomerFieldKey[],
+  hidden: CustomerFieldKey[],
+  labels: Partial<Record<CustomerFieldKey, string>> = {},
+): PresetCustomerForm => ({ core, extra, hidden, labels });
+
+/** Mijoz formasidagi barcha maydonlar — profil uchdan birini yashirishi mumkin emas. */
+export const ALL_CUSTOMER_FIELDS: CustomerFieldKey[] = [
+  "full_name",
+  "phone",
+  "email",
+  "location",
+  "status",
+  "source",
+  "assigned_member_id",
+  "notes",
+];
+
+/** Tibbiyot: bemor kim va qayerda yashaydi — elektron pochta regestrda kerak emas. */
+const FORM_MEDICAL = customerForm(
+  ["full_name", "phone", "location"],
+  ["assigned_member_id", "source", "notes"],
+  ["email", "status"],
+  {
+    full_name: "Bemor ismi *",
+    phone: "Bemor telefoni",
+    location: "Uy manzili",
+    notes: "Shikoyat yoki anamnez",
+  },
+);
+
+/** O'quv markazi: o'quvchi va u yashaydigan manzil; qolganini guruh va davomat hal qiladi. */
+const FORM_SCHOOL = customerForm(
+  ["full_name", "phone", "location"],
+  ["source", "assigned_member_id", "notes"],
+  ["email", "status"],
+  {
+    full_name: "O‘quvchi ismi *",
+    phone: "O‘quvchi telefoni",
+    location: "Uy manzili",
+    notes: "Ota-ona ismi va telefoni",
+  },
+);
+
+/** Savdo: yetkazib berish manzili buyurtma bilan birga kerak. */
+const FORM_SHOP = customerForm(
+  ["full_name", "phone", "location"],
+  ["email", "source", "notes"],
+  ["status", "assigned_member_id"],
+  {
+    full_name: "Xaridor ismi *",
+    phone: "Xaridor telefoni",
+    location: "Yetkazib berish manzili",
+  },
+);
+
+/** Avtoservis: mijozni tanib olish uchun ism va telefon yetarli — avtomobil alohida yozuv. */
+const FORM_GARAGE = customerForm(["full_name", "phone"], ["location", "source", "notes"], [
+  "email",
+  "status",
+  "assigned_member_id",
+], {
+  full_name: "Mijoz ismi *",
+  phone: "Mijoz telefoni",
+  notes: "Avtomobil modeli va raqami",
+});
+
+/** Ko'chmas mulk: ko'rish manzili va kelishuvni yuritadigan agent ayni vaqtda kerak. */
+const FORM_PROPERTY = customerForm(
+  ["full_name", "phone", "location"],
+  ["email", "source", "assigned_member_id", "notes"],
+  ["status"],
+);
+
+/** Salon: navbatga yozish uchun ism va telefon kifoya — xizmat va usta qabulda tanlanadi. */
+const FORM_SALON = customerForm(["full_name", "phone"], ["source", "notes"], [
+  "email",
+  "location",
+  "status",
+  "assigned_member_id",
+]);
+
+/** Qurilish: obyektda uchrashiladi, mas'ul pudratchi/brigada keyin biriktiriladi. */
+const FORM_PROJECT = customerForm(
+  ["full_name", "phone", "location"],
+  ["assigned_member_id", "source", "notes"],
+  ["email", "status"],
+  { location: "Obyekt manzili" },
+);
+
+/** Manzilga chiqadigan xizmat: manzil — ish jarayonining birinchi qadami. */
+const FORM_FIELD_VISIT = customerForm(
+  ["full_name", "phone", "location"],
+  ["assigned_member_id", "source", "notes"],
+  ["email", "status"],
+  { location: "Buyurtma manzili" },
+);
+
+/** Agentlik: brend bilan yozishma elektron pochtada ketadi. */
+const FORM_AGENCY = customerForm(["full_name", "phone", "email"], ["source", "assigned_member_id", "notes"], [
+  "status",
+  "location",
+]);
+
+/** Universal sozlanuvchi CRM: hech bir maydonni yashirmaymiz — soha noma'lum. */
+const FORM_UNIVERSAL = customerForm(
+  ["full_name", "phone", "email"],
+  ["location", "status", "source", "assigned_member_id", "notes"],
+  [],
+);
+
+/**
+ * Yangi mijoz saqlangandan keyin taklif qilinadigan keyingi qadam — sohaga mos.
+ * `module` qadami shu modulning yozuvini ochadi va yangi mijozni bog'lash
+ * maydoniga avtomatik qo'yadi; bog'lanadigan maydon `RELATION_MAP`da
+ * `customers`ga relation bo'lishi shart (test tekshiradi).
+ */
+const NEXT_MEDICAL_DENTAL: PresetNextStep[] = [
+  { kind: "module", label: "Bemor kartasini ochish", moduleKey: "bemor_kartasi", linkField: "bemor" },
+  { kind: "appointment", label: "Qabulga yozish" },
+];
+
+const NEXT_MEDICAL_CLINIC: PresetNextStep[] = [
+  { kind: "module", label: "Tibbiy kartani ochish", moduleKey: "tibbiy_karta", linkField: "bemor" },
+  { kind: "appointment", label: "Qabulga yozish" },
+  { kind: "module", label: "Ko'rik qo'shish", moduleKey: "koriklar", linkField: "bemor" },
+];
+
+const NEXT_SCHOOL: PresetNextStep[] = [
+  { kind: "group", label: "Guruhga biriktirish" },
+  { kind: "appointment", label: "Sinov darsiga yozish" },
+];
+
+const NEXT_GARAGE: PresetNextStep[] = [
+  { kind: "module", label: "Avtomobil qo'shish", moduleKey: "avtomobillar", linkField: "mijoz" },
+  { kind: "module", label: "Servis buyurtmasi ochish", moduleKey: "servis", linkField: "mijoz" },
+  { kind: "appointment", label: "Qabulga yozish" },
+];
+
+const NEXT_SHOP: PresetNextStep[] = [{ kind: "order", label: "Buyurtma ochish" }];
+
+const NEXT_PROPERTY: PresetNextStep[] = [
+  { kind: "module", label: "Ko'rishga yozish", moduleKey: "korishlar", linkField: "mijoz" },
+  { kind: "module", label: "Bitim ochish", moduleKey: "bitimlar", linkField: "mijoz" },
+];
+
+const NEXT_SALON: PresetNextStep[] = [{ kind: "appointment", label: "Qabulga yozish" }];
+
+const NEXT_PROJECT: PresetNextStep[] = [
+  { kind: "module", label: "Loyiha ochish", moduleKey: "loyihalar", linkField: "mijoz" },
+  { kind: "appointment", label: "Uchrashuv belgilash" },
+];
+
+const NEXT_AGENCY: PresetNextStep[] = [
+  { kind: "module", label: "Loyiha ochish", moduleKey: "loyihalar", linkField: "mijoz" },
+];
+
+const NEXT_HOME_VISIT: PresetNextStep[] = [
+  { kind: "order", label: "Buyurtma ochish" },
+  { kind: "appointment", label: "Manzilga chiqishni rejalashtirish" },
+];
+
+const NEXT_GENERIC: PresetNextStep[] = [
+  { kind: "appointment", label: "Qabulga yozish" },
+  { kind: "order", label: "Buyurtma ochish" },
+];
+
 const PRESET_LIST: IndustryPreset[] = [
   {
     id: "stomatologiya",
@@ -394,6 +608,8 @@ const PRESET_LIST: IndustryPreset[] = [
     ],
     labels: { customers: "Bemorlar", products: "Mahsulotlar", employees: "Shifokorlar" },
     singles: { customers: "Bemor", products: "Mahsulot", employees: "Shifokor" },
+    customerForm: FORM_MEDICAL,
+    customerNextSteps: NEXT_MEDICAL_DENTAL,
     industryItems: [
       servicesItem("Xizmatlar va narxlar"),
       medicalItem("odontogramma", "Odontogramma", "activity"),
@@ -430,6 +646,8 @@ const PRESET_LIST: IndustryPreset[] = [
     ],
     labels: { customers: "Bemorlar", products: "Mahsulotlar", employees: "Shifokorlar" },
     singles: { customers: "Bemor", products: "Mahsulot", employees: "Shifokor" },
+    customerForm: FORM_MEDICAL,
+    customerNextSteps: NEXT_MEDICAL_CLINIC,
     industryItems: [
       servicesItem("Xizmatlar va narxlar"),
       dynamicItem("bolimlar", "Bo‘limlar", "building"),
@@ -458,6 +676,8 @@ const PRESET_LIST: IndustryPreset[] = [
     extraCoreKeys: ["appointments", "tasks", "payments", "finance", "employees", "payroll", "team"],
     labels: { customers: "O‘quvchilar", products: "Kurslar" },
     singles: { customers: "O‘quvchi", appointments: "Sinov darsi", products: "Kurs" },
+    customerForm: FORM_SCHOOL,
+    customerNextSteps: NEXT_SCHOOL,
     industryItems: [
       { to: "/dashboard/courses", label: "Kurslar", icon: "book", section: "industry" },
       { to: "/dashboard/groups", label: "Guruhlar", icon: "layers", section: "industry" },
@@ -481,6 +701,8 @@ const PRESET_LIST: IndustryPreset[] = [
     extraCoreKeys: ["inventory", "tasks", "payments", "finance", "team"],
     labels: { products: "Mahsulotlar" },
     singles: { products: "Mahsulot" },
+    customerForm: FORM_SHOP,
+    customerNextSteps: NEXT_SHOP,
     industryItems: [paymentsItem()],
     hiddenModuleKeys: [],
     reports: ["revenue", "expenses", "profit", "customers", "stock"],
@@ -506,6 +728,8 @@ const PRESET_LIST: IndustryPreset[] = [
     ],
     labels: { orders: "Servis buyurtmalari", products: "Ehtiyot qismlar", employees: "Ustalar" },
     singles: { orders: "Servis buyurtmasi", products: "Ehtiyot qism", employees: "Usta" },
+    customerForm: FORM_GARAGE,
+    customerNextSteps: NEXT_GARAGE,
     industryItems: [
       servicesItem("Xizmatlar va narxlar"),
       dynamicItem("avtomobillar", "Avtomobillar", "car"),
@@ -537,6 +761,8 @@ const PRESET_LIST: IndustryPreset[] = [
     ],
     labels: { products: "Xizmatlar va komissiyalar", appointments: "Ko‘rish jadvali" },
     singles: { products: "Xizmat yoki komissiya", appointments: "Ko‘rish" },
+    customerForm: FORM_PROPERTY,
+    customerNextSteps: NEXT_PROPERTY,
     industryItems: [
       dynamicItem("obyekt", "Obyektlar", "home"),
       dynamicItem("korishlar", "Ko‘rishlar", "eye"),
@@ -566,6 +792,8 @@ const PRESET_LIST: IndustryPreset[] = [
     ],
     labels: { products: "Mahsulotlar", employees: "Ustalar" },
     singles: { products: "Mahsulot", employees: "Usta" },
+    customerForm: FORM_SALON,
+    customerNextSteps: NEXT_SALON,
     industryItems: [servicesItem()],
     // Har bir salon obyekti yadro sahifasida: xizmat — Xizmatlar, usta — Ustalar,
     // qabul — Qabul va bron, to‘lov — To‘lovlar. Erkin matn modullari ikkinchi
@@ -595,6 +823,8 @@ const PRESET_LIST: IndustryPreset[] = [
     ],
     labels: { products: "Mahsulotlar", employees: "Sartaroshlar", appointments: "Onlayn qabul" },
     singles: { products: "Mahsulot", employees: "Sartarosh" },
+    customerForm: FORM_SALON,
+    customerNextSteps: NEXT_SALON,
     industryItems: [servicesItem("Xizmatlar va narxlar")],
     hiddenModuleKeys: ["qabul", "xizmatlar", "ustalar", "tolovlar"],
     hiddenCoreKeys: ["orders"],
@@ -622,6 +852,8 @@ const PRESET_LIST: IndustryPreset[] = [
     ],
     labels: { orders: "Bajarilgan ishlar", products: "Ishlar va materiallar" },
     singles: { orders: "Bajarilgan ish", products: "Ish yoki material" },
+    customerForm: FORM_PROJECT,
+    customerNextSteps: NEXT_PROJECT,
     industryItems: [
       dynamicItem("loyihalar", "Loyihalar", "building"),
       dynamicItem("pudratchilar", "Pudratchilar", "user"),
@@ -651,6 +883,8 @@ const PRESET_LIST: IndustryPreset[] = [
     ],
     labels: { orders: "Buyurtmalar", products: "Mahsulotlar", appointments: "Jadval va marshrut" },
     singles: { products: "Mahsulot", appointments: "Manzilga chiqish" },
+    customerForm: FORM_FIELD_VISIT,
+    customerNextSteps: NEXT_HOME_VISIT,
     industryItems: [servicesItem("Xizmatlar")],
     // Xizmat — services katalogidagi obyekt, to‘lov — payments jadvalida;
     // ularning erkin matn modullari menyudan olinadi (yozuvlar saqlanadi).
@@ -668,6 +902,8 @@ const PRESET_LIST: IndustryPreset[] = [
     extraCoreKeys: ["pipeline", "tasks", "payments", "finance", "employees", "team"],
     labels: { products: "Xizmat paketlari" },
     singles: { products: "Xizmat paketi" },
+    customerForm: FORM_AGENCY,
+    customerNextSteps: NEXT_AGENCY,
     industryItems: [
       dynamicItem("loyihalar", "Loyihalar", "building"),
       paymentsItem("Oylik to‘lovlar"),
@@ -734,6 +970,8 @@ const PRESET_LIST: IndustryPreset[] = [
       "team",
     ],
     labels: {},
+    customerForm: FORM_UNIVERSAL,
+    customerNextSteps: NEXT_GENERIC,
     industryItems: [paymentsItem()],
     hiddenModuleKeys: [],
     reports: ["revenue", "expenses", "profit", "customers", "pipeline", "appointments"],
@@ -894,6 +1132,41 @@ export function isMedicalModule(id: string, moduleKey: string): boolean {
 /** Anamnez o'qiladigan bitta modul kaliti; tibbiy bo'lmagan sohada `null`. */
 export function medicalCardModuleKey(id: string): string | null {
   return PRESETS[id]?.medicalCardModuleKey ?? null;
+}
+
+/**
+ * Mijoz qo'shish formasining sohaga mos profili.
+ *
+ * `core` — formaning yuqorisida, har doim ochiq; `extra` — «Qo'shimcha
+ * ma'lumotlar» paneli ostida; `hidden` — yangi yozuvda ko'rinmaydi, saqlangan
+ * qiymati bo'lsa (tahrirlashda) ochiladi. Shu yuzadandan profildagi maydon
+ * ro'yxati qanchalik tor bo'lmasin, yozuvning o'zi hech qachon o'chirilmaydi.
+ *
+ * Profilsiz sohalarda (klublar, yangi preset) maydonlarning barchasi
+ * ko'rsatiladi — noma'lum sohani tor formaga majburlamaymiz.
+ */
+export function customerFormForPreset(id: string): Required<PresetCustomerForm> {
+  const profile = PRESETS[id]?.customerForm;
+  if (!profile) {
+    const core: CustomerFieldKey[] = ["full_name", "phone"];
+    return {
+      core,
+      extra: ALL_CUSTOMER_FIELDS.filter((field) => !core.includes(field)),
+      hidden: [],
+      labels: {},
+    };
+  }
+  return {
+    core: profile.core,
+    extra: profile.extra ?? [],
+    hidden: profile.hidden ?? [],
+    labels: profile.labels ?? {},
+  };
+}
+
+/** Yangi mijozdan keyin taklif qilinadigan sohaviy qadamlar (klublarda bo'sh). */
+export function customerNextStepsForPreset(id: string): PresetNextStep[] {
+  return PRESETS[id]?.customerNextSteps ?? [];
 }
 
 /**

@@ -1,7 +1,8 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Navigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { z } from "zod";
 import { Plus, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -37,9 +38,26 @@ import { relationIdKey, type CrmField, type CrmModule } from "@/lib/crm-config";
 import { AttachmentCell, AttachmentField } from "@/components/app/CrmAttachment";
 import { RelationCombobox } from "@/components/app/RelationCombobox";
 import { Link } from "@tanstack/react-router";
+import { cn } from "@/lib/utils";
 import { t } from "@/lib/i18n";
 
+/** Telefonda 44px lik kiritish maydoni; keng ekranda avvalgi zich o'lcham qaytadi. */
+const TAP = "h-11 text-base md:h-9 md:text-sm";
+
+/**
+ * «Keyingi qadam» havolalari shu parametrlar bilan ochiladi:
+ * `?new=1&field=<maydon>&value=<ism>&valueId=<id>` — forma darhol ochiladi va
+ * bog'lanadigan maydon oldindan to'ldiriladi.
+ */
+const moduleSearchSchema = z.object({
+  new: z.literal("1").optional(),
+  field: z.string().max(60).optional(),
+  value: z.string().max(200).optional(),
+  valueId: z.string().max(60).optional(),
+});
+
 export const Route = createFileRoute("/_authenticated/dashboard/crm/$moduleKey")({
+  validateSearch: moduleSearchSchema,
   head: () => ({ meta: [{ title: t("CRM moduli — KetaOne") }] }),
   component: CrmModulePage,
 });
@@ -107,12 +125,19 @@ function CrmModulePage() {
   const [stage, setStage] = useState<string>("");
   const [saving, setSaving] = useState(false);
 
-  const openCreate = () => {
+  const openCreate = (prefill?: Record<string, string>) => {
     const initial: Record<string, string> = {};
     (module?.fields ?? []).forEach((f) => {
       initial[f.key] = "";
       if (f.type === "relation") initial[relationIdKey(f.key)] = "";
     });
+    // Havoladan kelgan qiymat faqat moduldagi e'lon qilingan maydonlarga yoziladi:
+    // so'rov parametrlari foydalanuvchi qo'lida, ularni cheksiz kalit deb qabul
+    // qilsak yozuvga keraksiz maydonlar ham kirib ketardi.
+    const fields = new Set(Object.keys(initial));
+    for (const [key, value] of Object.entries(prefill ?? {})) {
+      if (fields.has(key)) initial[key] = value;
+    }
     setForm(initial);
     setStage(module?.pipeline ? (config.data?.config?.pipelineStages[0] ?? "") : "");
     setEditing(null);
@@ -134,6 +159,20 @@ function CrmModulePage() {
     setEditing(row);
     setCreating(false);
   };
+
+  // «Keyingi qadam» havolasi bilan kelgan forma bir marta ochiladi — qatorni
+  // qo'lda yopgandan keyin sahicha yangilansa ham forma qayta sakrab chiqmasin.
+  const query = Route.useSearch();
+  const autoOpened = useRef(false);
+  useEffect(() => {
+    if (autoOpened.current || !module || query.new !== "1" || !query.field) return;
+    autoOpened.current = true;
+    openCreate({
+      [query.field]: query.value ?? "",
+      [relationIdKey(query.field)]: query.valueId ?? "",
+    });
+    // `openCreate` har renderda yangilanadi — modul va havola kalitlari yetarli.
+  }, [module, query.new, query.field, query.value, query.valueId]);
 
   const submit = async () => {
     if (!module) return;
@@ -193,9 +232,17 @@ function CrmModulePage() {
 
   const fields = module.fields ?? [];
   const rows = (records.data ?? []) as unknown as RecordRow[];
-  const filtered = rows.filter((r) =>
-    search ? r.title.toLowerCase().includes(search.toLowerCase()) : true,
-  );
+  const needle = search.trim().toLowerCase();
+  // Telefon raqami yoki belgi nomda bo'lmasligi mumkin — qidiruv maydon qiymatlariga ham yuguradi.
+  const filtered = needle
+    ? rows.filter(
+        (r) =>
+          r.title.toLowerCase().includes(needle) ||
+          Object.values(r.data).some(
+            (value) => typeof value === "string" && value.toLowerCase().includes(needle),
+          ),
+      )
+    : rows;
 
   return (
     <>
@@ -207,13 +254,15 @@ function CrmModulePage() {
             <div className="relative">
               <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
-                className="w-44 pl-9 sm:w-60"
+                type="search"
+                enterKeyHint="search"
+                className={cn("w-44 pl-9 sm:w-60", TAP)}
                 placeholder={t("Qidirish…")}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
             </div>
-            <Button size="sm" onClick={openCreate}>
+            <Button size="sm" onClick={() => openCreate()}>
               <Plus className="size-4" /> {t("Yangi qo‘shish")}
             </Button>
           </div>
@@ -348,7 +397,7 @@ function CrmModulePage() {
               <div className="flex flex-col gap-2">
                 <Label>{t("Bosqich")}</Label>
                 <Select value={t(stage)} onValueChange={setStage}>
-                  <SelectTrigger>
+                  <SelectTrigger className={TAP}>
                     <SelectValue placeholder={t("Bosqichni tanlang")} />
                   </SelectTrigger>
                   <SelectContent>
@@ -467,7 +516,7 @@ function FieldInput({
       <div className="flex flex-col gap-2">
         {label}
         <Select value={value} onValueChange={onChange}>
-          <SelectTrigger>
+          <SelectTrigger className={TAP}>
             <SelectValue placeholder={t("Tanlang")} />
           </SelectTrigger>
           <SelectContent>
@@ -485,7 +534,12 @@ function FieldInput({
     return (
       <div className="flex flex-col gap-2">
         {label}
-        <Textarea rows={3} value={value} onChange={(e) => onChange(e.target.value)} />
+        <Textarea
+          rows={3}
+          className="text-base md:text-sm"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+        />
       </div>
     );
   }
@@ -502,7 +556,12 @@ function FieldInput({
   return (
     <div className="flex flex-col gap-2">
       {label}
-      <Input type={inputType} value={value} onChange={(e) => onChange(e.target.value)} />
+      <Input
+        type={inputType}
+        className={TAP}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      />
     </div>
   );
 }

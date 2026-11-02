@@ -85,13 +85,15 @@ function CustomersPage() {
 
       <div className="clay-panel flex flex-wrap items-center gap-2 p-4">
         <Input
+          type="search"
+          enterKeyHint="search"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder={t("Ism, telefon yoki email…")}
-          className="h-9 w-full sm:w-64"
+          className="h-11 w-full text-base md:h-9 md:text-sm sm:w-64"
         />
         <Select value={status} onValueChange={setStatus}>
-          <SelectTrigger className="h-9 w-36">
+          <SelectTrigger className="h-11 w-36 text-base md:h-9 md:text-sm">
             <SelectValue placeholder={t("Holat")} />
           </SelectTrigger>
           <SelectContent>
@@ -104,7 +106,7 @@ function CustomersPage() {
           </SelectContent>
         </Select>
         <Select value={source} onValueChange={setSource}>
-          <SelectTrigger className="h-9 w-36">
+          <SelectTrigger className="h-11 w-36 text-base md:h-9 md:text-sm">
             <SelectValue placeholder={t("Manba")} />
           </SelectTrigger>
           <SelectContent>
@@ -117,7 +119,7 @@ function CustomersPage() {
           </SelectContent>
         </Select>
         <Select value={memberId} onValueChange={setMemberId}>
-          <SelectTrigger className="h-9 w-40">
+          <SelectTrigger className="h-11 w-40 text-base md:h-9 md:text-sm">
             <SelectValue placeholder={t("Mas’ul")} />
           </SelectTrigger>
           <SelectContent>
@@ -130,7 +132,7 @@ function CustomersPage() {
           </SelectContent>
         </Select>
         <Select value={sort} onValueChange={(value) => setSort(value as typeof sort)}>
-          <SelectTrigger className="h-9 w-40">
+          <SelectTrigger className="h-11 w-40 text-base md:h-9 md:text-sm">
             <SelectValue placeholder={t("Saralash")} />
           </SelectTrigger>
           <SelectContent>
@@ -310,6 +312,7 @@ function CustomersPage() {
               }
             : undefined
         }
+        suggestNextSteps
       />
     </>
   );

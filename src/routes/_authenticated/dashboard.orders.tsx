@@ -2,9 +2,11 @@ import { useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, Navigate, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
+import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import { z } from "zod";
 
+import { OrderDialog } from "@/components/app/crm-dialogs";
 import { EmptyState, ErrorState, LoadingState, PageHeader, StatusBadge } from "@/components/app/primitives";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -45,6 +47,9 @@ const searchSchema = z.object({
   status: z.string().optional(),
   search: z.string().optional(),
   customerId: z.string().optional(),
+  /** «Keyingi qadam»: yangi mijoz uchun buyurtma formasini darhol ochadi. */
+  new: z.literal("1").optional(),
+  customerName: z.string().max(200).optional(),
 });
 
 export const Route = createFileRoute("/_authenticated/dashboard/orders")({
@@ -83,6 +88,17 @@ function OrdersPage() {
   const search = params.search ?? "";
   const customerId = params.customerId ?? null;
 
+  /** «Keyingi qadam» chaqirgan forma: yopilganda URL'dan `new` olib tashlanadi. */
+  const setCreating = (next: boolean) =>
+    void navigate({
+      to: "/dashboard/orders",
+      search: (prev) => ({
+        ...prev,
+        new: next ? "1" : undefined,
+        customerName: next ? prev.customerName : undefined,
+      }),
+    });
+
   const setStatus = (next: string) =>
     void navigate({
       to: "/dashboard/orders",
@@ -120,6 +136,11 @@ function OrdersPage() {
       <PageHeader
         title={ordersTerm.many}
         description={t("Buyurtmani tasdiqlash ombordan zaxiralaydi; bekor qilish uni bo'shatadi — bu ma'lumotlar bazasida avtomatik amalga oshadi.")}
+        actions={
+          <Button size="sm" className="gap-1" onClick={() => setCreating(true)}>
+            <Plus className="size-4" /> {t("Yangi {term}", { term: ordersTerm.one })}
+          </Button>
+        }
       />
 
       <div className="flex flex-wrap items-end gap-3">
@@ -336,6 +357,13 @@ function OrdersPage() {
           })}
         </div>
       )}
+
+      <OrderDialog
+        open={params.new === "1"}
+        onOpenChange={setCreating}
+        defaultCustomerId={customerId ?? undefined}
+        defaultCustomerName={params.customerName}
+      />
     </>
   );
 }

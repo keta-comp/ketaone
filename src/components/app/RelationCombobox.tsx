@@ -97,13 +97,21 @@ export function RelationCombobox({
     <div className="flex items-center gap-2">
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
-          <Button type="button" variant="outline" className="flex-1 justify-between font-normal">
+          <Button type="button" variant="outline" className="h-11 flex-1 justify-between text-base font-normal md:h-9 md:text-sm">
             <span className={value ? "" : "text-muted-foreground"}>{value?.label || t("Tanlang")}</span>
             <ChevronsUpDown className="size-4 opacity-50" />
           </Button>
         </PopoverTrigger>
         <PopoverContent className="w-[--radix-popover-trigger-width] p-2" align="start">
-          <Input autoFocus placeholder={t("Qidirish…")} value={term} onChange={(e) => setTerm(e.target.value)} />
+          <Input
+            autoFocus
+            type="search"
+            enterKeyHint="search"
+            className="h-11 text-base md:h-9 md:text-sm"
+            placeholder={t("Qidirish…")}
+            value={term}
+            onChange={(e) => setTerm(e.target.value)}
+          />
           <div className="mt-2 max-h-60 overflow-y-auto">
             {results.isPending ? (
               <p className="p-2 text-sm text-muted-foreground">{t("Yuklanmoqda…")}</p>
@@ -121,7 +129,7 @@ export function RelationCombobox({
                 <button
                   key={r.id}
                   type="button"
-                  className="flex w-full items-center justify-between rounded-md px-2 py-2 text-left text-sm hover:bg-muted"
+                  className="flex min-h-11 w-full items-center justify-between rounded-md px-2 py-2 text-left text-base hover:bg-muted md:min-h-0 md:text-sm"
                   onClick={() => {
                     onChange({ id: r.id, label: r.label });
                     setOpen(false);

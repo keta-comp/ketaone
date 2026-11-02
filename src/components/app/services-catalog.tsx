@@ -10,7 +10,7 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Trash2 } from "lucide-react";
+import { Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { EmptyState, ErrorState, LoadingState } from "@/components/app/primitives";
@@ -25,6 +25,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { cn } from "@/lib/utils";
 import { deleteService, listServices, saveService } from "@/lib/appointments.functions";
 import { DEPOSIT_TYPES, DEPOSIT_TYPE_LABELS, depositFor, type DepositType } from "@/lib/deposit";
 import { listServiceTeam } from "@/lib/employees.functions";
@@ -51,6 +52,9 @@ const EMPTY_FORM = {
   deposit_type: "none" as DepositType,
   deposit_value: "",
 };
+
+/** Telefonda 44px lik kiritish maydoni; keng ekranda avvalgi zich o'lcham qaytadi. */
+const TAP_INPUT = "h-11 text-base md:h-9 md:text-sm";
 
 /**
  * Katalog `services` jadvali bir xil, lekin klubda u «Qurilmalar va stollar» deb ataladi.
@@ -161,7 +165,7 @@ function DepositRuleCell({
             commit(nextType, Number(value) || 0);
           }}
         >
-          <SelectTrigger className="h-8 w-[7.5rem]" aria-label={t("Depozit turi")}>
+          <SelectTrigger className="h-11 w-[7.5rem] text-base md:h-8 md:text-sm" aria-label={t("Depozit turi")}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -174,7 +178,7 @@ function DepositRuleCell({
         </Select>
         {type !== "none" ? (
           <Input
-            className="h-8 w-24"
+            className="h-11 w-24 text-base md:h-8 md:text-sm"
             type="number"
             min="0"
             max={type === "percent" ? "100" : "1000000000"}
@@ -217,6 +221,8 @@ export function ServicesCatalog({
 
   const [form, setForm] = useState(EMPTY_FORM);
   const [editingId, setEditingId] = useState<string | null>(null);
+  /** Tezkor qidiruv ro'yxatni filtrlaydi, forma yozuviga tegmaydi. */
+  const [query, setQuery] = useState("");
 
   const services = useQuery({
     queryKey: ["services", "all"],
@@ -231,6 +237,13 @@ export function ServicesCatalog({
     }
     return byService;
   }, [team.data]);
+
+  const visible = useMemo(() => {
+    const rows = services.data ?? [];
+    const needle = query.trim().toLowerCase();
+    if (!needle) return rows;
+    return rows.filter((service) => service.name.toLowerCase().includes(needle));
+  }, [services.data, query]);
 
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: ["services"] });
@@ -289,6 +302,7 @@ export function ServicesCatalog({
           <Input
             id="svc-name"
             required
+            className={TAP_INPUT}
             value={form.name}
             onChange={(event) => setForm({ ...form, name: event.target.value })}
           />
@@ -301,7 +315,7 @@ export function ServicesCatalog({
             min="1"
             max="1440"
             required
-            className="w-32"
+            className={cn("w-32", TAP_INPUT)}
             value={form.duration_minutes}
             onChange={(event) => setForm({ ...form, duration_minutes: event.target.value })}
           />
@@ -311,9 +325,10 @@ export function ServicesCatalog({
           <Input
             id="svc-price"
             type="number"
+            inputMode="numeric"
             min="0"
             step="0.01"
-            className="w-40"
+            className={cn("w-40", TAP_INPUT)}
             value={form.price}
             onChange={(event) => setForm({ ...form, price: event.target.value })}
             placeholder="0"
@@ -325,7 +340,7 @@ export function ServicesCatalog({
             value={form.deposit_type}
             onValueChange={(value) => setForm({ ...form, deposit_type: value as DepositType })}
           >
-            <SelectTrigger id="svc-deposit-type" className="w-40">
+            <SelectTrigger id="svc-deposit-type" className={cn("w-40", TAP_INPUT)}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -345,23 +360,25 @@ export function ServicesCatalog({
             <Input
               id="svc-deposit-value"
               type="number"
+              inputMode="numeric"
               min="0"
               max={form.deposit_type === "percent" ? "100" : "1000000000"}
               step="100"
-              className="w-32"
+              className={cn("w-32", TAP_INPUT)}
               value={form.deposit_value}
               onChange={(event) => setForm({ ...form, deposit_value: event.target.value })}
               placeholder="0"
             />
           </div>
         ) : null}
-        <Button type="submit" disabled={saveMutation.isPending}>
+        <Button type="submit" className="h-11 md:h-9" disabled={saveMutation.isPending}>
           {editingId ? t("Saqlash") : t(labels.add)}
         </Button>
         {editingId ? (
           <Button
             type="button"
             variant="ghost"
+            className="h-11 md:h-9"
             onClick={() => {
               setEditingId(null);
               setForm(EMPTY_FORM);
@@ -372,17 +389,37 @@ export function ServicesCatalog({
         ) : null}
       </form>
 
+      {/* Ro'yxat uzun bo'lsa telefonda pastga siljish qiyin — tepada tezkor qidiruv. */}
+      {(services.data ?? []).length > 0 ? (
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder={t("Nom bo‘yicha qidirish")}
+            enterKeyHint="search"
+            aria-label={t("Qidiruv")}
+            className={cn("pl-9", TAP_INPUT)}
+          />
+        </div>
+      ) : null}
+
       {services.isPending ? (
         <LoadingState />
       ) : services.error ? (
         <ErrorState error={services.error} onRetry={() => void services.refetch()} />
       ) : (services.data ?? []).length === 0 ? (
         <EmptyState title={t(labels.empty)} description={t(labels.emptyHint)} />
+      ) : visible.length === 0 ? (
+        <p className="clay-inset rounded-xl px-4 py-6 text-center text-sm text-muted-foreground">
+          {t("Hech narsa topilmadi")}
+        </p>
       ) : (
         <>
           {/* Telefonda 7 ustli jadval o'qilmaydi — xizmat kartochka bo'lib chiqadi. */}
           <div className="grid gap-2 sm:hidden">
-            {(services.data ?? []).map((service) => {
+            {visible.map((service) => {
               const masters = mastersByService.get(service.id) ?? [];
               return (
                 <div key={service.id} className="clay-panel p-4">
@@ -443,6 +480,7 @@ export function ServicesCatalog({
                     <Button
                       variant="ghost"
                       size="sm"
+                      className="h-11 px-4"
                       disabled={saveMutation.isPending}
                       onClick={() => {
                         setEditingId(service.id);
@@ -460,6 +498,7 @@ export function ServicesCatalog({
                     <Button
                       variant="ghost"
                       size="icon"
+                      className="size-11"
                       aria-label={t(labels.remove)}
                       disabled={removeMutation.isPending}
                       onClick={() => removeMutation.mutate(service.id)}
@@ -486,7 +525,7 @@ export function ServicesCatalog({
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {(services.data ?? []).map((service) => {
+              {visible.map((service) => {
                 const masters = mastersByService.get(service.id) ?? [];
                 return (
                   <tr key={service.id} className="hover:bg-muted/40">

@@ -1,9 +1,10 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { CalendarDays, ChevronLeft, ChevronRight, Plus, Trash2, Wallet } from "lucide-react";
 import { toast } from "sonner";
+import { z } from "zod";
 
 import { CustomerDialog } from "@/components/app/crm-dialogs";
 import { EmptyState, ErrorState, LoadingState, PageHeader } from "@/components/app/primitives";
@@ -55,7 +56,18 @@ import { formatMoney } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { friendlyError } from "@/lib/friendly-error";
 
+/**
+ * «Keyingi qadam» mijozni oldindan tanlab keladi: `?customer=<id>&customerName=<ism>`.
+ * Ro'yxatda hali bo'lmasa ham nom selektorda ko'rinadi — tanlangan yozuv g'oyib
+ * bo'lmasligi uchun.
+ */
+const appointmentsSearchSchema = z.object({
+  customer: z.string().max(60).optional(),
+  customerName: z.string().max(200).optional(),
+});
+
 export const Route = createFileRoute("/_authenticated/dashboard/appointments")({
+  validateSearch: appointmentsSearchSchema,
   head: () => ({
     meta: [
       { title: t("Qabul va bron — KetaOne") },
@@ -182,6 +194,7 @@ function defaultStartLocal(day: string): string {
 
 function ScheduleTab() {
   const queryClient = useQueryClient();
+  const prefill = Route.useSearch();
   const fetchAppointments = useServerFn(listAppointments);
   const fetchServices = useServerFn(listServices);
   const fetchEmployees = useServerFn(listEmployees);
@@ -202,7 +215,7 @@ function ScheduleTab() {
 
   const [form, setForm] = useState({
     service_id: "",
-    customer_id: "",
+    customer_id: prefill.customer ?? "",
     employee_id: "",
     branch_id: "",
     starts_at: defaultStartLocal(today()),
@@ -223,6 +236,18 @@ function ScheduleTab() {
     queryKey: ["customers-booking"],
     queryFn: () => fetchCustomers({ data: { sort: "name" } }),
   });
+
+  /**
+   * Havola bilan kelgan mijoz ro'yxatga tushmasa (tez saqlangan yozuv, cheklangan
+   * ro'yxat) selektor uni bo'sh deb ko'rsatardi — nomni shu yerda ushlab qolamiz.
+   */
+  const [pickedName, setPickedName] = useState(prefill.customerName ?? "");
+  useEffect(() => {
+    const id = prefill.customer;
+    if (!id) return;
+    setPickedName(prefill.customerName ?? "");
+    setForm((prev) => (prev.customer_id === id ? prev : { ...prev, customer_id: id }));
+  }, [prefill.customer, prefill.customerName]);
 
   const invalidate = () => void queryClient.invalidateQueries({ queryKey: ["appointments"] });
   // Bo'sh vaqtlar: formasdan chiqmasdan vaqt tanlash (mobilda terish og'ir).
@@ -404,6 +429,11 @@ function ScheduleTab() {
                   {customer.full_name || customer.phone || customer.id}
                 </SelectItem>
               ))}
+              {form.customer_id && !(customers.data ?? []).some((c) => c.id === form.customer_id) ? (
+                <SelectItem value={form.customer_id}>
+                  {pickedName || t("Hali ro‘yxatda yo‘q")}
+                </SelectItem>
+              ) : null}
             </SelectContent>
           </Select>
         </div>
