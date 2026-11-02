@@ -15,11 +15,12 @@ import { toast } from "sonner";
 
 import { BookingLinkCard } from "@/components/app/booking-link-card";
 import { ErrorState, LoadingState, PageHeader } from "@/components/app/primitives";
-import { CLUB_CATALOG_LABELS, ServicesCatalog } from "@/components/app/services-catalog";
+import { CLUB_CATALOG_LABELS, ServicesCatalog, catalogLabelsForPreset } from "@/components/app/services-catalog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { t } from "@/lib/i18n";
+import { serviceTermsForPreset } from "@/lib/presets";
 import { saveBusinessSettings, getSettings } from "@/lib/settings.functions";
 import { useSectionVisibility } from "@/lib/section-visibility";
 import { useSectionTitle } from "@/lib/terminology";
@@ -130,8 +131,9 @@ function AppointmentsCard() {
 }
 
 function ClubBookingPage() {
+  const { loading, offers, homeRoute, presetId } = useSectionVisibility();
+  const bookable = serviceTermsForPreset(presetId);
   useSectionTitle(t("Bron va qabul sozlamalari"));
-  const { loading, offers, homeRoute } = useSectionVisibility();
 
   // Bu sahifa faqat klub menyularida bor; boshqa soha uni URL orqali ham ochmaydi.
   if (!loading && !offers("/dashboard/booking")) return <Navigate to={homeRoute} replace />;
@@ -140,9 +142,9 @@ function ClubBookingPage() {
     <>
       <PageHeader
         title={t("Bron va qabul sozlamalari")}
-        description={t(
-          "Qurilmalar va stollar, ish vaqti hamda onlayn bron shu yerda boshqariladi.",
-        )}
+        description={t("{obj} ro'yxati, ish vaqti hamda onlayn bron shu yerda boshqariladi.", {
+          obj: bookable.many,
+        })}
       />
       <div className="mb-4 grid gap-4 lg:grid-cols-2">
         <WorkingHoursCard />
@@ -150,11 +152,13 @@ function ClubBookingPage() {
       </div>
       <BookingLinkCard />
       <div className="mt-6">
-        <h2 className="mb-1 font-display text-lg font-semibold">{t("Qurilmalar va stollar")}</h2>
+        <h2 className="mb-1 font-display text-lg font-semibold">{t(bookable.many)}</h2>
         <p className="mb-3 text-sm text-muted-foreground">
-          {t("Har bir qurilma yoki stol alohida yozuv: nomi, davomiyligi va bir soat narxi.")}
+          {t("Har bir {obj} alohida yozuv: nomi, davomiyligi va bir soat narxi.", {
+            obj: bookable.one.toLowerCase(),
+          })}
         </p>
-        <ServicesCatalog labels={CLUB_CATALOG_LABELS} />
+        <ServicesCatalog labels={catalogLabelsForPreset(presetId) ?? CLUB_CATALOG_LABELS} />
       </div>
     </>
   );

@@ -183,7 +183,7 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
 
 /**
  * Telefonda pastki panel — qabul/tolov kabi amaliyotlar bir bosishda ochiladi.
- * Tugmalar preset va roldan keladi (lib/nav.ts), shuning uchun klubda 4 bo'lim,
+ * Tugmalar preset va roldan keladi (lib/nav.ts), shuning uchun klubda 5 bo'lim,
  * salonlarda Asosiy/Qabullar/Kassa + Menyu ko'rinadi.
  */
 function MobileTabBar({
@@ -329,7 +329,10 @@ export function DashboardShell({
             <GlobalSearch />
             <LanguageSwitcher />
             <NotificationsBell />
-            <QuickNewButton industry={crm?.industry} size="sm" />
+            {/* Telefonda «+ Yangi» suzuvchi tugma — shuning uchun shu joyda yashirinadi. */}
+            <span className="hidden lg:inline-flex">
+              <QuickNewButton industry={crm?.industry} size="sm" />
+            </span>
             <span className="hidden text-xs text-muted-foreground lg:inline">{email}</span>
             <Button variant="outline" size="sm" className="gap-2" onClick={signOut}>
               <LogOut className="size-4" />
@@ -337,11 +340,18 @@ export function DashboardShell({
             </Button>
           </div>
         </header>
-        <main className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 pb-28 pt-6 lg:px-8 lg:pb-6">
+        {/* pb-36: «+ Yangi» tugmasi (pastdan 76px + 56px) oxirgi kartochkaning o‘ng
+            burchagini bosib qolmasligi uchun kontent shu balandlikdan yuqorida tugaydi. */}
+        <main className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 pb-36 pt-6 lg:px-8 lg:pb-6">
           <PlatformNoticeBanner />
           {children}
         </main>
         <MobileTabBar crm={crm} menuOpen={open} onMenu={() => setOpen(true)} />
+        <QuickNewButton
+          fab
+          industry={crm?.industry}
+          bookingRoute={isClub ? "/dashboard/appointments" : undefined}
+        />
       </div>
     </div>
   );

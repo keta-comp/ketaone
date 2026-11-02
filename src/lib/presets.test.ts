@@ -25,6 +25,7 @@ import {
   isSectionVisible,
   isClubPreset,
   menuForPreset,
+  medicalCardModuleKey,
   medicalModuleKeys,
   missingPresetParts,
   presetForId,
@@ -155,16 +156,24 @@ describe("preset registry", () => {
 
   // Brief §16–17: PlayStation va Bilyard klublarida FAQAT 4 bo'lim bo'ladi,
   // qolgan har bir CRM sahifasi (menyu ham, URL ham) yopiq qoladi.
-  test("klub presetlarida faqat to'rt bo'lim ochiq, qolgan hammasi yopiq", () => {
-    const clubMenu = [
+  test("klub presetlarida faqat o'z bo'limlari ochiq, qolgan hammasi yopiq", () => {
+    // Har klubning ro'yxati o'ziga — bilyardni o'zgartirish playstation'ga tegmaydi.
+    const playstationMenu = [
+      "/dashboard/appointments",
       "/dashboard/program",
       "/dashboard/mobile",
       "/dashboard/telegram",
       "/dashboard/booking",
     ];
+    expect(menuForPreset("playstation").map((item) => item.to)).toEqual(playstationMenu);
+    expect(menuForPreset("bilyard").map((item) => item.to)).toEqual(playstationMenu);
     for (const id of ["playstation", "bilyard"]) {
-      expect(menuForPreset(id).map((item) => item.to)).toEqual(clubMenu);
-      expect(homeRouteForPreset(id)).toBe("/dashboard/program");
+      // Mobil bosh sahifa bugungi bronlarga tushadi — klubda «Umumiy ko‘rinish» yo'q.
+      expect(homeRouteForPreset(id)).toBe("/dashboard/appointments");
+      // klub sozlamalari bo'limi har klubda o'z nomi bilan yuritiladi
+      expect(menuForPreset(id).at(-1)?.label).toBe(
+        id === "bilyard" ? "Stollar sozlamalari" : "Konsollar sozlamalari",
+      );
       // Odatiy CRM menyusi klubda ochilmaydi.
       for (const to of [
         "/dashboard",
@@ -185,8 +194,6 @@ describe("preset registry", () => {
       // qaytarish shu sahifa orqali bo'ladi.
       expect(isRouteAllowed(id, "/dashboard/settings")).toBe(true);
       expect(menuForPreset(id).some((item) => item.to === "/dashboard/settings")).toBe(false);
-      // Bronlar ro'yxati menyuda emas, lekin 4-bo'limdan ochiladi.
-      expect(isRouteAllowed(id, "/dashboard/appointments")).toBe(true);
       expect(isModuleEnabled(id, "mijozlar")).toBe(false);
     }
     // Klub sahifalari boshqa hech bir soha ochilmaydi.
@@ -199,14 +206,13 @@ describe("preset registry", () => {
     }
   });
 
-  test("klubda bron qurilmaga band qilinadi, boshqa sohada — xizmatga", () => {
+  test("har klub bron obyektini o'z nomi bilan ataydi, boshqa soha — xizmat", () => {
     expect(isClubPreset("playstation")).toBe(true);
     expect(isClubPreset("bilyard")).toBe(true);
     expect(isClubPreset("barbershop")).toBe(false);
-    expect(serviceTermsForPreset("bilyard")).toEqual({
-      one: "Qurilma",
-      many: "Qurilmalar va stollar",
-    });
+    // Ikkala klub bir xil «Qurilma» so'ziga qulflanmaydi: stol — bilyard, konsol — playstation.
+    expect(serviceTermsForPreset("bilyard")).toEqual({ one: "Stol", many: "Stollar" });
+    expect(serviceTermsForPreset("playstation")).toEqual({ one: "Konsol", many: "Konsollar" });
     expect(serviceTermsForPreset("stomatologiya")).toEqual({ one: "Xizmat", many: "Xizmatlar" });
     // Klubda bron — `appointments` atamasi ham shunga aylanadi.
     expect(coreTerm("playstation", "appointments")).toEqual({ one: "Bron", many: "Bronlar" });
@@ -290,6 +296,23 @@ describe("preset registry", () => {
     }
     expect(medicalModuleKeys("klinika").length).toBeGreaterThan(0);
     expect(medicalModuleKeys("universal")).toEqual([]);
+  });
+
+  test("anamnez kartasi preset kaliti bilan ochiladi va tibbiy modul ro'yxatida turadi", () => {
+    expect(medicalCardModuleKey("stomatologiya")).toBe("bemor_kartasi");
+    expect(medicalCardModuleKey("klinika")).toBe("tibbiy_karta");
+    for (const id of PRESET_IDS) {
+      const card = medicalCardModuleKey(id);
+      if (!card) continue;
+      // Mijoz profili kartani shu kalitdan o'qiydi: kalit tibbiy modullar ro'yxatida
+      // bo'lmasa, server uni vakolatsiz xodimdan himoyalamaydi.
+      expect(medicalModuleKeys(id)).toContain(card);
+      expect(menuForPreset(id).some((item) => item.to === `/dashboard/crm/${card}`)).toBe(true);
+    }
+    for (const id of PRESET_IDS) {
+      if (id === "stomatologiya" || id === "klinika") continue;
+      expect(medicalCardModuleKey(id)).toBeNull();
+    }
   });
 
   test("sync proposes only registry parts a stored config predates", () => {

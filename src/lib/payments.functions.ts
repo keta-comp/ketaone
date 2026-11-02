@@ -49,7 +49,7 @@ export const savePayment = createServerFn({ method: "POST" })
         id: z.string().optional(),
         customer_id: z.string().nullable().optional(),
         order_id: z.string().nullable().optional(),
-        amount: z.number().nonnegative(),
+        amount: z.number().positive("Summa 0 dan katta bo‘lishi kerak."),
         method: z.string(),
         status: z.enum(["pending", "paid", "partial", "refunded"]),
         due_date: z.string().nullable().optional(),
@@ -95,11 +95,13 @@ export const savePayment = createServerFn({ method: "POST" })
     const row = { ...payload, paid_at: paidAt, created_by: context.userId };
 
     if (id) {
-      const { error } = await context.supabase
+      const { data: updated } = await context.supabase
         .from("payments")
         .update(compact(row) as never)
-        .eq("id", id);
-      if (error) throw new Error(error.message);
+        .eq("id", id)
+        .eq("business_id", businessId)
+        .select("id");
+      if (!updated?.length) throw new Error("To‘lov topilmadi — sahifani yangilab, qayta urinib ko‘ring.");
       await logActivity(context.supabase, {
         entityType: "payment",
         entityId: id,

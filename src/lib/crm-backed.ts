@@ -238,6 +238,8 @@ async function paymentColumns(
 ): Promise<Record<string, unknown>> {
   const who = pick(data, CUSTOMER_KEYS);
   const amount = numberValue(data["summa"] ?? pick(data, PRICE_KEYS)?.value) ?? 0;
+  // Baza `amount > 0` CHECK'ini tekshiradi — xabarni biz beramiz, qoida nom emas.
+  if (!(amount > 0)) throw new Error("Summa 0 dan katta bo‘lishi kerak.");
   const status = PAYMENT_STATUS[text(pick(data, STATUS_KEYS)?.value)] ?? "pending";
   const paid = status === "paid" || status === "partial";
   const day = text(pick(data, DATE_KEYS)?.value);
@@ -252,6 +254,9 @@ async function paymentColumns(
     who?.value ?? "",
   );
 
+  // `payments` jadvalida `data` ustuni yo'q: xaritaga tushmagan maydonlar bu yerda
+  // qayta yozib bo'linmaydi, shuning uchun ularni saqlamoqchi bo'lsak alohida ustun
+  // yozuvi kerak bo'ladi — hozircha ular note'ga tushadi.
   const row: Record<string, unknown> = {
     business_id: businessId,
     customer_id: customerId,
@@ -263,7 +268,6 @@ async function paymentColumns(
     paid_at: paid ? `${safeDay}T12:00:00${TZ_OFFSET}` : null,
     due_date: paid ? null : safeDay,
     created_by: userId,
-    data,
   };
   return row;
 }
@@ -356,6 +360,7 @@ async function appointmentColumns(
   );
   if (employeeId) await assertEmployeeAvailable(sb, employeeId, startsAt, duration);
 
+  // Jadvalida `data` ustuni yo'q — xaritaga tushmagan maydonlar shu yerda tushib qoladi.
   return {
     business_id: businessId,
     customer_id: customerId,
@@ -368,7 +373,6 @@ async function appointmentColumns(
     status,
     note: pick(data, NOTE_KEYS)?.value ?? "",
     created_by: userId,
-    data,
   };
 }
 

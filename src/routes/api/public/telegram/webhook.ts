@@ -61,6 +61,9 @@ export const Route = createFileRoute("/api/public/telegram/webhook")({
 
         const task = perf.runBackground(async () => {
           try {
+            // Telegram javob kechiksa shu update'ni qayta yuboradi — ikkinchi marta
+            // ishlash mijozga takroran xabar degani.
+            if (!(await single.claimTelegramUpdate(update))) return;
             if (callback?.message?.chat?.id) {
               await bot.handleTelegramCallback({
                 token,

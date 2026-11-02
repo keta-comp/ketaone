@@ -7,7 +7,7 @@ import { toast } from "sonner";
 
 import { CustomerDialog } from "@/components/app/crm-dialogs";
 import { EmptyState, ErrorState, LoadingState, PageHeader } from "@/components/app/primitives";
-import { CLUB_CATALOG_LABELS, ServicesCatalog } from "@/components/app/services-catalog";
+import { ServicesCatalog, catalogLabelsForPreset } from "@/components/app/services-catalog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,6 +20,7 @@ import {
   APPOINTMENT_STATUS_LABELS,
   dayBoundsIso,
   fromLocalInputValue,
+  toLocalInputValue,
   type AppointmentStatus,
 } from "@/lib/booking";
 import { listBranches } from "@/lib/branches.functions";
@@ -41,6 +42,7 @@ import { listEmployees } from "@/lib/employees.functions";
 import {
   deleteAppointment,
   listAppointments,
+  listFreeSlots,
   listServices,
   recordDeposit as recordAppointmentDeposit,
   refundDeposit as refundAppointmentDeposit,
@@ -48,7 +50,6 @@ import {
   setAppointmentStatus,
 } from "@/lib/appointments.functions";
 import { intlLocale, t } from "@/lib/i18n";
-import { isClubPreset } from "@/lib/presets";
 import { useSectionTitle, useTerminology } from "@/lib/terminology";
 import { formatMoney } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -224,6 +225,21 @@ function ScheduleTab() {
   });
 
   const invalidate = () => void queryClient.invalidateQueries({ queryKey: ["appointments"] });
+  // Bo'sh vaqtlar: formasdan chiqmasdan vaqt tanlash (mobilda terish og'ir).
+  const fetchSlots = useServerFn(listFreeSlots);
+  const slotDay = form.starts_at.slice(0, 10);
+  const freeSlots = useQuery({
+    queryKey: ["free-slots", slotDay, form.service_id, form.employee_id],
+    queryFn: () =>
+      fetchSlots({
+        data: {
+          date: slotDay,
+          service_id: form.service_id || null,
+          employee_id: form.employee_id || null,
+        },
+      }),
+  });
+  const slotList = freeSlots.data?.slots ?? [];
 
   const saveMutation = useMutation({
     mutationFn: () => {
@@ -247,6 +263,7 @@ function ScheduleTab() {
       setDay(form.starts_at.slice(0, 10));
       setView("day");
       invalidate();
+      void queryClient.invalidateQueries({ queryKey: ["free-slots"] });
     },
     onError: (error: unknown) => toast.error(friendlyError(error, t("Amalga oshmadi"))),
   });
@@ -297,6 +314,21 @@ function ScheduleTab() {
 
   const allRows = appointments.data ?? [];
   const rows = onlyPendingDeposit ? allRows.filter((row) => depositOutstanding(row) > 0) : allRows;
+  // Telefonda hafta/oy ustarli jadval ekranga sig'maydi: shu davrlar band kunlar
+  // ro'yxati bo'lib ko'rsatiladi, bo'sh kunlar ro'yxatga kirmaydi.
+  const listedDays =
+    view === "day"
+      ? []
+      : (() => {
+          const start = view === "week" ? weekStartIso(day) : `${day.slice(0, 7)}-01`;
+          const count =
+            view === "week"
+              ? 7
+              : new Date(Number(start.slice(0, 4)), Number(start.slice(5, 7)), 0).getDate();
+          return Array.from({ length: count }, (unused, index) => shiftDay(start, index)).filter((iso) =>
+            rows.some((row) => localDay(row.starts_at) === iso),
+          );
+        })();
   const pendingDeposits = pendingDepositTotal(allRows);
   const selectedService = (services.data ?? []).find((service) => service.id === form.service_id) ?? null;
   const selectedDeposit = selectedService ? depositFor(selectedService, Number(selectedService.price)) : 0;
@@ -425,6 +457,46 @@ function ScheduleTab() {
             onChange={(event) => setForm({ ...form, starts_at: event.target.value })}
           />
         </div>
+        <div className="sm:col-span-4">
+          <Label className="text-muted-foreground">{t("Bo‘sh vaqtlar")}</Label>
+          {freeSlots.isPending ? (
+            <p className="mt-1 text-xs text-muted-foreground">{t("Tekshirilmoqda…")}</p>
+          ) : slotList.length === 0 ? (
+            <p className="mt-1 text-xs text-muted-foreground">
+              {freeSlots.data?.hasStaff !== false && form.employee_id
+                ? t("Tanlangan xodim bu kunda bo‘sh emas — boshqa kun yoki xodim tanlang.")
+                : t("Bu kunda bo‘sh joy topilmadi — boshqa kunni tanlang.")}
+            </p>
+          ) : (
+            <div className="mt-1 flex flex-wrap gap-1.5">
+              {slotList.map((slot) => {
+                const value = toLocalInputValue(slot.starts_at);
+                const active = form.starts_at === value;
+                return (
+                  <button
+                    key={`${slot.starts_at}-${slot.employee_id}`}
+                    type="button"
+                    onClick={() =>
+                      setForm((prev) => ({
+                        ...prev,
+                        starts_at: value,
+                        // Xodim tanlanmagan bo'lsa, slotning o'zi javobgar xodimni olib keladi.
+                        employee_id: prev.employee_id || slot.employee_id,
+                      }))
+                    }
+                    className={cn(
+                      "rounded-lg border px-2 py-1 text-xs tabular-nums transition-colors",
+                      active ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted",
+                    )}
+                  >
+                    {value.slice(11)}
+                    {slot.employee_name ? ` · ${slot.employee_name}` : ""}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
         <div className="sm:col-span-2">
           <Label htmlFor="apt-duration">{t("Davomiyligi (daq.)")}</Label>
           <Input
@@ -519,6 +591,54 @@ function ScheduleTab() {
           {rows.length} {t("ta {term}", { term: booking.one })}
         </span>
       </div>
+
+      {view === "day" || appointments.isPending || appointments.error ? null : (
+        <div className="grid gap-3 sm:hidden">
+          {listedDays.length === 0 ? (
+            <p className="clay-panel p-4 text-sm text-muted-foreground">
+              {t("Bu davrda {many} yo'q", { many: booking.many.toLowerCase() })}
+            </p>
+          ) : (
+            listedDays.map((columnDay) => {
+              const dayRows = rows.filter((row) => localDay(row.starts_at) === columnDay);
+              const date = new Date(`${columnDay}T12:00:00`);
+              return (
+                <div key={columnDay} className="clay-panel p-4">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDay(columnDay);
+                      setView("day");
+                    }}
+                    className="flex w-full items-center justify-between gap-2 text-left"
+                  >
+                    <span className="text-sm font-medium">
+                      {WEEKDAY_SHORT[(date.getDay() + 6) % 7]} ·{" "}
+                      {date.toLocaleDateString(intlLocale(), { day: "numeric", month: "long" })}
+                    </span>
+                    <span className="text-xs tabular-nums text-muted-foreground">
+                      {dayRows.length} {t("ta {term}", { term: booking.one })}
+                    </span>
+                  </button>
+                  <div className="mt-2 grid gap-1">
+                    {dayRows.map((row) => (
+                      <MiniAppointment
+                        key={row.id}
+                        row={row}
+                        noPerson={t("{term}siz", { term: person.one })}
+                        onOpen={() => {
+                          setDay(localDay(row.starts_at));
+                          setView("day");
+                        }}
+                      />
+                    ))}
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+      )}
 
       {appointments.isPending ? (
         <LoadingState />
@@ -654,7 +774,7 @@ function ScheduleTab() {
           </div>
         )
       ) : view === "week" ? (
-        <div className="clay-panel overflow-x-auto">
+        <div className="clay-panel hidden overflow-x-auto sm:block">
           <div className="grid min-w-[52rem] grid-cols-7">
             {Array.from({ length: 7 }, (unused, index) => {
               const columnDay = shiftDay(weekStartIso(day), index);
@@ -695,7 +815,7 @@ function ScheduleTab() {
           </div>
         </div>
       ) : (
-        <div className="clay-panel p-3">
+        <div className="clay-panel hidden p-3 sm:block">
           <div className="grid grid-cols-7 gap-1 text-center text-xs font-medium text-muted-foreground">
             {WEEKDAY_SHORT.map((label) => (
               <div key={label} className="py-1">
@@ -770,7 +890,6 @@ function AppointmentsPage() {
   const { term, service: serviceTerm, presetId } = useTerminology();
   const booking = term("appointments");
   const catalog = serviceTerm();
-  const isClub = isClubPreset(presetId);
   useSectionTitle(booking.many);
   return (
     <>
@@ -790,7 +909,7 @@ function AppointmentsPage() {
           <ScheduleTab />
         </TabsContent>
         <TabsContent value="services" className="mt-4">
-          <ServicesCatalog labels={isClub ? CLUB_CATALOG_LABELS : undefined} />
+          <ServicesCatalog labels={catalogLabelsForPreset(presetId)} />
         </TabsContent>
       </Tabs>
     </>

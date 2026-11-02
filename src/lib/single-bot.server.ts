@@ -54,6 +54,47 @@ export async function singleBusinessId(): Promise<string> {
   return data.id;
 }
 
+/**
+ * Telegram bir xil `update_id`ni javob kechiksa yoki xato qaytsa qayta yuboradi.
+ * Qayta kelgan update'ni qayta ishlash mijozga ikkinchi (uchinchi) xabar degani.
+ * `telegram_updates` jadvali shuning uchun bor: PK `(business_id, update_id)`.
+ *
+ * Yutumli da'vo: qator bizniki bo'lsa `true`, allaqachon yozilgan bo'lsa `false`.
+ * Dedup o'zi ishlamay qolsa (DB xatosi) xabarni yo'qotmaymiz — davom etamiz, chunki
+ * takrorlangan xabar yo'qolgan xabardan yengilroq xato.
+ */
+export async function claimTelegramUpdate(update: {
+  update_id?: number;
+  callback_query?: unknown;
+  message?: unknown;
+}): Promise<boolean> {
+  const updateId = update.update_id;
+  if (typeof updateId !== "number" || !Number.isInteger(updateId)) return true;
+  try {
+    const { supabaseAdmin } = await import("@/lib/platform.server");
+    const businessId = await singleBusinessId();
+    const kind = update.callback_query ? "callback" : update.message ? "message" : "other";
+    // Payload ustuni NOT NULL, lekin mijoz matnini yozmaymiz — jadval o'sib, hech
+    // kim o'qimaydigan holat yomon.
+    const { data, error } = await supabaseAdmin
+      .from("telegram_updates")
+      .upsert(
+        { business_id: businessId, update_id: updateId, payload: { kind } },
+        { onConflict: "business_id,update_id", ignoreDuplicates: true },
+      )
+      .select("update_id")
+      .maybeSingle();
+    if (error) {
+      console.error("[telegram-dedup] da'vo yozuv xatosi", error.message);
+      return true;
+    }
+    return Boolean(data);
+  } catch (error) {
+    console.error("[telegram-dedup] o'tkazib yuborildi", error);
+    return true;
+  }
+}
+
 export type BotWebhookState = "not_configured" | "ok" | "missing" | "wrong_url" | "unreachable";
 
 export type BotWebhookStatus = {

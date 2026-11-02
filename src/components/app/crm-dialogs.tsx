@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import { Link } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
 
@@ -29,9 +30,10 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { saveCrmCustomer } from "@/lib/customers.functions";
+import { findCustomersByPhone, saveCrmCustomer } from "@/lib/customers.functions";
 import { listStudentGroups, listStudyGroups, syncStudentGroups } from "@/lib/groups.functions";
 import { savePayment } from "@/lib/payments.functions";
+import { phoneCore } from "@/lib/phone";
 import { saveTask } from "@/lib/tasks.functions";
 import { createQuickOrder, listPickers } from "@/lib/quick.functions";
 import { useSectionVisibility } from "@/lib/section-visibility";
@@ -123,6 +125,7 @@ export function CustomerDialog({
   onSaved?: (saved: { id: string }) => void;
 }) {
   const save = useServerFn(saveCrmCustomer);
+  const findByPhone = useServerFn(findCustomersByPhone);
   const fetchGroups = useServerFn(listStudyGroups);
   const fetchLinkedGroups = useServerFn(listStudentGroups);
   const linkGroups = useServerFn(syncStudentGroups);
@@ -134,6 +137,8 @@ export function CustomerDialog({
   const [form, setForm] = useState<CustomerSeed>({});
   /** null — hali tanlanmagan: saqlashda guruhlar ro'yxatiga tegmaymiz. */
   const [groupIds, setGroupIds] = useState<string[] | null>(null);
+  /** Takroriy raqamni ko'rib, baribir saqlashga ijozat berilganmi. */
+  const [allowDuplicate, setAllowDuplicate] = useState(false);
 
   const showGroups = !isHidden("/dashboard/groups");
   const studentId = form.id;
@@ -142,8 +147,17 @@ export function CustomerDialog({
     if (open) {
       setForm(customer ?? { status: "active", source: "manual" });
       setGroupIds(null);
+      setAllowDuplicate(false);
     }
   }, [open, customer]);
+
+  const phone = form.phone ?? "";
+  const duplicates = useQuery({
+    queryKey: ["customer-phone-duplicates", phone, form.id ?? ""],
+    queryFn: () => findByPhone({ data: { phone, excludeId: form.id } }),
+    enabled: open && phoneCore(phone).length === 9,
+  });
+  const clash = duplicates.data ?? [];
 
   const groups = useQuery({
     queryKey: ["study-groups"],
@@ -169,6 +183,8 @@ export function CustomerDialog({
           source: form.source ?? "manual",
           assigned_member_id: form.assigned_member_id ?? null,
           notes: form.notes ?? null,
+          // Server takrorini faqat qo'llab-quvvatlash tugmasi bosilganda yuboramiz.
+          allow_duplicate_phone: allowDuplicate,
         },
       });
       const next = groupIds ?? linked.data?.groupIds ?? [];
@@ -212,10 +228,27 @@ export function CustomerDialog({
           <Field label={t("Telefon")}>
             <Input
               value={form.phone ?? ""}
-              onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
+              onChange={(e) => {
+                setAllowDuplicate(false);
+                setForm((f) => ({ ...f, phone: e.target.value }));
+              }}
               placeholder="+998 90 123 45 67"
             />
           </Field>
+          {clash.length > 0 && (
+            <div className="clay-inset sm:col-span-2 grid gap-2 rounded-xl p-3 text-sm">
+              <p className="font-medium">
+                {t("Bu raqam avval kiritilgan:")} {clash.map((row) => row.full_name ?? "—").join(", ")}
+              </p>
+              {allowDuplicate ? (
+                <p className="text-muted-foreground">{t("Baribir saqlashga ijozat berildi.")}</p>
+              ) : (
+                <Button size="sm" type="button" variant="outline" onClick={() => setAllowDuplicate(true)}>
+                  {t("Baribir saqlash")}
+                </Button>
+              )}
+            </div>
+          )}
           <Field label={t("Email")}>
             <Input
               value={form.email ?? ""}
@@ -309,7 +342,7 @@ export function CustomerDialog({
             {t("Bekor qilish")}
           </Button>
           <Button
-            disabled={!form.full_name?.trim() || mutation.isPending}
+            disabled={!form.full_name?.trim() || (clash.length > 0 && !allowDuplicate) || mutation.isPending}
             onClick={() => mutation.mutate()}
           >
             {t("Saqlash")}
@@ -947,29 +980,56 @@ export function TaskDialog({
 export function QuickNewButton({
   industry,
   size = "default",
+  fab = false,
+  bookingRoute,
 }: {
   industry?: string | null | undefined;
   size?: "default" | "sm";
+  /** Mobil suzuvchi tugma: katta doira, pastki panelning ustida turadi. */
+  fab?: boolean | undefined;
+  /** Klubda tezkor CRM yozuvi yo'q — shuning uchun "+ Bron" shu sahifaga olib kiradi. */
+  bookingRoute?: string | undefined;
 }) {
   const labels = quickActionLabels(industry);
   const { isHidden } = useSectionVisibility();
   const [openKey, setOpenKey] = useState<QuickActionKey | null>(null);
 
+  const FAB_CLASS =
+    "clay-raised fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-4 z-40 flex size-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg lg:hidden";
+
   // Tezkor yaratish faqat preset ochib qo'ygan bo'limga yozadi: Murojaatlar butunlay
   // o'chirilgan, Buyurtmalar presetga qarab yashirinadi, klub presetlarida esa
-  // yadro bo'limlarining hech biri yo'q — tugmaning o'zi ko'rinmaydi.
+  // yadro bo'limlarining hech biri yo'q.
   const actions = (["customer", "order", "payment", "task"] as QuickActionKey[]).filter(
     (key) => !isHidden(QUICK_ACTION_SECTIONS[key]),
   );
-  if (actions.length === 0) return null;
+  if (actions.length === 0) {
+    // Klubda «Yangi» — bu bron: sahifaga olib kiradi, chunki qabul formasi o'sha yerda.
+    if (!fab || !bookingRoute) return null;
+    return (
+      <Link to={bookingRoute} className={FAB_CLASS} aria-label={t("Yangi bron")}>
+        <Plus className="size-6" />
+      </Link>
+    );
+  }
 
   return (
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button size={size} className="gap-1">
-            <Plus className="size-4" /> {t("Yangi")}
-          </Button>
+          {fab ? (
+            <Button
+              size="icon"
+              className={cn(FAB_CLASS, "border-0")}
+              aria-label={t("Yangi")}
+            >
+              <Plus className="size-6" />
+            </Button>
+          ) : (
+            <Button size={size} className="gap-1">
+              <Plus className="size-4" /> {t("Yangi")}
+            </Button>
+          )}
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-48">
           {actions.map((key) => (

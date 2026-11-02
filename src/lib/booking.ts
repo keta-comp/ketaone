@@ -157,3 +157,19 @@ export function isWithinTimeOff(
 ): boolean {
   return timeOff.some((off) => overlaps(startsAtIso, endsAtIso, off.starts_at, off.ends_at));
 }
+
+/* ---------------------- slot arithmetic (business wall clock) ---------------------- */
+
+/** Business timezone is Asia/Tashkent (UTC+5, no DST) per product defaults. */
+export const BUSINESS_TZ_OFFSET_MINUTES = -300;
+
+/** ISO weekday (1=Mon..7=Sun) of a `YYYY-MM-DD` day. */
+export function isoWeekdayOf(dateIso: string): number {
+  const day = new Date(`${dateIso}T12:00:00Z`).getUTCDay();
+  return day === 0 ? 7 : day;
+}
+
+/** Wall-clock `minutes` of `dateIso` in the business timezone, as an ISO instant. */
+export function slotInstant(dateIso: string, minutes: number): string {
+  return new Date(Date.parse(`${dateIso}T00:00:00Z`) + (minutes + BUSINESS_TZ_OFFSET_MINUTES) * 60_000).toISOString();
+}

@@ -1,4 +1,6 @@
 // @ts-nocheck
+import { readFileSync } from "node:fs";
+
 import { describe, expect, test } from "bun:test";
 
 import {
@@ -15,6 +17,15 @@ import {
   depositState,
   pendingDepositTotal,
 } from "./deposit";
+
+/** Ikki eksport orasidagi matn — statik tekshiruv handler bo'ylab yurishi uchun. */
+function sliceBetween(source: string, from: string, to: string): string {
+  const start = source.indexOf(from);
+  const end = source.indexOf(to, start);
+  expect(start).toBeGreaterThan(-1);
+  expect(end).toBeGreaterThan(start);
+  return source.slice(start, end);
+}
 
 describe("depositFor", () => {
   test("qoida yo‘q yoki qiymat nol — depozit olinmaydi", () => {
@@ -93,5 +104,31 @@ describe("belgilar", () => {
     for (const state of DEPOSIT_STATES) expect(DEPOSIT_STATE_LABELS[state]).toBeTruthy();
     for (const type of DEPOSIT_TYPES) expect(DEPOSIT_TYPE_LABELS[type]).toBeTruthy();
     for (const method of DEPOSIT_METHODS) expect(DEPOSIT_METHOD_LABELS[method]).toBeTruthy();
+  });
+});
+
+describe("depozit holati bir marta o'zgaradi (poyga)", () => {
+  const source = readFileSync("src/lib/appointments.functions.ts", "utf8");
+  const record = sliceBetween(source, "export const recordDeposit", "export const refundDeposit");
+  const refund = source.slice(source.indexOf("export const refundDeposit"));
+
+  test("qabul qilish holatni faqat «to'lanmagan» qatordan oladi", () => {
+    expect(record).toContain('.is("deposit_paid_at", null)');
+    expect(record).toContain('.is("deposit_refunded_at", null)');
+    // Band qilish `payments` yozuvidan oldin bo'lsa — ikkinchi kirim yozilmaydi.
+    expect(record.indexOf('.is("deposit_paid_at", null)')).toBeLessThan(
+      record.indexOf('from("payments")'),
+    );
+  });
+
+  test("daftarga yozib bo'lmasa, band qilingan holat orqaga qaytariladi", () => {
+    expect(record).toContain("if (ledgerError)");
+    const afterFailure = record.slice(record.indexOf("if (ledgerError)"));
+    expect(afterFailure).toContain("deposit_paid_at: null");
+  });
+
+  test("qaytarish faqat «to'langan» holatni bosadi", () => {
+    expect(refund).toContain('.not("deposit_paid_at", "is", null)');
+    expect(refund).toContain('if (!claimed) throw new Error("Depozit allaqachon qaytarilgan');
   });
 });

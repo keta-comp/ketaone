@@ -38,18 +38,24 @@ const urlField = z
   });
 
 /**
- * Klub dasturi hozircha Android APK'si (`ketaclub.apk`) sifatida tarqatiladi va sessiya
- * hisobi shu tashqi dasturda qoladi (brief §16). Yangi klub hisobi bo'limlarni bo'sh
- * ko'rmasin: sayt egasi o'z havolasini yozguncha shu standart ishlatiladi.
- * Windows/macOS uchun fayl yo'q — ularni ataylab bo'sh qoldiramiz, chunki APK'ni
- * «Windows» tugmasi ostida berish o'rnatib bo'lmaydigan faylni yuklash degani.
+ * Klub dasturi hozircha tashqi Android APK'si sifatida tarqatiladi va sessiya hisobi shu
+ * dasturda qoladi (brief §16). Windows/macOS uchun fayl yo'q — ularni ataylab bo'sh
+ * qoldiramiz, chunki APK'ni «Windows» tugmasi ostida berish o'rnatib bo'lmaydigan faylni
+ * yuklash degani.
+ *
+ * Standart havolani koda bog'lamaymiz: bitta uchinchi tomon faylini hamma tenant'ning
+ * «Mobil dastur» sahifasiga chiqarish sayt egasining ixtiyorida bo'lmagan manbani
+ * mahsulotga joylash degani — u almashtirilsa yoki o'chirilsa hamma klub bir xil buzilgan
+ * tugmani ko'radi. Havola endi `KLUB_PROGRAM_URL` muhit o'zgaruvchisida: bo'sh bo'lsa
+ * standart yo'q va sahifa «dastur mavjud emas» holatida qoladi; tenant o'z havolasini
+ * o'zi yozsa, u har doim ustun keladi.
  */
-export const KLUB_PROGRAM_URL =
-  "https://drive.google.com/file/d/14ud7FYMtr66CNq7ybUq9EQkDJT5f67ks/view?usp=sharing";
-
-export const PLATFORM_DEFAULT_URLS: Partial<Record<ReleasePlatform, string>> = {
-  android: KLUB_PROGRAM_URL,
-};
+export function platformDefaultUrls(
+  programUrl: string | undefined,
+): Partial<Record<ReleasePlatform, string>> {
+  const url = (programUrl ?? "").trim();
+  return url ? { android: url } : {};
+}
 
 /**
  * Sahifaga ko'rinadigan qator: tenant o'zi yozgan bo'lsa (bo'sh havola ham — ya'ni
@@ -58,10 +64,11 @@ export const PLATFORM_DEFAULT_URLS: Partial<Record<ReleasePlatform, string>> = {
 export function releaseRow(
   platform: ReleasePlatform,
   row?: { url: string | null; version: string | null; instructions: string | null; updated_at: string | null },
+  defaultUrl = "",
 ): ProgramRelease {
   return {
     platform,
-    url: row?.url ?? PLATFORM_DEFAULT_URLS[platform] ?? "",
+    url: row?.url ?? defaultUrl,
     version: row?.version ?? "",
     instructions: row?.instructions ?? "",
     updated_at: row?.updated_at ?? null,
@@ -77,7 +84,10 @@ async function readReleases(supabase: DbClient, businessId: string): Promise<Pro
   const byPlatform = new Map(
     (data ?? []).map((row) => [row.platform as ReleasePlatform, row]),
   );
-  return RELEASE_PLATFORMS.map((platform) => releaseRow(platform, byPlatform.get(platform)));
+  const defaults = platformDefaultUrls(process.env["KLUB_PROGRAM_URL"]);
+  return RELEASE_PLATFORMS.map((platform) =>
+    releaseRow(platform, byPlatform.get(platform), defaults[platform] ?? ""),
+  );
 }
 
 export const getProgramReleases = createServerFn({ method: "GET" })

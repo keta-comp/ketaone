@@ -106,9 +106,10 @@ const MOBILE_MENU_TAB: MobileTab = { to: "", label: "Menyu", icon: "menu", isMen
 export function mobileTabsForNav(crm: NavSource | undefined): MobileTab[] {
   const items = buildNavItems(crm);
   if (isClubPreset(resolvePresetId(crm?.industry, crm?.config?.presetId))) {
-    // Klubda pastki barnda aynan 4 bo'lim turadi; ochirmagan bo'lsa "Menyu" qo'shiladi.
-    const clubTabs: MobileTab[] = items.slice(0, 4);
-    return clubTabs.length === 4 ? clubTabs : [...clubTabs, MOBILE_MENU_TAB];
+    // Klub barida 5 tagacha bo'lim: birinchi joy — bugungi bronlar ro'yxati.
+    // Rol ochirmagan bo'lsa oxiriga "Menyu" qo'shiladi, shunda hech qaysi bo'lim yo'qolmaydi.
+    const clubTabs: MobileTab[] = items.slice(0, 5);
+    return clubTabs.length === 5 ? clubTabs : [...clubTabs, MOBILE_MENU_TAB];
   }
   const byRoute = new Map(items.map((item) => [item.to, item]));
   const slots = MOBILE_SLOTS.map((chain) =>

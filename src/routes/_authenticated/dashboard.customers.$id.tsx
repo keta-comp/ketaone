@@ -22,6 +22,8 @@ import {
 } from "@/lib/customers.functions";
 import { formatMoney } from "@/lib/types";
 import { useSectionVisibility } from "@/lib/section-visibility";
+import { useTerminology } from "@/lib/terminology";
+import { medicalCardModuleKey, menuForPreset } from "@/lib/presets";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/friendly-error";
 
@@ -55,10 +57,19 @@ function CustomerProfile() {
   const linked = useCustomerLinkedRecords(id);
   const dental = useOdontogrammaEnabled();
   const { isHidden } = useSectionVisibility();
-  const anamnesis = (linked.data ?? [])
-    .filter((r) => r.moduleKey === "bemor_kartasi")
-    .map((r) => r.data)
-    .find(Boolean);
+  const { presetId } = useTerminology();
+  // Karta kaliti sohadan oladi: stomatologiyada «bemor_kartasi», klinikada
+  // «tibbiy_karta». Bittasi qolsa, ikkinchi sohada anamnez umuman ko'rinmaydi.
+  const cardKey = medicalCardModuleKey(presetId);
+  const cardLabel = cardKey
+    ? menuForPreset(presetId).find((item) => item.to === `/dashboard/crm/${cardKey}`)?.label
+    : undefined;
+  const anamnesis = cardKey
+    ? (linked.data ?? [])
+        .filter((r) => r.moduleKey === cardKey)
+        .map((r) => r.data)
+        .find(Boolean)
+    : undefined;
   const query = useQuery({
     queryKey: ["customer-profile", id],
     queryFn: () => fetchProfile({ data: { id } }),
@@ -260,9 +271,11 @@ function CustomerProfile() {
             }
           />
           <Field label="Telegram" value={customer.telegram_username ? `@${customer.telegram_username}` : "—"} />
-          {anamnesis ? (
+          {anamnesis && cardKey ? (
             <div className="clay-inset rounded-2xl px-4 py-3">
-              <p className="text-xs uppercase tracking-wide text-muted-foreground">{t("Bemor kartasi")}</p>
+              <p className="text-xs uppercase tracking-wide text-muted-foreground">
+                {t(cardLabel ?? "Bemor kartasi")}
+              </p>
               <div className="mt-2 grid gap-3 sm:grid-cols-2">
                 <Field label={t("Allergiya")} value={medicalCell(anamnesis["allergiya"])} />
                 <Field label={t("Qon guruhi")} value={medicalCell(anamnesis["qon_guruhi"])} />
@@ -271,7 +284,7 @@ function CustomerProfile() {
               </div>
               <Link
                 to="/dashboard/crm/$moduleKey"
-                params={{ moduleKey: "bemor_kartasi" }}
+                params={{ moduleKey: cardKey }}
                 className="mt-2 inline-block text-xs font-medium text-primary underline-offset-4 hover:underline"
               >
                 {t("Kartani to‘liq ochish")}

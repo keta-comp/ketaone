@@ -20,6 +20,7 @@ import { matchesSecret } from "./secure-compare.server";
 const TOKEN = "123456789:AAExampleTokenValue_not-real-0000000000";
 const LIB = fileURLToPath(new URL("./", import.meta.url));
 const SETUP_SCRIPT = readFileSync(fileURLToPath(new URL("../../scripts/telegram-setup.mjs", import.meta.url)), "utf8");
+const SINGLE_BOT_SOURCE = readFileSync(`${LIB}single-bot.server.ts`, "utf8");
 
 function withEnv(name: string, value: string | undefined, run: () => void) {
   const had = Object.prototype.hasOwnProperty.call(process.env, name);
@@ -135,5 +136,43 @@ describe("token hech qayerda ko'rinmaslin", () => {
     );
     expect(setters).toEqual([]);
     expect(readFileSync(`${LIB}../routes/api/public/telegram/webhook.ts`, "utf8")).not.toContain("setWebhook");
+  });
+});
+
+describe("update takrorlanishi (telegram_updates)", () => {
+  const webhook = readFileSync(`${LIB}../routes/api/public/telegram/webhook.ts`, "utf8");
+  const start = SINGLE_BOT_SOURCE.indexOf("export async function claimTelegramUpdate");
+  expect(start).toBeGreaterThan(-1);
+  const claim = SINGLE_BOT_SOURCE.slice(
+    start,
+    SINGLE_BOT_SOURCE.indexOf("export type BotWebhookState", start),
+  );
+
+  test("update dispatched bo'lishdan oldin da'vo qilinadi", () => {
+    expect(webhook).toContain("claimTelegramUpdate(update)");
+    expect(webhook.indexOf("claimTelegramUpdate(update)")).toBeLessThan(
+      webhook.indexOf("handleTelegramCallback("),
+    );
+  });
+
+  test("da'vo PK (business_id, update_id) ustiga yozadi — ON CONFLICT DO NOTHING", () => {
+    expect(claim).toContain('from("telegram_updates")');
+    expect(claim).toContain('onConflict: "business_id,update_id"');
+    expect(claim).toContain("ignoreDuplicates: true");
+    // Bo'sh `data` = qator allaqachon bor → update qayta ishlanmaydi.
+    expect(claim).toContain("return Boolean(data)");
+  });
+
+  test("dedup ishlamasagina mijoz xabari yo'qolmaydi", () => {
+    expect(claim).toContain("if (error)");
+    expect(claim).toContain("catch (error)");
+    const failures = claim.split("return true;").length - 1;
+    expect(failures).toBeGreaterThanOrEqual(3);
+  });
+
+  test("payload'da mijoz matni saqlanmaydi", () => {
+    expect(claim).toContain("payload: { kind }");
+    expect(claim).not.toContain("payload: update");
+    expect(claim).not.toContain(".text");
   });
 });

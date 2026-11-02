@@ -29,6 +29,7 @@ import { deleteService, listServices, saveService } from "@/lib/appointments.fun
 import { DEPOSIT_TYPES, DEPOSIT_TYPE_LABELS, depositFor, type DepositType } from "@/lib/deposit";
 import { listServiceTeam } from "@/lib/employees.functions";
 import { t } from "@/lib/i18n";
+import { isClubPreset, serviceTermsForPreset } from "@/lib/presets";
 import { useTerminology } from "@/lib/terminology";
 import { formatMoney } from "@/lib/types";
 import { friendlyError } from "@/lib/friendly-error";
@@ -86,6 +87,25 @@ export const CLUB_CATALOG_LABELS: CatalogLabels = {
   empty: "Qurilmalar va stollar yo'q",
   emptyHint: "Bron uchun avval qurilma yoki stol qo'shing.",
 };
+
+/**
+ * Har klub bron qiladigan narsasini o'z nomi bilan ataydi (bilyard — «Stol»,
+ * PlayStation — «Konsol»): umumiy «Qurilma/stol» matni ikkala sohani ham buzadi.
+ */
+export function catalogLabelsForPreset(id: string | null | undefined): CatalogLabels | undefined {
+  if (!isClubPreset(id)) return undefined;
+  const bookable = serviceTermsForPreset(id);
+  const one = bookable.one.toLowerCase();
+  return {
+    name: `${bookable.one} nomi`,
+    add: `${bookable.one} qo'shish`,
+    remove: `${bookable.one}ni o'chirish`,
+    saved: `${bookable.one} saqlandi`,
+    deleted: `${bookable.one} o'chirildi`,
+    empty: `${bookable.many} yo'q`,
+    emptyHint: `Bron uchun avval ${one} qo'shing.`,
+  };
+}
 
 /** Xizmat qatoridagi depozit qoidasi: sayt egasi jadvaldan chiqmasdan sozlaydi. */
 function DepositRuleCell({
@@ -359,7 +379,100 @@ export function ServicesCatalog({
       ) : (services.data ?? []).length === 0 ? (
         <EmptyState title={t(labels.empty)} description={t(labels.emptyHint)} />
       ) : (
-        <div className="clay-panel overflow-x-auto">
+        <>
+          {/* Telefonda 7 ustli jadval o'qilmaydi — xizmat kartochka bo'lib chiqadi. */}
+          <div className="grid gap-2 sm:hidden">
+            {(services.data ?? []).map((service) => {
+              const masters = mastersByService.get(service.id) ?? [];
+              return (
+                <div key={service.id} className="clay-panel p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="truncate font-medium">{service.name}</p>
+                      <p className="mt-0.5 text-xs tabular-nums text-muted-foreground">
+                        {t("Davomiylik (min)")}: {service.duration_minutes} · {formatMoney(Number(service.price))}
+                      </p>
+                    </div>
+                    <Switch
+                      checked={service.is_active}
+                      disabled={saveMutation.isPending}
+                      aria-label={t("Faol")}
+                      onCheckedChange={(checked) =>
+                        saveMutation.mutate({
+                          id: service.id,
+                          name: service.name,
+                          duration_minutes: service.duration_minutes,
+                          price: Number(service.price),
+                          is_active: checked,
+                        })
+                      }
+                    />
+                  </div>
+                  <div className="mt-3">
+                    <DepositRuleCell
+                      service={{
+                        id: service.id,
+                        name: service.name,
+                        duration_minutes: service.duration_minutes,
+                        price: service.price,
+                        is_active: service.is_active,
+                        deposit_type: service.deposit_type ?? null,
+                        deposit_value: service.deposit_value ?? null,
+                      }}
+                      disabled={saveMutation.isPending}
+                      onSave={(input) => saveMutation.mutate(input)}
+                    />
+                  </div>
+                  <div className="mt-3 flex flex-wrap gap-1">
+                    {masters.length === 0 ? (
+                      <span className="text-xs text-muted-foreground">
+                        {t("{many} biriktirilmagan", { many: staff.one.toLowerCase() })}
+                      </span>
+                    ) : (
+                      masters.map((name) => (
+                        <span
+                          key={name}
+                          className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground"
+                        >
+                          {name}
+                        </span>
+                      ))
+                    )}
+                  </div>
+                  <div className="mt-3 flex items-center justify-end gap-1 border-t border-border/60 pt-3">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      disabled={saveMutation.isPending}
+                      onClick={() => {
+                        setEditingId(service.id);
+                        setForm({
+                          name: service.name,
+                          duration_minutes: String(service.duration_minutes),
+                          price: String(service.price),
+                          deposit_type: (service.deposit_type ?? "none") as DepositType,
+                          deposit_value: String(Number(service.deposit_value) || 0),
+                        });
+                      }}
+                    >
+                      {t("Tahrirlash")}
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label={t(labels.remove)}
+                      disabled={removeMutation.isPending}
+                      onClick={() => removeMutation.mutate(service.id)}
+                    >
+                      <Trash2 className="size-4 text-destructive" />
+                    </Button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="clay-panel hidden overflow-x-auto sm:block">
           <table className="w-full text-sm">
             <thead className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
               <tr>
@@ -464,6 +577,7 @@ export function ServicesCatalog({
             </tbody>
           </table>
         </div>
+        </>
       )}
     </div>
   );

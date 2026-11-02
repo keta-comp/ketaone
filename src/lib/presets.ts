@@ -125,6 +125,12 @@ export interface IndustryPreset {
    * cannot unlock medical records by editing its own CRM JSON; server-side checks use this.
    */
   medicalModuleKeys?: string[];
+  /**
+   * Anamnez yoziladigan bitta modul. Mijoz profili kartani shu kalitdan o'qiydi:
+   * stomatologiyada «Bemor kartasi», klinikada «Tibbiy kartalar» — bir xil kod
+   * ikki sohaning ikkalasida ham ishlashi uchun.
+   */
+  medicalCardModuleKey?: string;
   reports: ReportKey[];
   defaults: PresetDefaults;
   /**
@@ -137,6 +143,12 @@ export interface IndustryPreset {
   homeRoute?: string;
   /** "Qabul" so'zi klubda ma'noni ochmaydi — bron deyiladi. */
   bookingLabel?: string;
+  /**
+   * Bron qilinadigan narsa nomi. Klublar bu nomda bir-biridan farq qiladi:
+   * bilyardda «Stol», playstationda «Konsol» — shuning uchun umumiy «Qurilma»
+   * so'zi ishlatilmaydi.
+   */
+  bookable?: { one: string; many: string };
 }
 
 const CORE_ITEMS: Record<CoreKey, PresetMenuItem> = {
@@ -304,13 +316,33 @@ const CLUB_TELEGRAM_ITEM: PresetMenuItem = {
  * ishlatilmaydi: sessiya hisobi tashqi vaqt hisoblagichida qoladi.
  * `Sozlamalar` menyuda ko'rinmaydi (quydagi menuForPreset), lekin ochiq — aks holda
  * klubga o'tgan biznes turini ortga qaytarib bo'lmaydi.
+ *
+ * Bilyard va PlayStation atayin alohida sanalgan: bir klubning ro'yxatini o'zgartirish
+ * ikkinchisini yoki boshqa sohani tegmasligi kerak.
  */
-const CLUB_ALLOWED_ROUTES: string[] = [
-  CLUB_DOWNLOAD_ITEM.to,
-  CLUB_MOBILE_ITEM.to,
-  CLUB_TELEGRAM_ITEM.to,
-  CLUB_BOOKING_ITEM.to,
-  CORE_ITEMS.appointments.to,
+const BILYARD_MENU: PresetMenuItem[] = [
+  { ...CORE_ITEMS.appointments, label: "Bronlar", icon: "calendar", section: "core" },
+  CLUB_DOWNLOAD_ITEM,
+  CLUB_MOBILE_ITEM,
+  CLUB_TELEGRAM_ITEM,
+  { ...CLUB_BOOKING_ITEM, label: "Stollar sozlamalari" },
+];
+
+const BILYARD_ALLOWED_ROUTES: string[] = [
+  ...BILYARD_MENU.map((item) => item.to),
+  "/dashboard/settings",
+];
+
+const PLAYSTATION_MENU: PresetMenuItem[] = [
+  { ...CORE_ITEMS.appointments, label: "Bronlar", icon: "calendar", section: "core" },
+  CLUB_DOWNLOAD_ITEM,
+  CLUB_MOBILE_ITEM,
+  CLUB_TELEGRAM_ITEM,
+  { ...CLUB_BOOKING_ITEM, label: "Konsollar sozlamalari" },
+];
+
+const PLAYSTATION_ALLOWED_ROUTES: string[] = [
+  ...PLAYSTATION_MENU.map((item) => item.to),
   "/dashboard/settings",
 ];
 
@@ -375,6 +407,7 @@ const PRESET_LIST: IndustryPreset[] = [
     hiddenModuleKeys: ["qabul", "shifokorlar", "tolovlar"],
     hiddenCoreKeys: ["orders"],
     medicalModuleKeys: ["odontogramma", "bemor_kartasi", "rentgen"],
+    medicalCardModuleKey: "bemor_kartasi",
     reports: ["revenue", "expenses", "profit", "customers", "appointments", "staff", "stock"],
     defaults: { ...DEFAULTS, slotMinutes: 60 },
   },
@@ -411,6 +444,7 @@ const PRESET_LIST: IndustryPreset[] = [
     hiddenModuleKeys: ["qabul", "shifokorlar", "tolovlar"],
     hiddenCoreKeys: ["orders"],
     medicalModuleKeys: ["tibbiy_karta", "koriklar", "tahlillar", "hujjatlar"],
+    medicalCardModuleKey: "tibbiy_karta",
     reports: ["revenue", "expenses", "profit", "customers", "appointments", "staff"],
     defaults: { ...DEFAULTS, slotMinutes: 30 },
   },
@@ -651,15 +685,16 @@ const PRESET_LIST: IndustryPreset[] = [
       "Tashqi vaqt hisoblagichi dasturi, mobil ilova havolalari, Telegram va bron sozlamalari.",
     bookingType: "appointment",
     bookingLabel: "Bron",
+    bookable: { one: "Konsol", many: "Konsollar" },
     labels: { appointments: "Bronlar" },
     singles: { appointments: "Bron" },
     extraCoreKeys: [],
-    industryItems: [CLUB_DOWNLOAD_ITEM, CLUB_MOBILE_ITEM, CLUB_TELEGRAM_ITEM, CLUB_BOOKING_ITEM],
+    industryItems: PLAYSTATION_MENU,
     hiddenModuleKeys: [],
     reports: [],
     defaults: { ...DEFAULTS, workStart: "10:00", workEnd: "23:00", slotMinutes: 60 },
-    allowedRoutes: CLUB_ALLOWED_ROUTES,
-    homeRoute: CLUB_DOWNLOAD_ITEM.to,
+    allowedRoutes: PLAYSTATION_ALLOWED_ROUTES,
+    homeRoute: CORE_ITEMS.appointments.to,
   },
   {
     id: "bilyard",
@@ -670,15 +705,16 @@ const PRESET_LIST: IndustryPreset[] = [
       "Tashqi vaqt hisoblagichi dasturi, mobil ilova havolalari, Telegram va stollar bron sozlamalari.",
     bookingType: "appointment",
     bookingLabel: "Bron",
+    bookable: { one: "Stol", many: "Stollar" },
     labels: { appointments: "Bronlar" },
     singles: { appointments: "Bron" },
     extraCoreKeys: [],
-    industryItems: [CLUB_DOWNLOAD_ITEM, CLUB_MOBILE_ITEM, CLUB_TELEGRAM_ITEM, CLUB_BOOKING_ITEM],
+    industryItems: BILYARD_MENU,
     hiddenModuleKeys: [],
     reports: [],
     defaults: { ...DEFAULTS, workStart: "12:00", workEnd: "23:00", slotMinutes: 60 },
-    allowedRoutes: CLUB_ALLOWED_ROUTES,
-    homeRoute: CLUB_DOWNLOAD_ITEM.to,
+    allowedRoutes: BILYARD_ALLOWED_ROUTES,
+    homeRoute: CORE_ITEMS.appointments.to,
   },
   {
     id: "universal",
@@ -855,6 +891,11 @@ export function isMedicalModule(id: string, moduleKey: string): boolean {
   return medicalModuleKeys(id).includes(moduleKey);
 }
 
+/** Anamnez o'qiladigan bitta modul kaliti; tibbiy bo'lmagan sohada `null`. */
+export function medicalCardModuleKey(id: string): string | null {
+  return PRESETS[id]?.medicalCardModuleKey ?? null;
+}
+
 /**
  * Modules a tenant has but a target preset no longer offers. Switching presets
  * never deletes rows — these keys become orphans and must be reported instead of
@@ -957,12 +998,12 @@ export function isClubPreset(id: string | null | undefined): boolean {
 
 /**
  * Qabul/bron band qilinadigan narsa: salon va klinikada bu xizmat, klubda esa
- * qurilma yoki stol (`services` katalogi klubda «Qurilmalar va stollar» deb yuritiladi).
+ * bron qilinadigan obyekt — har klubning o'z nomi («Stol», «Konsol»).
  */
 export function serviceTermsForPreset(id: string | null | undefined): { one: string; many: string } {
-  return isClubPreset(id)
-    ? { one: "Qurilma", many: "Qurilmalar va stollar" }
-    : { one: "Xizmat", many: "Xizmatlar" };
+  const bookable = id ? PRESETS[id]?.bookable : undefined;
+  if (bookable) return bookable;
+  return isClubPreset(id) ? { one: "Qurilma", many: "Qurilmalar" } : { one: "Xizmat", many: "Xizmatlar" };
 }
 
 /** All core terms of a preset at once, so a page calls the resolver once. */

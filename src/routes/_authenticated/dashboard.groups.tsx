@@ -750,7 +750,39 @@ function MembersPanel({
           {t("Bu guruhda hozircha o‘quvchi yo‘q — yuqoridagi qidiruvdan qo‘shing.")}
         </p>
       ) : (
-        <div className="overflow-x-auto">
+        <>
+          {/* Telefonda oylik/to‘langan/qoldiq ustunlari sig'maydi — a'zo kartochkasi. */}
+          <div className="grid gap-2 sm:hidden">
+            {(members.data?.members ?? []).map((row: MemberRow) => (
+              <div key={row.student_id} className="clay-inset rounded-2xl p-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="truncate font-medium text-foreground">
+                      {row.full_name || t("Ismsiz")}
+                    </p>
+                    <p className="text-xs text-muted-foreground">{row.phone || "—"}</p>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={removeMutation.isPending}
+                    onClick={() => removeMutation.mutate(row.student_id)}
+                  >
+                    {t("Chiqarish")}
+                  </Button>
+                </div>
+                <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs tabular-nums text-muted-foreground">
+                  <span>{t("Oylik")}: {formatMoney(row.monthly_price)}</span>
+                  <span>{t("To‘langan")}: {formatMoney(row.paid_amount)}</span>
+                  <span className={row.balance > 0 ? "font-medium text-destructive" : undefined}>
+                    {t("Qoldiq")}: {formatMoney(row.balance)}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="hidden overflow-x-auto sm:block">
           <table className="w-full text-sm">
             <thead className="text-left text-xs uppercase text-muted-foreground">
               <tr>
@@ -792,13 +824,14 @@ function MembersPanel({
               ))}
             </tbody>
           </table>
+          </div>
           <p className="mt-2 text-sm text-muted-foreground">
             {t("{period} uchun jami qoldiq: {amount}", {
               period,
               amount: formatMoney(totalDue),
             })}
           </p>
-        </div>
+        </>
       )}
     </section>
   );

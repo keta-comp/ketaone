@@ -651,7 +651,39 @@ function RulesTab({ employees }: { employees: EmployeeOption[] }) {
       ) : ruleRows.length === 0 ? (
         <EmptyState title={t("Hozircha qoida yo'q")} description={t("Har bir xodim uchun maosh va komissiya foizini belgilang.")} />
       ) : (
-        <div className="clay-panel overflow-x-auto">
+        <>
+          {/* Telefonda qoida qatorlari ixcham kartochka bo'ladi. */}
+          <div className="grid gap-2 sm:hidden">
+            {ruleRows.map((rule) => (
+              <div key={rule.id} className="clay-panel flex items-center justify-between gap-3 p-4">
+                <div className="min-w-0">
+                  <p className="truncate font-medium">
+                    {rule.employees?.full_name ?? t("Xodim")}
+                  </p>
+                  <p className="mt-0.5 text-xs tabular-nums text-muted-foreground">
+                    {formatMoney(Number(rule.base_salary))} · {Number(rule.commission_percent)}%
+                  </p>
+                </div>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() =>
+                    setRuleForm({
+                      id: rule.id,
+                      employee_id: rule.employee_id,
+                      base_salary: String(rule.base_salary),
+                      commission_percent: String(rule.commission_percent),
+                    })
+                  }
+                >
+                  <Pencil className="size-3.5" />
+                  {t("Tahrir")}
+                </Button>
+              </div>
+            ))}
+          </div>
+
+          <div className="clay-panel hidden overflow-x-auto sm:block">
           <table className="w-full text-sm">
             <thead className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
               <tr>
@@ -689,6 +721,7 @@ function RulesTab({ employees }: { employees: EmployeeOption[] }) {
             </tbody>
           </table>
         </div>
+        </>
       )}
 
       <section className="clay-panel grid gap-3 p-4">

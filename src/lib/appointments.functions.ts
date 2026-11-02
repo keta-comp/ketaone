@@ -13,11 +13,19 @@ import {
   dayWindows,
   fitsInWindows,
   isWithinTimeOff,
+  isoWeekdayOf,
+  slotInstant,
+  timeToMinutes,
   zonedParts,
+  type WorkWindow,
 } from "./booking";
+import { PRESETS, resolvePresetId } from "./presets";
 import { requireBusinessId } from "./tenant.server";
 
 type Client = DbClient;
+
+/** Bo'sh vaqt kartochkalarining qadami — ommaviy bron bilan bir xil (30 daqiqa). */
+const STEP_MINUTES = 30;
 
 /** Booking is open to every workspace member; RLS keeps rows tenant-scoped. */
 async function requireBookingBusiness(supabase: Client): Promise<string> {
@@ -83,6 +91,58 @@ async function assertEmployeeAvailable(
   if (!fitsInWindows(minutes, durationMinutes, windows)) {
     throw new Error("Bron xodim ish vaqtidan tashqarida.");
   }
+}
+
+/**
+ * A second booked window in the same slot is the collision customers actually see, so it
+ * is answered here instead of waiting for the DB: with a staff member the existing
+ * `appointments_no_double_booking` exclusion only fires as a bare 23P01, and an
+ * unassigned dashboard entry is covered by no constraint at all (the partial exclusion
+ * guard is scoped to online bookings, `created_by IS NULL`).
+ *
+ * `findEmployeeConflict` cannot be reused: it returns null when the candidate has no
+ * employee, i.e. exactly the unassigned case that needs guarding here.
+ */
+async function assertSlotFree(
+  supabase: Client,
+  businessId: string,
+  candidate: { id?: string | undefined; employeeId: string | null; startsAt: string; endsAt: string },
+): Promise<void> {
+  let query = supabase
+    .from("appointments")
+    .select("id, starts_at, ends_at, service_name, employees:employee_id(full_name), customers:customer_id(full_name)")
+    .eq("business_id", businessId)
+    .in("status", [...BOOKED_STATUSES])
+    .lt("starts_at", candidate.endsAt)
+    .gt("ends_at", candidate.startsAt)
+    .limit(5);
+  query = candidate.employeeId
+    ? query.eq("employee_id", candidate.employeeId)
+    : query.is("employee_id", null);
+  if (candidate.id) query = query.neq("id", candidate.id);
+
+  const { data, error } = await query;
+  if (error) throw new Error(error.message);
+  const clash = (data ?? [])[0] as
+    | {
+        starts_at: string;
+        service_name: string | null;
+        employees?: { full_name?: string | null } | null;
+        customers?: { full_name?: string | null } | null;
+      }
+    | undefined;
+  if (!clash) return;
+
+  const at = new Date(clash.starts_at).toLocaleTimeString("ru-RU", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  const who = clash.customers?.full_name || clash.service_name || "";
+  throw new Error(
+    candidate.employeeId
+      ? `Bu xodim ${at} da band${who ? ` — ${who}` : ""} — boshqa vaqt yoki xodim tanlang.`
+      : `${at} dagi joyning o'zi band${who ? ` (${who})` : ""} — xodim tanlang yoki boshqa vaqtni bering.`,
+  );
 }
 
 /* -------------------------------- services ------------------------------- */
@@ -203,6 +263,147 @@ export const listAppointments = createServerFn({ method: "GET" })
     return rows ?? [];
   });
 
+/**
+ * Bo'sh vaqtlar — qabul formasidan chiqmasdan tanlash uchun (mobilda vaqt terish
+ * o'rniga kartochkani bosadi). Xodim tanlangan: shu xodimning ish oynasi, ta'tili va
+ * band qabullari hisobga olinadi. Xodim tanlanmagan: band bo'lmagan har bir xodimning
+ * vaqti nom bilan qaytadi, xodim umuman bo'lmasa — biriktirilmagan slotlar.
+ *
+ * Ommaviy bron saifagi `getPublicSlots` bilan bir xil hisob-kitob (booking.ts), shuning
+ * uchun qabulxona bilan mijozning ko'rayotgan bo'sh vaqtlari bir xil.
+ */
+export const listFreeSlots = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+        service_id: z.string().nullable().optional(),
+        employee_id: z.string().nullable().optional(),
+      })
+      .parse(input ?? {}),
+  )
+  .handler(async ({ data, context }) => {
+    const businessId = await requireBookingBusiness(context.supabase);
+
+    const durationQuery = data.service_id
+      ? context.supabase
+          .from("services")
+          .select("id, duration_minutes")
+          .eq("business_id", businessId)
+          .eq("id", data.service_id)
+          .maybeSingle()
+      : Promise.resolve({ data: null, error: null });
+    const [serviceResult, employeesResult] = await Promise.all([
+      durationQuery,
+      context.supabase
+        .from("employees")
+        .select("id, full_name")
+        .eq("business_id", businessId)
+        .eq("is_active", true)
+        .order("full_name", { ascending: true }),
+    ]);
+    if (serviceResult.error) throw new Error(serviceResult.error.message);
+    const duration = Number(serviceResult.data?.duration_minutes ?? 0) || 60;
+
+    const allEmployees = ((employeesResult.data ?? []) as Array<{ id: string; full_name: string | null }>).map(
+      (row) => ({ id: row.id, full_name: row.full_name || "Xodim" }),
+    );
+    const scoped = data.employee_id
+      ? allEmployees.filter((employee) => employee.id === data.employee_id)
+      : allEmployees;
+    if (data.employee_id && scoped.length === 0) throw new Error("Xodim topilmadi — ro'yxatdan qayta tanlang.");
+
+    const weekday = isoWeekdayOf(data.date);
+    const dayStart = slotInstant(data.date, 0);
+    const dayEnd = slotInstant(data.date, 24 * 60);
+    const nowIso = new Date().toISOString();
+
+    const [{ data: scheduleRows }, { data: timeOffRows }, { data: bookedRows }] = await Promise.all([
+      context.supabase
+        .from("work_schedules")
+        .select("employee_id, weekday, start_time, end_time, break_start, break_end")
+        .eq("business_id", businessId)
+        .eq("weekday", weekday),
+      context.supabase
+        .from("time_off")
+        .select("employee_id, starts_at, ends_at")
+        .eq("business_id", businessId)
+        .lt("starts_at", dayEnd)
+        .gt("ends_at", dayStart),
+      context.supabase
+        .from("appointments")
+        .select("employee_id, starts_at, ends_at, status")
+        .eq("business_id", businessId)
+        .in("status", [...BOOKED_STATUSES])
+        .lt("starts_at", dayEnd)
+        .gt("ends_at", dayStart),
+    ]);
+
+    const bookedFor = (employeeId: string | null) =>
+      (bookedRows ?? []).filter((row) => (row.employee_id ?? null) === employeeId);
+
+    // Ish grafigi sozlanmagan xodimlar va xodimsiz bizneslar uchun umumiy oyna.
+    const fallbackWindows = await defaultWindows(context.supabase, businessId);
+
+    const slots: Array<{ starts_at: string; ends_at: string; employee_id: string; employee_name: string }> = [];
+    const push = (minutes: number, employeeId: string, employeeName: string) => {
+      const startsAt = slotInstant(data.date, minutes);
+      if (startsAt <= nowIso) return;
+      const endsAt = appointmentEnd(startsAt, duration);
+      if (overlapsAny(startsAt, endsAt, bookedFor(employeeId || null))) return;
+      slots.push({ starts_at: startsAt, ends_at: endsAt, employee_id: employeeId, employee_name: employeeName });
+    };
+
+    if (scoped.length === 0) {
+      // Xodimsiz biznes (klub, kichik ustaxona): biriktirilmagan slotlar taklif qilinadi.
+      for (const win of fallbackWindows) {
+        for (let minutes = win.start; minutes + duration <= win.end; minutes += STEP_MINUTES) {
+          push(minutes, "", "");
+        }
+      }
+    }
+
+    for (const employee of scoped) {
+      const offs = (timeOffRows ?? []).filter((row) => row.employee_id === employee.id);
+      if (offs.length > 0 && isWithinTimeOff(dayStart, dayEnd, offs)) continue;
+      const rows = (scheduleRows ?? []).filter((row) => row.employee_id === employee.id);
+      const windows = rows.length > 0 ? dayWindows(rows) : fallbackWindows;
+      for (const win of windows) {
+        for (let minutes = win.start; minutes + duration <= win.end; minutes += STEP_MINUTES) {
+          if (!fitsInWindows(minutes, duration, windows)) continue;
+          push(minutes, employee.id, employee.full_name);
+        }
+      }
+    }
+
+    slots.sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+    return { slots: slots.slice(0, 40), durationMinutes: duration, hasStaff: allEmployees.length > 0 };
+  });
+
+/** Sohsiz ish vaqti: sozlangan `work_schedules` bo'lmasa presetning ish oynasi. */
+async function defaultWindows(supabase: Client, businessId: string): Promise<WorkWindow[]> {
+  const { data: config } = await supabase
+    .from("crm_configs")
+    .select("industry, config")
+    .eq("business_id", businessId)
+    .maybeSingle();
+  const preset =
+    PRESETS[
+      resolvePresetId(
+        config?.industry,
+        (config?.config as { presetId?: string } | null)?.presetId,
+      )
+    ] ?? undefined;
+  const start = timeToMinutes(preset?.defaults.workStart ?? "09:00");
+  const end = timeToMinutes(preset?.defaults.workEnd ?? "18:00");
+  return end > start ? [{ start, end }] : [{ start: 9 * 60, end: 18 * 60 }];
+}
+
+function overlapsAny(startsAt: string, endsAt: string, rows: Array<{ starts_at: string; ends_at: string }>): boolean {
+  return rows.some((row) => new Date(startsAt) < new Date(row.ends_at) && new Date(row.starts_at) < new Date(endsAt));
+}
+
 export const saveAppointment = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) =>
@@ -272,6 +473,13 @@ export const saveAppointment = createServerFn({ method: "POST" })
       );
     }
 
+    await assertSlotFree(context.supabase, businessId, {
+      id: data.id,
+      employeeId: data.employee_id ?? null,
+      startsAt: data.starts_at,
+      endsAt,
+    });
+
     // Depozit snapshoti xizmat qoidasidan hisoblanadi. To'langan depoziti bo'lgan
     // qabul tahrirlansa summa o'zgarmaydi — mijozga aytilgan pul orqaga qaytarilmaydi.
     let depositAmount = depositFor(depositRule, snapshot?.price ?? null);
@@ -280,6 +488,7 @@ export const saveAppointment = createServerFn({ method: "POST" })
         .from("appointments")
         .select("deposit_amount, deposit_paid_at")
         .eq("id", data.id)
+        .eq("business_id", businessId)
         .maybeSingle();
       if (existingError) throw new Error(existingError.message);
       if (existing?.deposit_paid_at) depositAmount = Number(existing.deposit_amount ?? 0) || 0;
@@ -301,8 +510,17 @@ export const saveAppointment = createServerFn({ method: "POST" })
     };
 
     if (data.id) {
-      const { error } = await context.supabase.from("appointments").update(row).eq("id", data.id);
+      const { data: savedRow, error } = await context.supabase
+        .from("appointments")
+        .update(row)
+        .eq("id", data.id)
+        .eq("business_id", businessId)
+        .select("id")
+        .maybeSingle();
       if (error) throw conflictError(error);
+      // RLS begona qatorni yangilamaydi va so'rov muvaffaqiyatli qaytadi — xodim
+      // o'zgartirganini o'ylab qolmasligi uchun natijani tekshiramiz.
+      if (!savedRow) throw new Error("Qabul topilmadi — sahifani yangilab, qayta urinib ko'ring.");
       return { ok: true, id: data.id };
     }
 
@@ -328,16 +546,22 @@ export const setAppointmentStatus = createServerFn({ method: "POST" })
     z.object({ id: z.string(), status: z.enum(APPOINTMENT_STATUSES) }).parse(input),
   )
   .handler(async ({ data, context }) => {
-    await requirePermission(
+    const businessId = await requirePermission(
       context.supabase,
       "appointments.manage",
       "Qabullarni faqat qabul xodimi, menejer, admin yoki egasi boshqaradi.",
     );
-    const { error } = await context.supabase
+    const { data: saved, error } = await context.supabase
       .from("appointments")
       .update({ status: data.status })
-      .eq("id", data.id);
-    if (error) throw new Error(error.message);
+      .eq("id", data.id)
+      .eq("business_id", businessId)
+      .select("id")
+      .maybeSingle();
+    // 'bekor qilinggan' holat 'tasdiqlangan'ga qaytarilganda bandlik cheklovi
+    // (23P01) o'qiladi — xabar tushunarli bo'lishi uchun conflictError ishlatiladi.
+    if (error) throw conflictError(error);
+    if (!saved) throw new Error("Qabul topilmadi — sahifani yangilab, qayta urinib ko'ring.");
     return { ok: true };
   });
 
@@ -345,13 +569,21 @@ export const deleteAppointment = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => z.object({ id: z.string() }).parse(input))
   .handler(async ({ data, context }) => {
-    await requirePermission(
+    const businessId = await requirePermission(
       context.supabase,
       "appointments.manage",
       "Qabullarni faqat qabul xodimi, menejer, admin yoki egasi boshqaradi.",
     );
-    const { error } = await context.supabase.from("appointments").delete().eq("id", data.id);
+    const { data: removed, error } = await context.supabase
+      .from("appointments")
+      .delete()
+      .eq("id", data.id)
+      .eq("business_id", businessId)
+      .select("id");
     if (error) throw new Error(error.message);
+    if (!removed || removed.length === 0) {
+      throw new Error("Qabul topilmadi — sahifani yangilab, qayta urinib ko'ring.");
+    }
     return { ok: true };
   });
 
@@ -405,6 +637,26 @@ export const recordDeposit = createServerFn({ method: "POST" })
     const now = new Date().toISOString();
     const depositNote = `Depozit · ${appointment.service_name || "Qabul"}`;
 
+    // Holat bir marta o'zgarishi kerak: ikki xodim bir zumda «qabul qilindi» bossa,
+    // birinchisi qatorni band qiladi, ikkinchisi WHERE shartiga uchramaydi. Shunda
+    // ikkinchi `payments` yozumi (ikki marta kirim) umuman paydo bo'lmaydi.
+    const { data: claimed, error: updateError } = await context.supabase
+      .from("appointments")
+      .update({
+        deposit_paid_at: now,
+        deposit_paid_amount: amount,
+        deposit_method: data.method,
+        deposit_refunded_at: null,
+      })
+      .eq("id", appointment.id)
+      .eq("business_id", businessId)
+      .is("deposit_paid_at", null)
+      .is("deposit_refunded_at", null)
+      .select("id")
+      .maybeSingle();
+    if (updateError) throw new Error(updateError.message);
+    if (!claimed) throw new Error("Depozit allaqachon qabul qilingan — sahifani yangilang.");
+
     const { error: ledgerError } = await context.supabase.from("payments").insert({
       business_id: businessId,
       customer_id: appointment.customer_id ?? null,
@@ -416,19 +668,23 @@ export const recordDeposit = createServerFn({ method: "POST" })
       note: depositNote,
       created_by: context.userId,
     });
-    if (ledgerError) throw new Error(ledgerError.message);
-
-    const { error: updateError } = await context.supabase
-      .from("appointments")
-      .update({
-        deposit_paid_at: now,
-        deposit_paid_amount: amount,
-        deposit_method: data.method,
-        deposit_refunded_at: null,
-      })
-      .eq("id", appointment.id)
-      .eq("business_id", businessId);
-    if (updateError) throw new Error(updateError.message);
+    if (ledgerError) {
+      // Pul daftariga yozib bo'lmasa, band qilingan holatni orqaga qaytaramiz: aks
+      // holda qabul «to'langan» ko'rinadi, lekin hisob-kitobda pul yo'q.
+      await context.supabase
+        .from("appointments")
+        .update({
+          deposit_paid_at: null,
+          deposit_paid_amount: null,
+          deposit_method: "",
+          deposit_refunded_at: null,
+        })
+        .eq("id", appointment.id)
+        .eq("business_id", businessId)
+        .eq("deposit_paid_at", now)
+        .eq("deposit_paid_amount", amount);
+      throw new Error(ledgerError.message);
+    }
 
     const { notifyCurrentBusiness } = await import("./telegram-notify.server");
     await notifyCurrentBusiness(
@@ -456,7 +712,7 @@ export const refundDeposit = createServerFn({ method: "POST" })
     const { data: appointment, error } = await context.supabase
       .from("appointments")
       .select(
-        "id, service_name, deposit_amount, deposit_paid_amount, deposit_paid_at, deposit_refunded_at",
+        "id, service_name, deposit_amount, deposit_paid_amount, deposit_paid_at, deposit_refunded_at, deposit_method",
       )
       .eq("id", data.id)
       .eq("business_id", businessId)
@@ -465,7 +721,9 @@ export const refundDeposit = createServerFn({ method: "POST" })
     if (depositState(appointment) !== "paid") throw new Error("Qaytariladigan depozit yo'q.");
 
     const now = new Date().toISOString();
-    const { error: updateError } = await context.supabase
+    // Qaytarish ham bir marta: «to'langan» holatdan chiqqan birinchi so'rov yutadi,
+    // ikkinchisi qatorni topa olmaydi (ikki marta «qaytarildi» xabari chiqmaydi).
+    const { data: claimed, error: updateError } = await context.supabase
       .from("appointments")
       .update({
         deposit_refunded_at: now,
@@ -474,10 +732,15 @@ export const refundDeposit = createServerFn({ method: "POST" })
         deposit_method: "",
       })
       .eq("id", data.id)
-      .eq("business_id", businessId);
+      .eq("business_id", businessId)
+      .not("deposit_paid_at", "is", null)
+      .is("deposit_refunded_at", null)
+      .select("id")
+      .maybeSingle();
     if (updateError) throw new Error(updateError.message);
+    if (!claimed) throw new Error("Depozit allaqachon qaytarilgan — sahifani yangilang.");
 
-    const { error: ledgerError } = await context.supabase
+    const { error: ledgerError, data: ledgerRows } = await context.supabase
       .from("payments")
       .update({
         status: "refunded",
@@ -485,11 +748,49 @@ export const refundDeposit = createServerFn({ method: "POST" })
       })
       .eq("business_id", businessId)
       .eq("appointment_id", data.id)
-      .eq("status", "paid");
-    if (ledgerError) throw new Error(ledgerError.message);
+      .eq("status", "paid")
+      .select("id");
+    if (ledgerError) {
+      await revertRefundClaim(context.supabase, appointment, businessId, now);
+      throw new Error(ledgerError.message);
+    }
+    // Daftarida «to'langan» depozit yozuvi yo'q (masalan, oldin qaytarilgan) —
+    // qabul holatini band qilib qoymaslik uchun orqaga qaytaramiz.
+    if (!ledgerRows || ledgerRows.length === 0) {
+      await revertRefundClaim(context.supabase, appointment, businessId, now);
+      throw new Error("Depozit allaqachon qaytarilgan — sahifani yangilab, qayta urinib ko'ring.");
+    }
 
     return { ok: true as const };
   });
+
+/**
+ * Qaytarish muvaffaqiyatsiz tugasa depozit holatini avvalgiga qaytaramiz: aks
+ * holda qabul «qaytarilgan» ko'rinadi, lekin daftarda pul 'paid' bo'lib qoladi.
+ */
+async function revertRefundClaim(
+  supabase: Client,
+  appointment: {
+    id: string;
+    deposit_paid_at?: string | null;
+    deposit_paid_amount?: unknown;
+    deposit_method?: unknown;
+  },
+  businessId: string,
+  claimedAt: string,
+) {
+  await supabase
+    .from("appointments")
+    .update({
+      deposit_refunded_at: null,
+      deposit_paid_at: appointment.deposit_paid_at ?? null,
+      deposit_paid_amount: Number(appointment.deposit_paid_amount ?? 0) || 0,
+      deposit_method: String(appointment.deposit_method ?? ""),
+    })
+    .eq("id", appointment.id)
+    .eq("business_id", businessId)
+    .eq("deposit_refunded_at", claimedAt);
+}
 
 /* ------------------------------ kpi summary ------------------------------ */
 

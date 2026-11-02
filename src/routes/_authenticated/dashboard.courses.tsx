@@ -204,7 +204,76 @@ function CoursesPage() {
           )}
         />
       ) : (
-        <div className="clay-panel overflow-x-auto">
+        <>
+          {/* Telefonda 6 ustli jadval o'qilmaydi — kurs kartochkasi. */}
+          <div className="grid gap-2 sm:hidden">
+            {rows.map((course: CourseRow) => {
+              const stat = groupsPerCourse.get(course.id) ?? { total: 0, active: 0, students: 0 };
+              return (
+                <div key={course.id} className="clay-panel p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="truncate font-medium">{course.name}</p>
+                      <p className="mt-0.5 text-xs tabular-nums text-muted-foreground">
+                        {t("{minutes} daqiqa", { minutes: course.duration_minutes })} ·{" "}
+                        {formatMoney(Number(course.price))}
+                      </p>
+                    </div>
+                    <Switch
+                      checked={course.is_active}
+                      disabled={saveMutation.isPending}
+                      aria-label={t("Faol")}
+                      onCheckedChange={(checked) =>
+                        saveMutation.mutate({
+                          id: course.id,
+                          name: course.name,
+                          duration_minutes: String(course.duration_minutes),
+                          price: String(course.price),
+                          is_active: checked,
+                        })
+                      }
+                    />
+                  </div>
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    {stat.total === 0
+                      ? t("Guruh ochilmagan")
+                      : t("{active} ta faol · {students} o‘quvchi", {
+                          active: stat.active,
+                          students: stat.students,
+                        })}
+                  </p>
+                  <div className="mt-3 flex items-center justify-end gap-1 border-t border-border/60 pt-3">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      disabled={saveMutation.isPending}
+                      onClick={() => {
+                        setEditingId(course.id);
+                        setForm({
+                          name: course.name,
+                          duration_minutes: String(course.duration_minutes),
+                          price: String(course.price),
+                        });
+                      }}
+                    >
+                      {t("Tahrirlash")}
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label={t("Kursni o'chirish")}
+                      disabled={removeMutation.isPending}
+                      onClick={() => removeMutation.mutate(course.id)}
+                    >
+                      <Trash2 className="size-4 text-destructive" />
+                    </Button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="clay-panel hidden overflow-x-auto sm:block">
           <table className="w-full text-sm">
             <thead className="bg-muted/40 text-left text-xs uppercase text-muted-foreground">
               <tr>
@@ -290,6 +359,7 @@ function CoursesPage() {
             </tbody>
           </table>
         </div>
+        </>
       )}
     </>
   );

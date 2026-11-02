@@ -5,6 +5,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/lib/auth-middleware";
 import { withAssigneeName, withAssigneeNames } from "./assignee.server";
 import { compact } from "./compact";
+import { canonicalPhone, phoneCore, phoneVariants } from "./phone";
 import { can, isAdminRole, type MemberRole } from "./roles";
 import { requireBusinessId } from "./tenant.server";
 
@@ -28,7 +29,47 @@ const customerInput = z.object({
   source: z.string().optional(),
   assigned_member_id: z.string().nullable().optional(),
   notes: z.string().nullable().optional(),
+  /** Bir raqamni ikki marta kiritishga ijozat berish (masalan oila a'zolari). */
+  allow_duplicate_phone: z.boolean().optional(),
 });
+
+/**
+ * Bir xil raqam bilan yozilgan mijozlar — formatga qaramaydan (`+99890…`, `90 123 45 67`).
+ * Sxema darajasida UNIQUE yo'q: eskichа yozuvlar xom matn bilan turli ko'rinishda va
+ * bir raqam haqiqatan ham bir nechta mijozga tegishli bo'lishi mumkin, shuning uchun
+ * tekshiruv ogohlantirish ko'rinishida, saqlashda esa tasdiq so'raydigan guard orqali.
+ */
+async function customersWithPhone(supabase: Client, businessId: string, phone: string, exceptId?: string) {
+  const variants = phoneVariants(phone);
+  if (variants.length === 0) return [];
+  let query = supabase
+    .from("customers")
+    .select("id, full_name, phone, last_interaction_at")
+    .eq("business_id", businessId)
+    .in("phone", variants)
+    .limit(5);
+  if (exceptId) query = query.neq("id", exceptId);
+  const { data, error } = await query;
+  if (error) throw new Error(error.message);
+  return data ?? [];
+}
+
+export const findCustomersByPhone = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        phone: z.string(),
+        /** Tahrirlayotgan yozuv o'zi takror bo'lib qaytmasligi uchun. */
+        excludeId: z.string().optional(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const businessId = await requireBusinessId(context.supabase);
+    if (phoneCore(data.phone).length < 9) return [];
+    return customersWithPhone(context.supabase, businessId, data.phone, data.excludeId);
+  });
 
 export const listCrmCustomers = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -89,14 +130,30 @@ export const saveCrmCustomer = createServerFn({ method: "POST" })
       if (!ownMember) throw new Error("Mas'ul a'zo topilmadi — ro'yxatdan qayta tanlang.");
     }
     const { logActivity } = await import("./activity.server");
-    const { id, ...payload } = data;
+    const { id, allow_duplicate_phone, ...fields } = data;
+    // Raqamni bir xil ko'rinishda saqlaymiz: keyingi takror shundan keyin bir
+    // `in` so'rovi bilan topiladi.
+    const payload = { ...fields, phone: canonicalPhone(fields.phone) || null };
+
+    // Takroriy telefon: baribir saqlash tasdiqlanmaguncha to'xtatamiz.
+    if (payload.phone && !allow_duplicate_phone) {
+      const duplicates = await customersWithPhone(context.supabase, businessId, payload.phone, id);
+      if (duplicates.length > 0) {
+        const names = duplicates.map((row) => row.full_name ?? "—").join(", ");
+        throw new Error(
+          `Bu raqam allaqachon ${names} nomi bilan kiritilgan — kerak bo‘lsa «Baribir saqlash» ni bosing.`,
+        );
+      }
+    }
 
     if (id) {
-      const { error } = await context.supabase
+      const { data: updated } = await context.supabase
         .from("customers")
         .update(compact(payload) as never)
-        .eq("id", id);
-      if (error) throw new Error(error.message);
+        .eq("id", id)
+        .eq("business_id", businessId)
+        .select("id");
+      if (!updated?.length) throw new Error("Mijoz topilmadi — sahifani yangilab, qayta urinib ko'ring.");
       await logActivity(context.supabase, {
         entityType: "customer",
         entityId: id,

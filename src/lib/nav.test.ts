@@ -114,9 +114,10 @@ describe("sidebar navigation", () => {
 describe("mobil pastki panel", () => {
   const club = { industry: "playstation", role: "owner", branchCount: 0, config: { presetId: "playstation", modules: [] } };
 
-  test("klubda aynan 4 bo'lim turadi, qo'shimcha «Menyu» kerak emas", () => {
+  test("klubda beshinchi bo'limgacha turadi — birinchi joy bugungi bronlar", () => {
     const tabs = mobileTabsForNav(club);
     expect(tabs.map((tab) => tab.to)).toEqual([
+      "/dashboard/appointments",
       "/dashboard/program",
       "/dashboard/mobile",
       "/dashboard/telegram",
@@ -129,8 +130,10 @@ describe("mobil pastki panel", () => {
 
   test("klubda Telegram rolsiz qolsa «Menyu» tugmasi qo'shiladi", () => {
     const tabs = mobileTabsForNav({ ...club, role: "receptionist" });
-    expect(tabs.length).toBeLessThanOrEqual(4);
+    expect(tabs.length).toBeLessThanOrEqual(5);
     expect(tabs[tabs.length - 1].isMenu).toBe(true);
+    // Qabul xodimi ham bronlar ro'yxatisidan chiqmasligi kerak.
+    expect(tabs[0].to).toBe("/dashboard/appointments");
   });
 
   test("salon va barbershopda Asosiy/Qabullar/Kassa + Menyu ketma-ket keladi", () => {
@@ -154,8 +157,9 @@ describe("mobil pastki panel", () => {
       const allowed = new Set(buildNavItems(source).map((item) => item.to));
       const tabs = mobileTabsForNav(source);
       expect(tabs.length).toBeGreaterThanOrEqual(2);
-      expect(tabs.length).toBeLessThanOrEqual(4);
-      // Klubda 4 bo'limning o'zi turadi; boshqa sohada oxirgi joy «Menyu»ga beriladi.
+      // Telefonda pastki menyu 4–5 bo'limdan oshmasligi kerak.
+      expect(tabs.length).toBeLessThanOrEqual(5);
+      // Klubda o'z bo'limlari to'liq turadi; boshqa sohada oxirgi joy «Menyu»ga beriladi.
       expect(Boolean(tabs[tabs.length - 1].isMenu)).toBe(!isClubPreset(presetId));
       for (const tab of tabs.filter((item) => !item.isMenu)) {
         expect(allowed.has(tab.to)).toBe(true);

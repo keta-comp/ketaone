@@ -99,7 +99,10 @@ function Overview() {
             <Button asChild variant="outline" size="sm">
               <Link to="/dashboard/analytics">{t("Hisobotlar")}</Link>
             </Button>
-            <QuickNewButton industry={crmConfig.data?.industry} size="sm" />
+            {/* Telefonda «+ Yangi» suzuvchi tugma orqali ochiladi. */}
+            <span className="hidden lg:inline-flex">
+              <QuickNewButton industry={crmConfig.data?.industry} size="sm" />
+            </span>
           </>
         }
       />
@@ -156,6 +159,36 @@ function Overview() {
           />
         </Link>
       </div>
+
+      <section className="clay-panel p-5">
+        <h2 className="font-display text-lg font-semibold">{t("Bugun nima qilish kerak?")}</h2>
+        {todos.length === 0 ? (
+          <p className="mt-2 text-sm text-muted-foreground">
+            {t("Hammasi joyida — kechiktirilgan ish yo‘q.")}
+          </p>
+        ) : (
+          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+            {todos.map((todo) => (
+              <button
+                key={todo.key}
+                type="button"
+                onClick={() =>
+                  void navigate({
+                    to: todo.to,
+                    ...(todo.search ? { search: todo.search } : {}),
+                  } as never)
+                }
+                className="clay-inset clay-hover flex items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left"
+              >
+                <span className="text-sm">
+                  <span className="font-semibold tabular-nums">{todo.count}</span>{" "}{t("ta")} {t(todo.label)}
+                </span>
+                <ArrowRight className="size-4 shrink-0 text-muted-foreground" />
+              </button>
+            ))}
+          </div>
+        )}
+      </section>
 
       {bookings.data ? (
         <section className="clay-panel p-5">
@@ -216,36 +249,6 @@ function Overview() {
           ) : null}
         </section>
       ) : null}
-
-      <section className="clay-panel p-5">
-        <h2 className="font-display text-lg font-semibold">{t("Bugun nima qilish kerak?")}</h2>
-        {todos.length === 0 ? (
-          <p className="mt-2 text-sm text-muted-foreground">
-            {t("Hammasi joyida — kechiktirilgan ish yo‘q.")}
-          </p>
-        ) : (
-          <div className="mt-3 grid gap-2 sm:grid-cols-2">
-            {todos.map((todo) => (
-              <button
-                key={todo.key}
-                type="button"
-                onClick={() =>
-                  void navigate({
-                    to: todo.to,
-                    ...(todo.search ? { search: todo.search } : {}),
-                  } as never)
-                }
-                className="clay-inset clay-hover flex items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left"
-              >
-                <span className="text-sm">
-                  <span className="font-semibold tabular-nums">{todo.count}</span>{" "}{t("ta")} {t(todo.label)}
-                </span>
-                <ArrowRight className="size-4 shrink-0 text-muted-foreground" />
-              </button>
-            ))}
-          </div>
-        )}
-      </section>
 
       {crmConfig.data?.hasConfig && (crmConfig.data.config?.dashboardWidgets?.length ?? 0) > 0 ? (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">

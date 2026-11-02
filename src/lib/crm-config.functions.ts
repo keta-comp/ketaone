@@ -63,9 +63,13 @@ async function tenantCrm(supabase: SbClient) {
 /** A record may only live in a module the tenant actually enabled. */
 function requireEnabledModule(config: CrmConfigData, moduleKey: string): CrmModule {
   const module = config.modules.find((m) => m.key === moduleKey);
-  if (!module) throw new Error(`Bunday modul sozlanmagan: ${moduleKey}`);
+  // Xabarda texnik kalit emas, bo'lim nomi aytiladi: xodim kalitni ochilmaydi,
+  // lekin nomni ko'rib qaysi bo'lim gap ketayotganini tushunadi.
+  if (!module) throw new Error("Bunday bo‘lim sizning CRM’da sozlanmagan.");
   if (!isModuleEnabled(resolvePresetId(null, config.presetId), moduleKey)) {
-    throw new Error(`Modul o‘chirilgan: ${moduleKey}`);
+    throw new Error(
+      `«${module.label}» bo‘limi hozirgi soha uchun yopiq — yozuvlar saqlangan, lekin ro‘yxatdan olingan.`,
+    );
   }
   return module;
 }

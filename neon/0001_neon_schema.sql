@@ -3594,8 +3594,46 @@ CREATE UNIQUE INDEX IF NOT EXISTS payments_group_tuition_uniq
   ON public.payments (business_id, group_id, customer_id, period_month)
   WHERE group_id IS NOT NULL AND period_month IS NOT NULL AND status = 'pending';
 
+-- 20261101110000_dd182a2f-0c27-416e-a9e0-713937eef8aa.sql
+CREATE TABLE IF NOT EXISTS public.program_releases (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  business_id UUID NOT NULL REFERENCES public.businesses(id) ON DELETE CASCADE,
+  platform TEXT NOT NULL
+    CHECK (platform IN ('windows', 'macos', 'android', 'ios')),
+  -- Bo'sh = bu platforma uchun dastur hali yo'q. HTTPS havolasi qabul qilinadi.
+  url TEXT NOT NULL DEFAULT '' CHECK (url = '' OR url ~ '^https://[^[:space:]]+$'),
+  version TEXT NOT NULL DEFAULT '',
+  instructions TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
+  updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
+  CONSTRAINT program_releases_one_row_per_platform UNIQUE (business_id, platform)
+);
+
+-- 20261101110000_dd182a2f-0c27-416e-a9e0-713937eef8aa.sql
+CREATE INDEX IF NOT EXISTS program_releases_business_idx
+  ON public.program_releases (business_id, platform);
+
+-- 20261101110000_dd182a2f-0c27-416e-a9e0-713937eef8aa.sql
+ALTER TABLE public.program_releases ENABLE ROW LEVEL SECURITY;
+
+-- 20261101110000_dd182a2f-0c27-416e-a9e0-713937eef8aa.sql
+CREATE POLICY "program_releases member read" ON public.program_releases
+  FOR SELECT TO app_user
+  USING (public.is_business_member(business_id));
+
+-- 20261101110000_dd182a2f-0c27-416e-a9e0-713937eef8aa.sql
+CREATE POLICY "program_releases admin write" ON public.program_releases
+  FOR ALL TO app_user
+  USING (public.is_business_admin(business_id))
+  WITH CHECK (public.is_business_admin(business_id));
+
+-- 20261101110000_dd182a2f-0c27-416e-a9e0-713937eef8aa.sql
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.program_releases TO app_user;
+
+-- 20261101110000_dd182a2f-0c27-416e-a9e0-713937eef8aa.sql
+GRANT ALL ON public.program_releases TO app_service;
+
 -- 20261101120000_storage_objects.sql
--- Fayl saqlash Neon'da: S3 o'rniga bytea (src/lib/storage.server.ts).
 CREATE TABLE IF NOT EXISTS public.storage_objects (
   bucket text NOT NULL CHECK (bucket IN ('branding', 'crm_attachments')),
   path text NOT NULL,
@@ -3628,6 +3666,46 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON public.storage_objects TO app_user;
 
 -- 20261101120000_storage_objects.sql
 GRANT ALL ON public.storage_objects TO app_service;
+
+-- 20261102100000_appointments_unassigned_slot_guard.sql
+DO $$
+DECLARE
+  clashes integer;
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'appointments_unassigned_slot_no_overlap') THEN
+    RETURN;
+  END IF;
+
+  SELECT count(*) INTO clashes
+    FROM public.appointments a
+    JOIN public.appointments b
+      ON a.business_id = b.business_id
+     AND a.id < b.id
+     AND tstzrange(a.starts_at, a.ends_at) && tstzrange(b.starts_at, b.ends_at)
+   WHERE a.employee_id IS NULL
+     AND b.employee_id IS NULL
+     AND a.created_by IS NULL
+     AND b.created_by IS NULL
+     AND a.status IN ('new', 'confirmed', 'arrived')
+     AND b.status IN ('new', 'confirmed', 'arrived');
+
+  IF clashes > 0 THEN
+    RAISE EXCEPTION 'Bitta biznesda xodimsiz va ustma-ust bo''lgan % ta onlayn bron topildi — avval ortiqqalarini bekor qiling',
+      clashes;
+  END IF;
+END $$;
+
+-- 20261102100000_appointments_unassigned_slot_guard.sql
+ALTER TABLE public.appointments
+  ADD CONSTRAINT appointments_unassigned_slot_no_overlap
+  EXCLUDE USING gist (
+    business_id WITH =,
+    tstzrange(starts_at, ends_at) WITH &&
+  ) WHERE (
+    employee_id IS NULL
+    AND created_by IS NULL
+    AND status IN ('new', 'confirmed', 'arrived')
+  );
 
 -- ============ epilogue ============
 -- Migratsiyalar yaratgan barcha ketma-ketliklarga huquq (default privileges
