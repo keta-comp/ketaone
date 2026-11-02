@@ -15,12 +15,14 @@ import {
   conditionStyle,
   dentalSummary,
   displayDate,
+  doctorActivity,
   documentCountsByType,
   documentsForPatient,
   documentsWithFiles,
   findingsByTooth,
   isMissingTooth,
   isTreatmentStageDone,
+  mergeDoctorActivity,
   needsAttention,
   odontogramTitle,
   parseTooth,
@@ -404,5 +406,61 @@ describe("bemor hujjatlari", () => {
     expect(documentsForPatient([{ id: "k", created_at: "2026-01-01T00:00:00Z", data: null }], BEMOR)).toEqual(
       [],
     );
+  });
+});
+
+describe("shifokor faoliyati", () => {
+  const stage = (id, data) => toTreatmentStage(row(id, data));
+
+  test("xodim bo‘yicha bajarilgan va ochiq bosqichlar, davolangan bemorlar", () => {
+    const activity = doctorActivity([
+      stage("a", { bosqich: "Tugadi", shifokor: "Aziz", shifokor_id: "e1", bemor_id: "p1", tolangan: "300000" }),
+      stage("b", { bosqich: "Rejalashtirildi", shifokor: "Aziz", shifokor_id: "e1", bemor_id: "p2" }),
+      stage("c", { bosqich: "Yakunlandi", shifokor: "Aziz", shifokor_id: "e1", bemor_id: "p1", tolangan: "500000" }),
+      stage("d", { bosqich: "Tugadi", shifokor: "Zebo", shifokor_id: "e2", bemor_id: "p3", tolangan: "150000" }),
+    ]);
+    expect(activity).toEqual([
+      { doctorId: "e1", doctorName: "Aziz", procedures: 2, planned: 1, patients: 2, revenue: 800000 },
+      { doctorId: "e2", doctorName: "Zebo", procedures: 1, planned: 0, patients: 1, revenue: 150000 },
+    ]);
+  });
+
+  test("shifokorsiz qator hech kimga biriktirilmaydi, ism bilan yozilgani alohida turadi", () => {
+    expect(doctorActivity([stage("a", { bosqich: "Tugadi", bemor_id: "p1", tolangan: "100" })])).toEqual([]);
+    const nameOnly = doctorActivity([
+      stage("b", { bosqich: "Tugadi", shifokor: "Nodir", tolangan: "100" }),
+      stage("c", { bosqich: "Tugadi", shifokor: "Nodir", tolangan: "200" }),
+    ]);
+    expect(nameOnly).toHaveLength(1);
+    expect(nameOnly[0]).toMatchObject({ doctorId: "", doctorName: "Nodir", procedures: 2, revenue: 300 });
+  });
+
+  test("reja bosqichlari qabul kartochkasiga xodim ID‘si bilan birigadi", () => {
+    const cards = mergeDoctorActivity(
+      [{ id: "e1", name: "Aziz", visits: 5, patients: 4, revenue: 900000 }],
+      [
+        { doctorId: "e1", doctorName: "Aziz", procedures: 3, planned: 1, patients: 2, revenue: 700000 },
+        { doctorId: "", doctorName: "Zebo", procedures: 2, planned: 0, patients: 2, revenue: 400000 },
+      ],
+    );
+    // Tushum ikki manbadan qo‘shilmaydi: qabul puli bilan reja «to‘langan»i — bir pul.
+    expect(cards[0]).toEqual({
+      id: "e1",
+      name: "Aziz",
+      visits: 5,
+      patients: 4,
+      revenue: 900000,
+      procedures: 3,
+      planned: 1,
+    });
+    expect(cards[1]).toEqual({
+      id: "",
+      name: "Zebo",
+      visits: 0,
+      patients: 2,
+      revenue: 0,
+      procedures: 2,
+      planned: 0,
+    });
   });
 });

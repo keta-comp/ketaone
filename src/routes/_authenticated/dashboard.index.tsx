@@ -18,7 +18,8 @@ import { QuickNewButton } from "@/components/app/crm-dialogs";
 import { Button } from "@/components/ui/button";
 import { LIVE_REFETCH_MS } from "@/lib/polling";
 import { getBookingSummary } from "@/lib/appointments.functions";
-import { getMyCrmConfig, getWidgetStats } from "@/lib/crm-config.functions";
+import { getMyCrmConfig, getMedicalDoctorActivity, getWidgetStats } from "@/lib/crm-config.functions";
+import { mergeDoctorActivity } from "@/lib/dental";
 import { getDashboardKpis } from "@/lib/workspace.functions";
 import { hiddenRoutesForPreset, homeRouteForPreset, isMedicalPreset, resolvePresetId } from "@/lib/presets";
 import { listOrders } from "@/lib/orders.functions";
@@ -47,6 +48,7 @@ function Overview() {
   const fetchConfig = useServerFn(getMyCrmConfig);
   const fetchWidgets = useServerFn(getWidgetStats);
   const fetchBookings = useServerFn(getBookingSummary);
+  const fetchDoctorPlans = useServerFn(getMedicalDoctorActivity);
 
   const crmConfig = useQuery({ queryKey: ["crm-config"], queryFn: () => fetchConfig() });
   const presetId = resolvePresetId(crmConfig.data?.industry, crmConfig.data?.config?.presetId);
@@ -81,6 +83,13 @@ function Overview() {
     queryFn: () => fetchWidgets(),
     enabled: !landing && !!crmConfig.data?.hasConfig,
   });
+  // Shifokorning bajarilgan muolajalari davolash rejasida turadi, qabul jadvalida emas.
+  const doctorPlans = useQuery({
+    queryKey: ["medical-doctor-activity"],
+    queryFn: () => fetchDoctorPlans(),
+    refetchInterval: LIVE_REFETCH_MS,
+    enabled: !landing && isMedical,
+  });
 
   if (!crmConfig.isPending && landing) return <Navigate to={landing} replace />;
   if (kpis.isPending) return <LoadingState label={t("Ko‘rsatkichlar yuklanmoqda…")} />;
@@ -90,6 +99,7 @@ function Overview() {
   const todos = kpis.data.todos;
   const currency = data.currency;
   const terms = crmConfig.data?.config?.terminology ?? {};
+  const doctors = mergeDoctorActivity(bookings.data?.byEmployee ?? [], doctorPlans.data ?? []);
 
   return (
     <>
@@ -260,20 +270,22 @@ function Overview() {
         </section>
       ) : null}
 
-      {isMedical && bookings.data && bookings.data.byEmployee.length > 0 ? (
+      {isMedical && doctors.length > 0 ? (
         <section className="clay-panel p-5">
           <div className="flex items-center justify-between">
             <div>
               <h2 className="font-display text-lg font-semibold">{t("Shifokorlar faoliyati")}</h2>
-              <p className="mt-0.5 text-xs text-muted-foreground">{t("Shu oy: qabul, bemor va yopilgan tushum.")}</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                {t("Shu oy: qabul, muolaja va yopilgan tushum.")}
+              </p>
             </div>
             <Button asChild variant="ghost" size="sm">
               <Link to="/dashboard/employees">{t("Barchasi")}</Link>
             </Button>
           </div>
           <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-            {bookings.data.byEmployee.map((doctor) => (
-              <div key={doctor.id} className="clay-inset rounded-2xl px-4 py-3">
+            {doctors.map((doctor) => (
+              <div key={`${doctor.id || "ism"}-${doctor.name}`} className="clay-inset rounded-2xl px-4 py-3">
                 <div className="flex items-center justify-between gap-3">
                   <p className="min-w-0 truncate text-sm font-medium">{doctor.name}</p>
                   <span className="shrink-0 text-sm font-semibold tabular-nums">
@@ -282,6 +294,11 @@ function Overview() {
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground tabular-nums">
                   {t("{v0} ta qabul", { v0: doctor.visits })} · {t("{v0} ta bemor", { v0: doctor.patients })}
+                  {doctor.procedures + doctor.planned > 0
+                    ? ` · ${t("{v0} ta muolaja", { v0: doctor.procedures })}${
+                        doctor.planned > 0 ? ` · ${t("{v0} ta rejadagi", { v0: doctor.planned })}` : ""
+                      }`
+                    : ""}
                 </p>
               </div>
             ))}

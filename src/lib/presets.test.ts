@@ -824,7 +824,9 @@ describe("preset registry", () => {
     const keys = [
       "Sof foyda",
       "Shifokorlar faoliyati",
-      "Shu oy: qabul, bemor va yopilgan tushum.",
+      "Shu oy: qabul, muolaja va yopilgan tushum.",
+      "{v0} ta muolaja",
+      "{v0} ta rejadagi",
       "{v0} ta qabul",
       "{v0} ta bemor",
       "Qabullar (",

@@ -313,12 +313,14 @@ export const DAVOLASH_MODULE = "davolash";
  * only three the money and progress maths need.
  */
 export const TREATMENT_FIELD_KEYS = {
+  patient: "bemor",
   patientId: "bemor_id",
   service: "xizmat",
   goal: "maqsad",
   tooth: "tish",
   stage: "bosqich",
   doctor: "shifokor",
+  doctorId: "shifokor_id",
   start: "boshlanish",
   due: "muddat",
   price: "narx",
@@ -348,6 +350,8 @@ export interface TreatmentStage {
   stage: string;
   done: boolean;
   doctor: string;
+  doctorId: string;
+  patientId: string;
   start: string;
   due: string;
   price: number;
@@ -394,6 +398,8 @@ export function toTreatmentStage(row: TreatmentRow): TreatmentStage {
     stage,
     done: isTreatmentStageDone(stage),
     doctor: text(data[TREATMENT_FIELD_KEYS.doctor]),
+    doctorId: text(data[TREATMENT_FIELD_KEYS.doctorId]).trim(),
+    patientId: text(data[TREATMENT_FIELD_KEYS.patientId]).trim(),
     start: text(data[TREATMENT_FIELD_KEYS.start]),
     due: text(data[TREATMENT_FIELD_KEYS.due]),
     price,
@@ -480,9 +486,115 @@ export function planTitle(service: string, tooth: string): string {
   return number ? `${name} — Tish ${number}` : name;
 }
 
-/* ------------------------------ rentgen va hujjatlar ------------------------------ */
+export interface DoctorActivity {
+  /** Xodim yozuviga bog'langan ID; qo'lda yozilgan ismlarda bo'sh. */
+  doctorId: string;
+  doctorName: string;
+  procedures: number;
+  planned: number;
+  patients: number;
+  /** Bajarilgan bosqichlar bo'yicha to'langan — klinika shu shifokor orqali yig'gan summa. */
+  revenue: number;
+}
 
 /**
+ * Shifokor bo'yicha bajarilgan muolajalar reja qatorlaridan hisoblanadi, qabul
+ * jadvalidan emas: stomatolog bir qabulda bir nechta bosqich bajaradi. Ne ID, ne
+ * ismi yozilmagan qator hech kimga biriktirilmaydi.
+ */
+export function doctorActivity(stages: TreatmentStage[]): DoctorActivity[] {
+  const grouped = new Map<
+    string,
+    { doctorId: string; doctorName: string; procedures: number; planned: number; patients: Set<string>; revenue: number }
+  >();
+  for (const stage of stages) {
+    const name = stage.doctor.trim();
+    if (!stage.doctorId && !name) continue;
+    const key = stage.doctorId || `name:${name}`;
+    const entry =
+      grouped.get(key) ??
+      { doctorId: stage.doctorId, doctorName: name, procedures: 0, planned: 0, patients: new Set<string>(), revenue: 0 };
+    if (!entry.doctorName) entry.doctorName = name;
+    if (stage.done) {
+      entry.procedures += 1;
+      entry.revenue += stage.paid;
+    } else {
+      entry.planned += 1;
+    }
+    if (stage.patientId) entry.patients.add(stage.patientId);
+    grouped.set(key, entry);
+  }
+  return [...grouped.values()]
+    .map((entry) => ({
+      doctorId: entry.doctorId,
+      doctorName: entry.doctorName || "Shifokor",
+      procedures: entry.procedures,
+      planned: entry.planned,
+      patients: entry.patients.size,
+      revenue: entry.revenue,
+    }))
+    .sort(
+      (a, b) =>
+        b.procedures - a.procedures || b.revenue - a.revenue || a.doctorName.localeCompare(b.doctorName),
+    );
+}
+
+export interface VisitActivity {
+  id: string;
+  name: string;
+  visits: number;
+  patients: number;
+  revenue: number;
+}
+
+export interface DoctorCard {
+  id: string;
+  name: string;
+  visits: number;
+  patients: number;
+  revenue: number;
+  procedures: number;
+  planned: number;
+}
+
+/**
+ * Ish ekranidagi shifokor kartochkasi: qabullar jadvali bilan bir xil odamni
+ * davolash rejasi bosqichlariga biriktiradi. Qator xodimga bog'lanmagan bo'lsa
+ * (eski yozuvlar, qo'lda yozilgan ism) ism bo'yicha izlanadi; topilmasa yangi
+ * kartochka ochiladi. Tushum qabul jadvalidan o'zgarmaydi — reja qatoridagi
+ * «to‘langan» ko'pincha shu qabulning puli, ikkinchi marta qo'shilsa hisob
+ * shishadi. Bemor soni ham qabullardan olinadi; qabuli bo'lmagan shifokorda
+ * rejadagi bemorlar sanaladi.
+ */
+export function mergeDoctorActivity(visits: VisitActivity[], plans: DoctorActivity[]): DoctorCard[] {
+  const cards = new Map<string, DoctorCard>();
+  for (const visit of visits) {
+    cards.set(visit.id, { ...visit, procedures: 0, planned: 0 });
+  }
+  for (const plan of plans) {
+    const byName = plan.doctorId ? undefined : [...cards.values()].find((card) => card.name === plan.doctorName);
+    const card = cards.get(plan.doctorId) ?? byName;
+    if (card) {
+      card.procedures += plan.procedures;
+      card.planned += plan.planned;
+      continue;
+    }
+    cards.set(`name:${plan.doctorName}`, {
+      id: "",
+      name: plan.doctorName,
+      visits: 0,
+      patients: plan.patients,
+      revenue: 0,
+      procedures: plan.procedures,
+      planned: plan.planned,
+    });
+  }
+  return [...cards.values()].sort(
+    (a, b) => b.revenue - a.revenue || b.visits - a.visits || a.name.localeCompare(b.name),
+  );
+}
+
+/* ------------------------------ rentgen va hujjatlar ------------------------------ *//**
  * Stomatologiyada hujjatlar «rentgen», klinikada «hujjatlar» modulida turadi. Ikkalasi
  * bir xil maydon kalitlarini ishlatadi (`tashxis` klinikada `tavsif` bo'lib yuritiladi),
  * shuning uchun bemor profili bitta ro'yxat bilan ikkala sohani ham qoplaydi.

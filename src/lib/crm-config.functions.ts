@@ -14,6 +14,7 @@ import {
   type CrmWidget,
 } from "./crm-config";
 import { invalidateCrmAgentContext } from "./crm-config.server";
+import { doctorActivity, toTreatmentStage } from "./dental";
 import {
   backedTableOf,
   deleteBackedRecord,
@@ -31,6 +32,7 @@ import {
   isMedicalModule,
   isModuleEnabled,
   medicalModuleKeys,
+  medicalPlanModuleKey,
   presetForId,
   readStoredConfig,
   resolvePresetId,
@@ -1137,6 +1139,59 @@ export const getWidgetStats = createServerFn({ method: "GET" })
       }),
     );
     return { widgets: stats };
+  });
+
+/* ------------------------- shifokorlar faoliyati (tibbiy) ---------------------- */
+
+export interface MedicalDoctorActivityRow {
+  doctorId: string;
+  doctorName: string;
+  procedures: number;
+  planned: number;
+  patients: number;
+  revenue: number;
+}
+
+/**
+ * Shu oyning davolash bosqichlari shifokor bo'yicha: bajarilgan muolaja, ochiq
+ * bosqich, davolangan bemor va to'langan summa. Reja moduli tibbiy ma'lumot
+ * hisoblanadi — medical.view yo'q xodim bo'sh ro'yxat oladi, ism-bo'yicha
+ * aggregatsiya mijoz identifikatorlarini tashqariga chiqarmaydi.
+ */
+export const getMedicalDoctorActivity = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<MedicalDoctorActivityRow[]> => {
+    const businessId = await requireBusinessId(context.supabase);
+    const { data: row } = await context.supabase
+      .from("crm_configs")
+      .select("industry, config")
+      .eq("business_id", businessId)
+      .maybeSingle();
+    if (!row) return [];
+    const cfg = readStoredConfig(row.industry, row.config as unknown as CrmConfigData);
+    const presetId = resolvePresetId(null, cfg.presetId);
+    const moduleKey = medicalPlanModuleKey(presetId);
+    if (!moduleKey) return [];
+    if (!(await memberMayViewMedical(context.supabase, businessId, presetId))) return [];
+    const monthStart = new Date();
+    monthStart.setDate(1);
+    monthStart.setHours(0, 0, 0, 0);
+    const { data: rows, error } = await context.supabase
+      .from("crm_records")
+      .select("id, created_at, data")
+      .eq("business_id", businessId)
+      .eq("module_key", moduleKey)
+      .gte("created_at", monthStart.toISOString())
+      .limit(2000);
+    if (error) return [];
+    const stages = (rows ?? []).map((record) =>
+      toTreatmentStage({
+        id: record.id,
+        created_at: record.created_at,
+        data: record.data as Record<string, unknown> | null,
+      }),
+    );
+    return doctorActivity(stages);
   });
 
 /* ------------------------- record attachments ---------------------- */
