@@ -2,9 +2,13 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/lib/auth-middleware";
+import { round2 } from "./order-flow";
 import { requirePermission } from "./guards.server";
 import { requireSection } from "./section-guards.server";
 import { requireBusinessId } from "./tenant.server";
+
+/** Bir xaridorning takroran yuborilgan buyurtmasi hisoblanadigan vaqt oynasi. */
+const DUPLICATE_WINDOW_MS = 20_000;
 
 /** Lightweight pickers used by quick-create dialogs (no heavy joins). */
 export const listPickers = createServerFn({ method: "GET" })
@@ -126,7 +130,24 @@ export const createQuickOrder = createServerFn({ method: "POST" })
       line_total: item.unit_price * item.quantity,
     }));
     const gross = lines.reduce((sum, l) => sum + l.line_total, 0);
-    const total = Math.max(gross - data.discount, 0);
+    const total = round2(Math.max(gross - data.discount, 0));
+
+    // Ikki marta bosilgan «Saqlash» ikki xaridorni yaratmasin: shu mijozning bir xil
+    // summadagi «new» buyurtmasi shu oynada ochilgan bo‘lsa, takrorlamay — borini qaytamiz.
+    // Oyna qasddan qisqa: haqiqiy ketma-ket ikki xaridni yashirmasligi kerak.
+    const { data: twin, error: twinError } = await context.supabase
+      .from("orders")
+      .select("id, order_number")
+      .eq("business_id", businessId)
+      .eq("customer_id", data.customer_id)
+      .eq("status", "new")
+      .eq("total", total)
+      .gte("created_at", new Date(Date.now() - DUPLICATE_WINDOW_MS).toISOString())
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (twinError) throw new Error(twinError.message);
+    if (twin) return twin;
 
     const { data: order, error } = await context.supabase
       .from("orders")

@@ -1836,6 +1836,14 @@ const table: Record<string, string> = {
   "Va yana {v0} qarzdor o'quvchi — eng katta qarz birinchi.": "Hámene {v0} qarzdor oqıwshı — eń úlken qarız birinshi.",
   "O'qituvchilar bo'yicha": "Oqıtıwshılar boyınsha",
   "guruh": "top",
+  "Qabul qilingan": "Qabıl qılǵan",
+  "Qolgan": "Qalǵan",
+  "Qaytarilgan": "Qaytarılǵan",
+  "Qaytarish kerak": "Qaytarıw kerek",
+  "Pulni qaytarilgan deb belgilash": "Aqshanı qaytarılǵan dep belgilew",
+  "{v0} — pul qaytarilgan deb belgilandi": "{v0} — aqsha qaytarılǵan dep belgilendi",
+  "Qaytariladigan to‘lov topilmadi": "Qaytarılatuǵın tólew tabılmadı",
+  "Qaytarib bo‘lmadi": "Qaytarıw múmkin bolmadı",
 };
 
 export default table;

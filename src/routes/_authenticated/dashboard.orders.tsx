@@ -14,16 +14,19 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { LIVE_REFETCH_MS } from "@/lib/polling";
 import { listAssignees } from "@/lib/members.functions";
+import {
+  allowedNextStatuses,
+  collectedForOrder,
+  orderDebt,
+  orderPaymentStatus,
+  refundedForOrder,
+  type MoneyRow,
+} from "@/lib/order-flow";
 import { listOrders, updateOrder } from "@/lib/orders.functions";
+import { refundOrderPayments } from "@/lib/payments.functions";
 import { useHiddenSection } from "@/lib/section-visibility";
 import { useSectionTitle, useTerminology } from "@/lib/terminology";
-import {
-  ORDER_STATUSES,
-  PAYMENT_STATUSES,
-  formatMoney,
-  type OrderStatus,
-  type PaymentStatus,
-} from "@/lib/types";
+import { ORDER_STATUSES, formatMoney, type OrderStatus } from "@/lib/types";
 import { intlLocale, t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/friendly-error";
 
@@ -34,13 +37,6 @@ const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   preparing: "Tayyorlanmoqda",
   delivered: "Yetkazildi",
   cancelled: "Bekor qilindi",
-};
-
-const PAYMENT_STATUS_LABELS: Record<PaymentStatus, string> = {
-  unpaid: "To'lanmagan",
-  partial: "Qisman to'langan",
-  paid: "To'langan",
-  refunded: "Qaytarilgan",
 };
 
 const searchSchema = z.object({
@@ -68,7 +64,6 @@ export const Route = createFileRoute("/_authenticated/dashboard/orders")({
 type OrderPatch = {
   id: string;
   status?: OrderStatus;
-  payment_status?: PaymentStatus;
   assigned_member_id?: string | null;
 };
 
@@ -79,6 +74,7 @@ function OrdersPage() {
   const fetchOrders = useServerFn(listOrders);
   const fetchAssignees = useServerFn(listAssignees);
   const save = useServerFn(updateOrder);
+  const doRefund = useServerFn(refundOrderPayments);
   const hidden = useHiddenSection("/dashboard/orders");
   const { term } = useTerminology();
   const ordersTerm = term("orders");
@@ -127,6 +123,20 @@ function OrdersPage() {
       void queryClient.invalidateQueries({ queryKey: ["products"] });
     },
     onError: (error: unknown) => toast.error(friendlyError(error, t("Yangilash amalga oshmadi"))),
+  });
+
+  const refund = useMutation({
+    mutationFn: (input: { orderId: string }) => doRefund({ data: input }),
+    onSuccess: (result) => {
+      toast.success(
+        result.count
+          ? t("{v0} — pul qaytarilgan deb belgilandi", { v0: formatMoney(result.refunded) })
+          : t("Qaytariladigan to‘lov topilmadi"),
+      );
+      void queryClient.invalidateQueries({ queryKey: ["orders"] });
+      void queryClient.invalidateQueries({ queryKey: ["payments"] });
+    },
+    onError: (error: unknown) => toast.error(friendlyError(error, t("Qaytarib bo‘lmadi"))),
   });
 
   if (hidden) return <Navigate to="/dashboard" replace />;
@@ -206,6 +216,16 @@ function OrdersPage() {
               quantity: number;
               line_total: number;
             }[];
+            // Pul yozuvlari — to'lov holatining yagona manbasi: sahifada holat qo'lda
+            // terilmaydi, shuning uchun «to'langan» deb belgilab qo'yilgan qarzli buyurtma
+            // hisobga kirib qolmaydi.
+            const money = (order.payments ?? []) as MoneyRow[];
+            const collected = collectedForOrder(money);
+            const refunded = refundedForOrder(money);
+            const debt = order.status === "cancelled" ? 0 : orderDebt(Number(order.total ?? 0), collected);
+            const refundDue = order.status === "cancelled" ? collected : 0;
+            const currentStatus = order.status as OrderStatus;
+            const statusOptions: OrderStatus[] = [currentStatus, ...allowedNextStatuses(currentStatus)];
             return (
               <div key={order.id} className="clay-panel clay-hover p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
@@ -213,7 +233,7 @@ function OrdersPage() {
                     <div className="flex items-center gap-2">
                       <p className="font-display text-base font-semibold text-foreground">{order.order_number}</p>
                       <StatusBadge value={order.status} />
-                      <StatusBadge value={order.payment_status} />
+                      <StatusBadge value={orderPaymentStatus(collected, refunded, Number(order.total ?? 0))} />
                     </div>
                     <p className="mt-1 text-sm text-muted-foreground">
                       {customer?.id ? (
@@ -292,14 +312,14 @@ function OrdersPage() {
                   <div>
                     <Label>{t("Buyurtma holati")}</Label>
                     <Select
-                      value={order.status}
+                      value={currentStatus}
                       onValueChange={(value) => mutation.mutate({ id: order.id, status: value as OrderStatus })}
                     >
                       <SelectTrigger>
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        {ORDER_STATUSES.map((value) => (
+                        {statusOptions.map((value) => (
                           <SelectItem key={value} value={value}>
                             {t(ORDER_STATUS_LABELS[value])}
                           </SelectItem>
@@ -309,23 +329,20 @@ function OrdersPage() {
                   </div>
                   <div>
                     <Label>{t("To'lov")}</Label>
-                    <Select
-                      value={order.payment_status}
-                      onValueChange={(value) =>
-                        mutation.mutate({ id: order.id, payment_status: value as PaymentStatus })
-                      }
-                    >
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {PAYMENT_STATUSES.map((value) => (
-                          <SelectItem key={value} value={value}>
-                            {t(PAYMENT_STATUS_LABELS[value])}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    <div className="clay-inset flex h-9 flex-wrap items-center gap-2 rounded-xl px-3 text-xs text-muted-foreground">
+                      <span className="tabular-nums">
+                        {t("Qabul qilingan")}: {formatMoney(collected)}
+                      </span>
+                      {debt > 0 ? <span className="tabular-nums">{t("Qolgan")}: {formatMoney(debt)}</span> : null}
+                      {refunded > 0 ? (
+                        <span className="tabular-nums">{t("Qaytarilgan")}: {formatMoney(refunded)}</span>
+                      ) : null}
+                      {refundDue > 0 ? (
+                        <span className="tabular-nums text-warning">
+                          {t("Qaytarish kerak")}: {formatMoney(refundDue)}
+                        </span>
+                      ) : null}
+                    </div>
                   </div>
                   <div>
                     <Label>{t("Mas’ul")}</Label>
@@ -352,6 +369,19 @@ function OrdersPage() {
                     </Select>
                   </div>
                 </div>
+
+                {refundDue > 0 ? (
+                  <div className="mt-3">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={refund.isPending}
+                      onClick={() => refund.mutate({ orderId: order.id })}
+                    >
+                      {t("Pulni qaytarilgan deb belgilash")}
+                    </Button>
+                  </div>
+                ) : null}
               </div>
             );
           })}

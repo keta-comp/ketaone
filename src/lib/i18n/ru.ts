@@ -1836,6 +1836,14 @@ const table: Record<string, string> = {
   "Va yana {v0} qarzdor o'quvchi — eng katta qarz birinchi.": "И ещё {v0} должников — сначала с наибольшим долгом.",
   "O'qituvchilar bo'yicha": "По преподавателям",
   "guruh": "групп",
+  "Qabul qilingan": "Принято",
+  "Qolgan": "Осталось",
+  "Qaytarilgan": "Возвращено",
+  "Qaytarish kerak": "К возврату",
+  "Pulni qaytarilgan deb belgilash": "Отметить возврат денег",
+  "{v0} — pul qaytarilgan deb belgilandi": "{v0} — отмечено как возвращённое",
+  "Qaytariladigan to‘lov topilmadi": "Нет платежей для возврата",
+  "Qaytarib bo‘lmadi": "Не удалось вернуть",
 };
 
 export default table;

@@ -4,6 +4,9 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/lib/auth-middleware";
 import { requirePermission } from "./guards.server";
 import { compact } from "./compact";
+import { collectedForOrder, orderPaymentStatus, refundedForOrder } from "./order-flow";
+
+const ID = z.string().uuid();
 
 export const listPayments = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -129,7 +132,7 @@ export const savePayment = createServerFn({ method: "POST" })
     });
 
     // Keep the order's payment status aligned with the money actually recorded.
-    if (payload.order_id) await syncOrderPaymentStatus(context.supabase, payload.order_id);
+    if (payload.order_id) await syncOrderPaymentStatus(context.supabase, payload.order_id, businessId);
 
     if (payload.status === "paid") {
       const { notifyCurrentBusiness } = await import("./telegram-notify.server");
@@ -146,43 +149,132 @@ export const deletePayment = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => z.object({ id: z.string() }).parse(input))
   .handler(async ({ data, context }) => {
-    await requirePermission(
+    const businessId = await requirePermission(
       context.supabase,
       "finance.view",
       "Bu amal faqat moliyaga ruxsati bo'lgan xodimlar uchun.",
     );
-    const { error } = await context.supabase.from("payments").delete().eq("id", data.id);
+    const { data: row, error: readError } = await context.supabase
+      .from("payments")
+      .select("id, order_id")
+      .eq("business_id", businessId)
+      .eq("id", data.id)
+      .maybeSingle();
+    if (readError) throw new Error(readError.message);
+    if (!row) throw new Error("To‘lov topilmadi — sahifani yangilab, qayta urinib ko‘ring.");
+    const { error } = await context.supabase.from("payments").delete().eq("id", data.id).eq("business_id", businessId);
     if (error) throw new Error(error.message);
+    // O‘chirilgan to‘lov buyurtmani qarzli qoldirmasin: holatni qaytadan hisoblaymiz.
+    if (row.order_id) await syncOrderPaymentStatus(context.supabase, row.order_id as string, businessId);
     return { ok: true };
   });
 
-type AnyClient = {
+type MoneyClient = {
   from: (table: string) => {
     select: (cols: string) => {
       eq: (
         col: string,
         val: string,
-      ) => Promise<{ data: unknown }> & {
-        single: () => Promise<{ data: unknown; error: unknown }>;
+      ) => {
+        eq: (col: string, val: string) => Promise<{ data: unknown }> & {
+          single: () => Promise<{ data: unknown; error: unknown }>;
+          maybeSingle: () => Promise<{ data: unknown; error: unknown }>;
+        };
+        in: (col: string, vals: string[]) => Promise<{ data: unknown }>;
+      };
+      in: (col: string, vals: string[]) => Promise<{ data: unknown }> & {
+        eq: (col: string, val: string) => Promise<{ data: unknown }>;
       };
     };
-    update: (patch: unknown) => { eq: (col: string, val: string) => Promise<unknown> };
+    update: (patch: unknown) => {
+      eq: (col: string, val: string) => { eq: (col: string, val: string) => Promise<unknown> };
+      in: (col: string, vals: string[]) => Promise<unknown>;
+    };
   };
 };
 
-async function syncOrderPaymentStatus(supabase: unknown, orderId: string) {
-  const client = supabase as AnyClient;
-  const paid = (await client.from("payments").select("amount, status").eq("order_id", orderId)) as {
-    data: { amount: number | string; status: string }[] | null;
+type PaymentMoneyRow = { amount: number | string | null; status: string };
+
+/**
+ * Buyurtmaning to‘lov holati qo‘lda terilmaydi — yozilgan puldan chiqadi.
+ * `refunded` qaytarilgan summa hisobdan ayiriladi, shuning uchun to‘liq qaytarilgan
+ * buyurtma `refunded`, qisman qaytarilgani `partial`/`paid` bo‘lib qoladi.
+ */
+async function syncOrderPaymentStatus(supabase: unknown, orderId: string, businessId: string) {
+  const client = supabase as MoneyClient;
+  const paid = (await client.from("payments").select("amount, status").eq("business_id", businessId).eq("order_id", orderId)) as {
+    data: PaymentMoneyRow[] | null;
   };
-  const order = (await client.from("orders").select("total").eq("id", orderId).single()) as {
+  const order = (await client.from("orders").select("total").eq("business_id", businessId).eq("id", orderId).maybeSingle()) as {
     data: { total: number | string } | null;
   };
   if (!order.data) return;
-  const total = Number(order.data.total ?? 0);
-  const sum = (paid.data ?? [])
-    .filter((p) => p.status === "paid" || p.status === "partial")
-    .reduce((acc, p) => acc + Number(p.amount), 0);
-  const status = sum <= 0 ? "unpaid" : sum >= total ? "paid" : "partial";
-  await client.from("orders").update({ payment_status: status }).eq("id", orderId);
+  const rows = paid.data ?? [];
+  const status = orderPaymentStatus(collectedForOrder(rows), refundedForOrder(rows), Number(order.data.total ?? 0));
+  await client.from("orders").update({ payment_status: status }).eq("business_id", businessId).eq("id", orderId);
 }
+
+/**
+ * Bekor qilingan yoki qaytarilgan buyurtma pulini qaytarish: `paid`/`partial` yozuvlari
+ * bir marta `refunded`ga aylanadi (qayta bosilsa yozuv qolmaydi — ikkinchi marta hech
+ * narsa o‘zgarMaydi), so‘ng buyurtmaning to‘lov holati shu puldan qayta hisoblanadi.
+ */
+export const refundOrderPayments = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        orderId: ID,
+        note: z.string().max(300).optional(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const businessId = await requirePermission(
+      context.supabase,
+      "sales.manage",
+      "To‘lovni faqat savdo bilan shug‘ullanadigan xodim qaytara oladi.",
+    );
+    const { data: ownOrder, error: orderError } = await context.supabase
+      .from("orders")
+      .select("id, order_number")
+      .eq("business_id", businessId)
+      .eq("id", data.orderId)
+      .maybeSingle();
+    if (orderError) throw new Error(orderError.message);
+    if (!ownOrder) throw new Error("Buyurtma topilmadi — sahifani yangilab, qayta urinib ko‘ring.");
+
+    const { data: rows, error: moneyError } = await context.supabase
+      .from("payments")
+      .select("id, amount, status")
+      .eq("business_id", businessId)
+      .eq("order_id", data.orderId)
+      .in("status", ["paid", "partial"])
+      .limit(500);
+    if (moneyError) throw new Error(moneyError.message);
+    const targets = (rows ?? []) as { id: string; amount: number | string; status: string }[];
+    if (!targets.length) return { refunded: 0, count: 0, order_number: ownOrder.order_number };
+
+    const refunded = collectedForOrder(targets as PaymentMoneyRow[]);
+    const { error: updateError } = await context.supabase
+      .from("payments")
+      .update({ status: "refunded", note: data.note ?? "Buyurtma bekor qilindi — pul qaytarildi" })
+      .eq("business_id", businessId)
+      .in(
+        "id",
+        targets.map((row) => row.id),
+      );
+    if (updateError) throw new Error(updateError.message);
+
+    await syncOrderPaymentStatus(context.supabase, data.orderId, businessId);
+    const { logActivity } = await import("./activity.server");
+    await logActivity(context.supabase, {
+      entityType: "order",
+      entityId: data.orderId,
+      action: "payment_refunded",
+      detail: `Pul qaytarildi: ${refunded}`,
+      actorUserId: context.userId,
+    });
+    return { refunded, count: targets.length, order_number: ownOrder.order_number };
+  });
+
