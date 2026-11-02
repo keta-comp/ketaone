@@ -849,9 +849,43 @@ export const getBookingSummary = createServerFn({ method: "GET" })
       .filter((row) => BOOKED_STATUSES.has(row.status as never))
       .slice(0, 5);
 
+    const todayRows = rows.filter((row) => held(row) && inRange(row, todayFrom, todayTo.toISOString()));
+    // Bugungi bemorlar — bir bemorning kun ichida ikki qabuli ikki kishi emas, bittadir.
+    const todayPatients = new Set(
+      todayRows.map((row) => (row.customers as { id?: string } | null)?.id).filter(Boolean),
+    ).size;
+
+    // Shifokorlar faoliyati (shu oy): qabul soni, davom etgan bemorlar va yopilgan tushum.
+    const activity = new Map<
+      string,
+      { id: string; name: string; visits: number; patients: Set<string>; revenue: number }
+    >();
+    for (const row of rows) {
+      if (!held(row)) continue;
+      const employee = row.employees as { id?: string; full_name?: string | null } | null;
+      if (!employee?.id) continue;
+      const entry =
+        activity.get(employee.id) ??
+        { id: employee.id, name: employee.full_name || "Xodim", visits: 0, patients: new Set<string>(), revenue: 0 };
+      entry.visits += 1;
+      const patientId = (row.customers as { id?: string } | null)?.id;
+      if (patientId) entry.patients.add(patientId);
+      if (row.status === "completed") entry.revenue += Number(row.price ?? 0);
+      activity.set(employee.id, entry);
+    }
+    const byEmployee = [...activity.values()]
+      .map((entry) => ({
+        id: entry.id,
+        name: entry.name,
+        visits: entry.visits,
+        patients: entry.patients.size,
+        revenue: entry.revenue,
+      }))
+      .sort((a, b) => b.revenue - a.revenue || b.visits - a.visits || a.name.localeCompare(b.name));
+
     return {
-      todayCount: rows.filter((row) => held(row) && inRange(row, todayFrom, todayTo.toISOString()))
-        .length,
+      todayCount: todayRows.length,
+      todayPatients,
       weekCount: rows.filter(
         (row) => held(row) && inRange(row, from(isoDay(weekStart)), weekTo.toISOString()),
       ).length,
@@ -862,6 +896,7 @@ export const getBookingSummary = createServerFn({ method: "GET" })
       revenueMonth: rows
         .filter((row) => row.status === "completed")
         .reduce((sum, row) => sum + Number(row.price ?? 0), 0),
+      byEmployee,
       upcoming,
     };
   });

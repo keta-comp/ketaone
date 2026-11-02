@@ -93,6 +93,8 @@ export async function buildKpis(supabase: Client) {
 
   const revenueToday = (paidToday.data ?? []).reduce((s, r) => s + num(r.amount), 0);
   const revenueMonth = (paidMonth.data ?? []).reduce((s, r) => s + num(r.amount), 0);
+  const expenseToday = (spentToday.data ?? []).reduce((s, r) => s + num(r.amount), 0);
+  const expenseMonth = (spentMonth.data ?? []).reduce((s, r) => s + num(r.amount), 0);
   const pendingRows = pendingPayments.data ?? [];
   const pendingAmount = pendingRows.reduce((s, r) => s + num(r.amount), 0);
 
@@ -100,8 +102,12 @@ export async function buildKpis(supabase: Client) {
     currency: settings.data?.currency ?? "UZS",
     revenueToday,
     revenueMonth,
-    expenseToday: (spentToday.data ?? []).reduce((s, r) => s + num(r.amount), 0),
-    expenseMonth: (spentMonth.data ?? []).reduce((s, r) => s + num(r.amount), 0),
+    expenseToday,
+    expenseMonth,
+    // Sof foyda — daftardagi faktik kirim ayirim. Xarajatlar kirimsiz ham hisoblanadi:
+    // oy boshida hali kirim bo'lmagan to'lov «zarar» bo'lib chiqmasligi uchun.
+    profitToday: revenueToday - expenseToday,
+    profitMonth: revenueMonth - expenseMonth,
     newCustomers: newCustomers.count ?? 0,
     newOrders: newOrders.count ?? 0,
     pendingPaymentsCount: pendingRows.length,

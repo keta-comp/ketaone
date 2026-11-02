@@ -187,7 +187,7 @@ export const getCustomerProfile = createServerFn({ method: "GET" })
   .inputValidator((input: unknown) => z.object({ id: z.string() }).parse(input))
   .handler(async ({ data, context }) => {
     const { role } = await memberContext(context.supabase);
-    const [customer, orders, payments, tasks, activities, conversations] = await Promise.all([
+    const [customer, orders, payments, tasks, activities, conversations, appointments] = await Promise.all([
       context.supabase
         .from("customers")
         .select("*")
@@ -219,6 +219,16 @@ export const getCustomerProfile = createServerFn({ method: "GET" })
         .select("id, channel, mode, last_message_preview, last_message_at")
         .eq("customer_id", data.id)
         .order("last_message_at", { ascending: false }),
+      // Tashriflar tarixi — qabullar jadvali. Shifokor nomi bilan keladi: bemorni
+      // kim ko'rigini tarixda ko'rish shart.
+      context.supabase
+        .from("appointments")
+        .select(
+          "id, starts_at, ends_at, status, service_name, price, note, employees:employee_id(id, full_name)",
+        )
+        .eq("customer_id", data.id)
+        .order("starts_at", { ascending: false })
+        .limit(200),
     ]);
     if (customer.error) throw new Error(customer.error.message);
     const namedCustomer = await withAssigneeName(context.supabase, customer.data);
@@ -231,6 +241,7 @@ export const getCustomerProfile = createServerFn({ method: "GET" })
       tasks: tasks.data ?? [],
       activities: activities.data ?? [],
       conversations: conversations.data ?? [],
+      appointments: appointments.data ?? [],
     };
   });
 

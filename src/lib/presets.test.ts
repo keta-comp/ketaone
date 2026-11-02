@@ -27,6 +27,7 @@ import {
   isRouteAllowed,
   isSectionVisible,
   isClubPreset,
+  isMedicalPreset,
   menuForPreset,
   medicalCardModuleKey,
   medicalModuleKeys,
@@ -733,6 +734,51 @@ describe("preset registry", () => {
           if (!Object.prototype.hasOwnProperty.call(table, step.label))
             missing.push(`${id}/${name}: ${step.label}`);
         }
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+
+  test("tibbiy soha belgisi faqat klinika va stomatologiyani oladi", () => {
+    expect(isMedicalPreset("klinika")).toBe(true);
+    expect(isMedicalPreset("stomatologiya")).toBe(true);
+    // Shifokor ko'rsatkichi va bemor maxfiyligi boshqa sohaga aralashmasin.
+    for (const id of PRESET_IDS) {
+      if (id === "klinika" || id === "stomatologiya") continue;
+      expect(isMedicalPreset(id)).toBe(false);
+    }
+    expect(isMedicalPreset(null)).toBe(false);
+    expect(isMedicalPreset(undefined)).toBe(false);
+    expect(isMedicalPreset("not-a-preset")).toBe(false);
+  });
+
+  test("har ikki tibbiy soha kartasida tug'ilgan kun maydoni bor", () => {
+    for (const id of ["klinika", "stomatologiya"]) {
+      const cardKey = medicalCardModuleKey(id);
+      expect(cardKey).toBeTruthy();
+      const fields = crmConfigForPreset(id).modules.find((m) => m.key === cardKey)?.fields ?? [];
+      expect(fields.map((f) => f.key)).toContain("tugilgan_kun");
+    }
+  });
+
+  test("dashboard va bemor profilining yangi atamalari har bir tilda tarjima qilingan", () => {
+    const keys = [
+      "Sof foyda",
+      "Shifokorlar faoliyati",
+      "Shu oy: qabul, bemor va yopilgan tushum.",
+      "{v0} ta qabul",
+      "{v0} ta bemor",
+      "Qabullar (",
+      "Jadvalda ochish",
+      "Qabul tarixi bo‘sh.",
+      "Bu oy",
+      "Bemorlar",
+      "Tug‘ilgan kun",
+    ];
+    const missing = [];
+    for (const key of keys) {
+      for (const [name, table] of [["en", en], ["ru", ru], ["kaa", kaa]]) {
+        if (!Object.prototype.hasOwnProperty.call(table, key)) missing.push(`${name}: ${key}`);
       }
     }
     expect(missing).toEqual([]);

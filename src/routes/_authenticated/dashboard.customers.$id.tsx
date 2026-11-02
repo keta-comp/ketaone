@@ -84,6 +84,7 @@ function CustomerProfile() {
     payments,
     tasks,
     activities,
+    appointments,
     canErase,
     canConsent,
   } = query.data;
@@ -92,6 +93,8 @@ function CustomerProfile() {
   const currency = "UZS";
   const rowLink = "shrink-0 text-xs font-medium text-primary underline-offset-4 hover:underline";
   const showOrders = !isHidden("/dashboard/orders");
+  // Qabullar bo'limi presetda yoqilganida tashriflar tarixi ko'rinadi.
+  const showVisits = !isHidden("/dashboard/appointments");
 
   const runPrivacyAction = async (action: () => Promise<void>) => {
     setBusy(true);
@@ -254,6 +257,9 @@ function CustomerProfile() {
           <TabsTrigger value="overview">{t("Umumiy")}</TabsTrigger>
           {showOrders ? <TabsTrigger value="orders">{t("Buyurtmalar (")}{orders.length})</TabsTrigger> : null}
           <TabsTrigger value="payments">{t("To‘lovlar (")}{payments.length})</TabsTrigger>
+          {showVisits ? (
+            <TabsTrigger value="visits">{t("Qabullar (")}{appointments.length})</TabsTrigger>
+          ) : null}
           <TabsTrigger value="tasks">{t("Vazifalar (")}{tasks.length})</TabsTrigger>
           {dental.enabled ? <TabsTrigger value="dental">{t("Odontogramma")}</TabsTrigger> : null}
           <TabsTrigger value="linked">{t("Sohaviy yozuvlar")} ({linked.data?.length ?? 0})</TabsTrigger>
@@ -277,6 +283,7 @@ function CustomerProfile() {
                 {t(cardLabel ?? "Bemor kartasi")}
               </p>
               <div className="mt-2 grid gap-3 sm:grid-cols-2">
+                <Field label={t("Tug‘ilgan kun")} value={medicalCell(anamnesis["tugilgan_kun"])} />
                 <Field label={t("Allergiya")} value={medicalCell(anamnesis["allergiya"])} />
                 <Field label={t("Qon guruhi")} value={medicalCell(anamnesis["qon_guruhi"])} />
                 <Field label={t("Anamnez")} value={medicalCell(anamnesis["anamnez"])} />
@@ -369,6 +376,37 @@ function CustomerProfile() {
             })
           )}
         </TabsContent>
+
+        {showVisits ? (
+          <TabsContent value="visits" className="mt-3 space-y-2">
+            {appointments.length === 0 ? (
+              <Empty text={t("Qabul tarixi bo‘sh.")} />
+            ) : (
+              appointments.map((visit) => {
+                const doctor = (visit.employees ?? null) as { full_name?: string | null } | null;
+                const starts = new Date(visit.starts_at);
+                return (
+                  <Row
+                    key={visit.id}
+                    title={visit.service_name || t("Qabul")}
+                    subtitle={`${starts.toLocaleDateString("uz-UZ")} ${starts.toLocaleTimeString("uz-UZ", {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}${doctor?.full_name ? ` • ${doctor.full_name}` : ""}${
+                      visit.price ? ` • ${formatMoney(Number(visit.price), currency)}` : ""
+                    }`}
+                    badge={visit.status}
+                    action={
+                      <Link to="/dashboard/appointments" className={rowLink}>
+                        {t("Jadvalda ochish")}
+                      </Link>
+                    }
+                  />
+                );
+              })
+            )}
+          </TabsContent>
+        ) : null}
 
         <TabsContent value="tasks" className="mt-3 space-y-2">
           {tasks.length === 0 ? (

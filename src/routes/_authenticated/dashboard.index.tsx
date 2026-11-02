@@ -20,7 +20,7 @@ import { LIVE_REFETCH_MS } from "@/lib/polling";
 import { getBookingSummary } from "@/lib/appointments.functions";
 import { getMyCrmConfig, getWidgetStats } from "@/lib/crm-config.functions";
 import { getDashboardKpis } from "@/lib/workspace.functions";
-import { hiddenRoutesForPreset, homeRouteForPreset, resolvePresetId } from "@/lib/presets";
+import { hiddenRoutesForPreset, homeRouteForPreset, isMedicalPreset, resolvePresetId } from "@/lib/presets";
 import { listOrders } from "@/lib/orders.functions";
 import { formatMoney } from "@/lib/types";
 import { intlLocale, t } from "@/lib/i18n";
@@ -50,6 +50,8 @@ function Overview() {
 
   const crmConfig = useQuery({ queryKey: ["crm-config"], queryFn: () => fetchConfig() });
   const presetId = resolvePresetId(crmConfig.data?.industry, crmConfig.data?.config?.presetId);
+  // Tibbiy sohada shifokor faoliyati ko'rsatkichi kerak: qabulxona emas, davolash.
+  const isMedical = isMedicalPreset(presetId);
   // Klub presetlarida «Umumiy ko‘rinish» bo‘limi yo‘q — dashboard raqam so‘ramaydi,
   // birinchi bo‘limga yuboradi.
   const landing = homeRouteForPreset(presetId);
@@ -122,6 +124,14 @@ function Overview() {
             value={formatMoney(data.expenseToday, currency)}
             hint={`Bu oy: ${formatMoney(data.expenseMonth, currency)}`}
             icon={<TrendingDown className="size-4" />}
+          />
+        </Link>
+        <Link to="/dashboard/finance" className="block">
+          <StatCard
+            label={t("Sof foyda")}
+            value={formatMoney(data.profitToday, currency)}
+            hint={`${t("Bu oy")}: ${formatMoney(data.profitMonth, currency)}`}
+            icon={data.profitMonth < 0 ? <TrendingDown className="size-4" /> : <TrendingUp className="size-4" />}
           />
         </Link>
         <Link to="/dashboard/customers" className="block">
@@ -202,7 +212,7 @@ function Overview() {
             <StatCard
               label={t("Bugungi qabullar")}
               value={bookings.data.todayCount}
-              hint={`${t("Hafta")}: ${bookings.data.weekCount} · ${t("Oy")}: ${bookings.data.monthCount}`}
+              hint={`${t("Bemorlar")}: ${bookings.data.todayPatients} · ${t("Hafta")}: ${bookings.data.weekCount} · ${t("Oy")}: ${bookings.data.monthCount}`}
               icon={<CalendarCheck className="size-4" />}
             />
             <StatCard
@@ -247,6 +257,35 @@ function Overview() {
               })}
             </div>
           ) : null}
+        </section>
+      ) : null}
+
+      {isMedical && bookings.data && bookings.data.byEmployee.length > 0 ? (
+        <section className="clay-panel p-5">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="font-display text-lg font-semibold">{t("Shifokorlar faoliyati")}</h2>
+              <p className="mt-0.5 text-xs text-muted-foreground">{t("Shu oy: qabul, bemor va yopilgan tushum.")}</p>
+            </div>
+            <Button asChild variant="ghost" size="sm">
+              <Link to="/dashboard/employees">{t("Barchasi")}</Link>
+            </Button>
+          </div>
+          <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+            {bookings.data.byEmployee.map((doctor) => (
+              <div key={doctor.id} className="clay-inset rounded-2xl px-4 py-3">
+                <div className="flex items-center justify-between gap-3">
+                  <p className="min-w-0 truncate text-sm font-medium">{doctor.name}</p>
+                  <span className="shrink-0 text-sm font-semibold tabular-nums">
+                    {formatMoney(doctor.revenue, currency)}
+                  </span>
+                </div>
+                <p className="mt-1 text-xs text-muted-foreground tabular-nums">
+                  {t("{v0} ta qabul", { v0: doctor.visits })} · {t("{v0} ta bemor", { v0: doctor.patients })}
+                </p>
+              </div>
+            ))}
+          </div>
         </section>
       ) : null}
 

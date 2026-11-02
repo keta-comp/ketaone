@@ -1652,6 +1652,13 @@ const table: Record<string, string> = {
   "Avtomobil modeli va raqami": "Car model and plate number",
   "Obyekt manzili": "Site address",
   "Buyurtma manzili": "Order address",
+  "Shifokorlar faoliyati": "Doctor activity",
+  "Shu oy: qabul, bemor va yopilgan tushum.": "This month: visits, patients and completed revenue.",
+  "{v0} ta qabul": "{v0} visits",
+  "{v0} ta bemor": "{v0} patients",
+  "Qabullar (": "Visits (",
+  "Jadvalda ochish": "Open in schedule",
+  "Qabul tarixi bo‘sh.": "No visit history yet.",
 };
 
 export default table;

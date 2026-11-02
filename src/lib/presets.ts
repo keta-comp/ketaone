@@ -1130,6 +1130,15 @@ export function isMedicalModule(id: string, moduleKey: string): boolean {
   return medicalModuleKeys(id).includes(moduleKey);
 }
 
+/**
+ * Tibbiy soha — klinikalar va stomatologiyalar. Bunday presetlarda bemorning
+ * kasallik tarixi bor, shuning uchun maxfiylik chegarasi va shifokor
+ * ko'rsatkichlari shu belgidan ochiladi.
+ */
+export function isMedicalPreset(id: string | null | undefined): boolean {
+  return medicalModuleKeys(id ?? "").length > 0;
+}
+
 /** Anamnez o'qiladigan bitta modul kaliti; tibbiy bo'lmagan sohada `null`. */
 export function medicalCardModuleKey(id: string): string | null {
   return PRESETS[id]?.medicalCardModuleKey ?? null;
