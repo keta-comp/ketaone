@@ -29,6 +29,7 @@ import {
   setEmployeeServices,
 } from "@/lib/employees.functions";
 import { listServices } from "@/lib/appointments.functions";
+import { getTeam } from "@/lib/members.functions";
 import { intlLocale, t } from "@/lib/i18n";
 import { ROLE_LABELS } from "@/lib/roles";
 import { isMedicalPreset } from "@/lib/presets";
@@ -642,11 +643,9 @@ function EmployeesPage() {
   const queryClient = useQueryClient();
   const { term, presetId } = useTerminology();
   const staff = term("employees");
-  // Kirish hisobi faqat tibbiy sohaga kerak: shifokorning bemorlarga
-  // chegarasi shu bog'lanish ustida quriladi.
-  const isMedical = isMedicalPreset(presetId);
   const fetchEmployees = useServerFn(listEmployees);
   const fetchBranches = useServerFn(listBranches);
+  const fetchTeam = useServerFn(getTeam);
   const save = useServerFn(saveEmployee);
   const remove = useServerFn(deleteEmployee);
 
@@ -657,7 +656,12 @@ function EmployeesPage() {
     queryKey: ["employees", "all"],
     queryFn: () => fetchEmployees({ data: { includeInactive: true } }),
   });
+  const team = useQuery({ queryKey: ["team"], queryFn: () => fetchTeam() });
   const branches = useQuery({ queryKey: ["branches"], queryFn: () => fetchBranches({ data: {} }) });
+
+  // Kirish hisobi — «har shifokor faqat o'z bemorlarini ko'radi» chegarasining
+  // asosi: faqat tibbiy soha va faqat uni bog'lay oladigan egasi/admin ko'radi.
+  const showAccounts = isMedicalPreset(presetId) && team.data?.isAdmin === true;
   useSectionTitle(staff.many);
 
   const invalidate = () => {
@@ -926,7 +930,7 @@ function EmployeesPage() {
               <TabsTrigger value="schedule">{t("Ish jadvali")}</TabsTrigger>
               <TabsTrigger value="services">{t("Malaka")}</TabsTrigger>
               <TabsTrigger value="timeoff">{t("Ta'tillar")}</TabsTrigger>
-              {isMedical ? <TabsTrigger value="account">{t("Kirish hisobi")}</TabsTrigger> : null}
+              {showAccounts ? <TabsTrigger value="account">{t("Kirish hisobi")}</TabsTrigger> : null}
             </TabsList>
             <TabsContent value="schedule" className="mt-4">
               <ScheduleEditor employeeId={selected.id} />
@@ -937,7 +941,7 @@ function EmployeesPage() {
             <TabsContent value="timeoff" className="mt-4">
               <TimeOffEditor employeeId={selected.id} />
             </TabsContent>
-            {isMedical ? (
+            {showAccounts ? (
               <TabsContent value="account" className="mt-4">
                 <AccountEditor key={selected.id} employee={selected} />
               </TabsContent>

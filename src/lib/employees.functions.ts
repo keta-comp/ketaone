@@ -3,6 +3,7 @@ import type { DbClient } from "./pg-rest.server";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/lib/auth-middleware";
+import { requirePermission } from "./guards.server";
 import { can, type MemberRole } from "./roles";
 import { requireBusinessId } from "./tenant.server";
 
@@ -186,7 +187,13 @@ export const linkEmployeeAccount = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
-    const businessId = await requireStaffAdmin(context.supabase);
+    // Bu yozuv kirish huquqining asosini belgilaydi, shuning uchun uni menejer
+    // emas, faqat egasi yoki admin bog'laydi (members.manage).
+    const businessId = await requirePermission(
+      context.supabase,
+      "members.manage",
+      "Kirish hisobini faqat egasi yoki admin bog'laydi.",
+    );
     await assertOwnRecord(context.supabase, businessId, "employees", data.employeeId, "Xodim");
 
     if (data.userId) {

@@ -193,7 +193,8 @@ describe("server funksiya ruxsat qatlami", () => {
 
     const link = fns.find((fn) => fn.name === "linkEmployeeAccount");
     expect(link).toBeDefined();
-    expect(link.body).toContain("requireStaffAdmin(");
+    expect(link.body).toContain('requirePermission(');
+    expect(link.body).toContain('"members.manage"');
     expect(link.body).toContain('.from("business_members")');
     expect(link.body).toContain('.eq("business_id", businessId)');
     expect(link.body).toContain('.eq("user_id", data.userId)');
