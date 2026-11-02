@@ -1659,6 +1659,9 @@ const table: Record<string, string> = {
   "Qabullar (": "Приёмы (",
   "Jadvalda ochish": "Открыть в расписании",
   "Qabul tarixi bo‘sh.": "История приёмов пуста.",
+  "Xarajat": "Расходы",
+  "Xarajat ulushi": "Доля расходов",
+  "Tushum va xarajat dinamikasi": "Динамика выручки и расходов",
 };
 
 export default table;

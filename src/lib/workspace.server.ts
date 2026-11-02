@@ -242,6 +242,8 @@ export interface ReportResult {
   to: string;
   kpis: {
     revenue: number;
+    expenses: number;
+    profit: number;
     orders: number;
     completedOrders: number;
     conversionRate: number;
@@ -249,7 +251,7 @@ export interface ReportResult {
     newCustomers: number;
     pendingPayments: number;
   };
-  days: { date: string; label: string; revenue: number; orders: number }[];
+  days: { date: string; label: string; revenue: number; expenses: number; orders: number }[];
   bySource: { name: string; customers: number }[];
   byMember: { name: string; orders: number; revenue: number }[];
   topProducts: { name: string; quantity: number; revenue: number }[];
@@ -257,7 +259,7 @@ export interface ReportResult {
 
 export async function buildReport(supabase: Client, from: string, to: string): Promise<ReportResult> {
   const businessId = await requireBusinessId(supabase);
-  const [settings, orders, customers, payments, items] = await Promise.all([
+  const [settings, orders, customers, payments, items, expenses] = await Promise.all([
     supabase.from("business_settings").select("currency").limit(1).maybeSingle(),
     supabase
       .from("orders")
@@ -272,6 +274,12 @@ export async function buildReport(supabase: Client, from: string, to: string): P
       .gte("created_at", from)
       .lte("created_at", to)
       .limit(5000),
+    // Xarajat sanasi oddiy kun — davr chegarasi ham kun ko'rinishida olinadi.
+    supabase
+      .from("expenses")
+      .select("amount, expense_date")
+      .gte("expense_date", from.slice(0, 10))
+      .lte("expense_date", to.slice(0, 10)),
   ]);
 
   const orderRows = (orders.data ?? []).filter((o) => o.status !== "cancelled");
@@ -279,24 +287,32 @@ export async function buildReport(supabase: Client, from: string, to: string): P
   const revenue = paymentRows
     .filter((p) => p.status === "paid" || p.status === "partial")
     .reduce((s, p) => s + num(p.amount), 0);
+  const expenseRows = expenses.data ?? [];
+  const expensesTotal = expenseRows.reduce((s, e) => s + num(e.amount), 0);
   const pendingPayments = paymentRows.filter((p) => p.status === "pending").reduce((s, p) => s + num(p.amount), 0);
   const completedOrders = orderRows.filter((o) => o.status === "delivered").length;
   const orderTotal = orderRows.reduce((s, o) => s + num(o.total), 0);
 
   // day buckets
-  const dayMap = new Map<string, { date: string; label: string; revenue: number; orders: number }>();
+  const dayMap = new Map<
+    string,
+    { date: string; label: string; revenue: number; expenses: number; orders: number }
+  >();
   const cursor = new Date(from);
   const end = new Date(to);
   while (cursor <= end) {
     const key = cursor.toISOString().slice(0, 10);
-    dayMap.set(key, { date: key, label: key.slice(5), revenue: 0, orders: 0 });
+    dayMap.set(key, { date: key, label: key.slice(5), revenue: 0, expenses: 0, orders: 0 });
     cursor.setUTCDate(cursor.getUTCDate() + 1);
   }
   for (const p of paymentRows) {
     if (p.status !== "paid" && p.status !== "partial") continue;
-    const key = (p.paid_at ?? p.created_at).slice(0, 10);
-    const bucket = dayMap.get(key);
+    const bucket = dayMap.get((p.paid_at ?? p.created_at).slice(0, 10));
     if (bucket) bucket.revenue += num(p.amount);
+  }
+  for (const e of expenseRows) {
+    const bucket = dayMap.get(String(e.expense_date ?? "").slice(0, 10));
+    if (bucket) bucket.expenses += num(e.amount);
   }
   for (const o of orderRows) {
     const bucket = dayMap.get(o.created_at.slice(0, 10));
@@ -343,6 +359,8 @@ export async function buildReport(supabase: Client, from: string, to: string): P
     to,
     kpis: {
       revenue,
+      expenses: expensesTotal,
+      profit: revenue - expensesTotal,
       orders: orderRows.length,
       completedOrders,
       // Konversiya endi buyurtmalar ustida hisoblanadi: Murojaatlar bo'limi ochildi.

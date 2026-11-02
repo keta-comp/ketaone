@@ -22,6 +22,8 @@ import { Input } from "@/components/ui/input";
 import { dateRangeFromPreset, REPORT_PRESETS } from "@/lib/crm-core";
 import { exportReportExcel, getReport } from "@/lib/workspace.functions";
 import { exportBookingCsv, getBookingReport } from "@/lib/booking-reports.functions";
+import { useSectionVisibility } from "@/lib/section-visibility";
+import { useTerminology } from "@/lib/terminology";
 import { formatMoney } from "@/lib/types";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/friendly-error";
@@ -46,6 +48,7 @@ function ReportsPage() {
   const exportExcel = useServerFn(exportReportExcel);
   const fetchBooking = useServerFn(getBookingReport);
   const exportCsv = useServerFn(exportBookingCsv);
+  const { isHidden } = useSectionVisibility();
   const [preset, setPreset] = useState("30d");
   const [custom, setCustom] = useState<{ from: string; to: string }>(() => {
     const range = dateRangeFromPreset("30d");
@@ -53,6 +56,9 @@ function ReportsPage() {
   });
   const [exporting, setExporting] = useState(false);
   const [exportingCsv, setExportingCsv] = useState(false);
+  // Klinika va stomatologiyada buyurtma yo'q: ularning paneli nol ko'rinib turmasligi uchun
+  // preset yashirgan bo'lim hisobotda ham yashiriladi.
+  const showOrders = !isHidden("/dashboard/orders");
 
   const range = useMemo(() => {
     if (preset === "custom") {
@@ -168,7 +174,7 @@ function ReportsPage() {
       ) : query.error ? (
         <ErrorState error={query.error} onRetry={() => void query.refetch()} />
       ) : (
-        <ReportBody data={query.data} />
+        <ReportBody data={query.data} showOrders={showOrders} />
       )}
 
       <BookingReportSection
@@ -181,7 +187,14 @@ function ReportsPage() {
   );
 }
 
-function ReportBody({ data }: { data: Awaited<ReturnType<typeof getReport>> }) {
+function ReportBody({
+  data,
+  showOrders,
+}: {
+  data: Awaited<ReturnType<typeof getReport>>;
+  showOrders: boolean;
+}) {
+  const { term } = useTerminology();
   const currency = data.currency;
   const days = data.days.map((day) => ({
     ...day,
@@ -192,15 +205,34 @@ function ReportBody({ data }: { data: Awaited<ReturnType<typeof getReport>> }) {
     <>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label={t("Tushum")} value={formatMoney(data.kpis.revenue, currency)} />
-        <StatCard label={t("Buyurtmalar")} value={data.kpis.orders} hint={t("Yakunlangan: {v0}", { v0: data.kpis.completedOrders })} />
-        <StatCard label={t("Konversiya")} value={`${data.kpis.conversionRate}%`} />
-        <StatCard label={t("O‘rtacha buyurtma")} value={formatMoney(data.kpis.averageOrderValue, currency)} />
-        <StatCard label={t("Yangi mijozlar")} value={data.kpis.newCustomers} />
+        <StatCard label={t("Xarajat")} value={formatMoney(data.kpis.expenses, currency)} />
+        <StatCard
+          label={t("Sof foyda")}
+          value={formatMoney(data.kpis.profit, currency)}
+          {...(data.kpis.revenue
+            ? {
+                hint: `${t("Xarajat ulushi")}: ${Math.round(
+                  (data.kpis.expenses / data.kpis.revenue) * 100,
+                )}%`,
+              }
+            : {})}
+        />
         <StatCard label={t("Kutilayotgan to‘lovlar")} value={formatMoney(data.kpis.pendingPayments, currency)} />
+        {showOrders ? (
+          <>
+            <StatCard label={t("Buyurtmalar")} value={data.kpis.orders} hint={t("Yakunlangan: {v0}", { v0: data.kpis.completedOrders })} />
+            <StatCard label={t("Konversiya")} value={`${data.kpis.conversionRate}%`} />
+            <StatCard label={t("O‘rtacha buyurtma")} value={formatMoney(data.kpis.averageOrderValue, currency)} />
+          </>
+        ) : null}
+        <StatCard
+          label={t("Yangi {v0}", { v0: term("customers").many.toLowerCase() })}
+          value={data.kpis.newCustomers}
+        />
       </div>
 
       <section className="clay-panel p-5">
-        <h2 className="font-display text-base font-semibold">{t("Tushum dinamikasi")}</h2>
+        <h2 className="font-display text-base font-semibold">{t("Tushum va xarajat dinamikasi")}</h2>
         <div className="mt-4 h-64">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={days}>
@@ -208,13 +240,14 @@ function ReportBody({ data }: { data: Awaited<ReturnType<typeof getReport>> }) {
               <XAxis dataKey="label" tick={{ fontSize: 11 }} stroke="var(--muted-foreground)" />
               <YAxis tick={{ fontSize: 11 }} stroke="var(--muted-foreground)" width={70} />
               <Tooltip formatter={(value: number) => formatMoney(value, currency)} />
-              <Line type="monotone" dataKey="revenue" stroke="var(--foreground)" strokeWidth={2} dot={false} />
+              <Line type="monotone" dataKey="revenue" name={t("Tushum")} stroke="var(--foreground)" strokeWidth={2} dot={false} />
+              <Line type="monotone" dataKey="expenses" name={t("Xarajat")} stroke="var(--destructive)" strokeWidth={2} dot={false} />
             </LineChart>
           </ResponsiveContainer>
         </div>
       </section>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      {showOrders ? (
         <section className="clay-panel p-5">
           <h2 className="font-display text-base font-semibold">{t("Kunlik buyurtmalar")}</h2>
           <div className="mt-4 h-56">
@@ -229,7 +262,9 @@ function ReportBody({ data }: { data: Awaited<ReturnType<typeof getReport>> }) {
             </ResponsiveContainer>
           </div>
         </section>
+      ) : null}
 
+      <div className="grid gap-4 lg:grid-cols-2">
         <section className="clay-panel p-5">
           <h2 className="font-display text-base font-semibold">{t("Manbalar")}</h2>
           <div className="mt-3 space-y-2">
@@ -240,7 +275,7 @@ function ReportBody({ data }: { data: Awaited<ReturnType<typeof getReport>> }) {
                 <div key={row.name} className="clay-inset flex items-center justify-between rounded-2xl px-3 py-2 text-sm">
                   <span>{row.name}</span>
                   <span className="text-muted-foreground">
-                    {row.customers} {t("mijoz")}
+                    {row.customers} {t(term("customers").one.toLowerCase())}
                   </span>
                 </div>
               ))
@@ -248,41 +283,45 @@ function ReportBody({ data }: { data: Awaited<ReturnType<typeof getReport>> }) {
           </div>
         </section>
 
-        <section className="clay-panel p-5">
-          <h2 className="font-display text-base font-semibold">{t("Jamoa bo‘yicha")}</h2>
-          <div className="mt-3 space-y-2">
-            {data.byMember.length === 0 ? (
-              <p className="text-sm text-muted-foreground">{t("Ma’lumot yo‘q.")}</p>
-            ) : (
-              data.byMember.map((row) => (
-                <div key={row.name} className="clay-inset flex items-center justify-between rounded-2xl px-3 py-2 text-sm">
-                  <span>{row.name}</span>
-                  <span className="text-muted-foreground">
-                    {formatMoney(row.revenue, currency)} • {row.orders} buyurtma
-                  </span>
-                </div>
-              ))
-            )}
-          </div>
-        </section>
+        {showOrders ? (
+          <>
+            <section className="clay-panel p-5">
+              <h2 className="font-display text-base font-semibold">{t("Jamoa bo‘yicha")}</h2>
+              <div className="mt-3 space-y-2">
+                {data.byMember.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">{t("Ma’lumot yo‘q.")}</p>
+                ) : (
+                  data.byMember.map((row) => (
+                    <div key={row.name} className="clay-inset flex items-center justify-between rounded-2xl px-3 py-2 text-sm">
+                      <span>{row.name}</span>
+                      <span className="text-muted-foreground">
+                        {formatMoney(row.revenue, currency)} • {row.orders} buyurtma
+                      </span>
+                    </div>
+                  ))
+                )}
+              </div>
+            </section>
 
-        <section className="clay-panel p-5">
-          <h2 className="font-display text-base font-semibold">{t("Eng ko‘p sotilganlar")}</h2>
-          <div className="mt-3 space-y-2">
-            {data.topProducts.length === 0 ? (
-              <p className="text-sm text-muted-foreground">{t("Ma’lumot yo‘q.")}</p>
-            ) : (
-              data.topProducts.map((row) => (
-                <div key={row.name} className="clay-inset flex items-center justify-between rounded-2xl px-3 py-2 text-sm">
-                  <span className="truncate">{row.name}</span>
-                  <span className="shrink-0 text-muted-foreground">
-                    {row.quantity} {t("dona •")}{" "}{formatMoney(row.revenue, currency)}
-                  </span>
-                </div>
-              ))
-            )}
-          </div>
-        </section>
+            <section className="clay-panel p-5">
+              <h2 className="font-display text-base font-semibold">{t("Eng ko‘p sotilganlar")}</h2>
+              <div className="mt-3 space-y-2">
+                {data.topProducts.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">{t("Ma’lumot yo‘q.")}</p>
+                ) : (
+                  data.topProducts.map((row) => (
+                    <div key={row.name} className="clay-inset flex items-center justify-between rounded-2xl px-3 py-2 text-sm">
+                      <span className="truncate">{row.name}</span>
+                      <span className="shrink-0 text-muted-foreground">
+                        {row.quantity} {t("dona •")}{" "}{formatMoney(row.revenue, currency)}
+                      </span>
+                    </div>
+                  ))
+                )}
+              </div>
+            </section>
+          </>
+        ) : null}
       </div>
     </>
   );

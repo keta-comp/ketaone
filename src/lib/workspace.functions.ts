@@ -60,7 +60,7 @@ export const exportReportExcel = createServerFn({ method: "POST" })
     const { buildReport } = await import("./workspace.server");
     const { buildWorkbookBase64 } = await import("./excel.server");
 
-    const [report, customers, orders, payments] = await Promise.all([
+    const [report, customers, orders, payments, expenses] = await Promise.all([
       buildReport(context.supabase, data.from, data.to),
       context.supabase
         .from("customers")
@@ -77,6 +77,11 @@ export const exportReportExcel = createServerFn({ method: "POST" })
         .select("amount, method, status, paid_at, due_date, note, created_at")
         .gte("created_at", data.from)
         .lte("created_at", data.to),
+      context.supabase
+        .from("expenses")
+        .select("category, amount, expense_date, payment_method, note, created_at")
+        .gte("expense_date", data.from.slice(0, 10))
+        .lte("expense_date", data.to.slice(0, 10)),
     ]);
 
     const base64 = buildWorkbookBase64([
@@ -84,6 +89,8 @@ export const exportReportExcel = createServerFn({ method: "POST" })
         name: "Xulosa",
         rows: [
           { "Ko‘rsatkich": "Tushum", "Qiymat": report.kpis.revenue },
+          { "Ko‘rsatkich": "Xarajat", "Qiymat": report.kpis.expenses },
+          { "Ko‘rsatkich": "Sof foyda", "Qiymat": report.kpis.profit },
           { "Ko‘rsatkich": "Buyurtmalar", "Qiymat": report.kpis.orders },
           { "Ko‘rsatkich": "Yakunlangan buyurtmalar", "Qiymat": report.kpis.completedOrders },
           { "Ko‘rsatkich": "Konversiya (%)", "Qiymat": report.kpis.conversionRate },
@@ -125,6 +132,16 @@ export const exportReportExcel = createServerFn({ method: "POST" })
           "To‘langan sana": p.paid_at,
           Muddat: p.due_date,
           Izoh: p.note,
+        })),
+      },
+      {
+        name: "Xarajatlar",
+        rows: (expenses.data ?? []).map((e) => ({
+          Tur: crmLabel(e.category),
+          Summa: e.amount,
+          Sana: e.expense_date,
+          "To‘lov usuli": crmLabel(e.payment_method),
+          Izoh: e.note,
         })),
       },
     ]);
