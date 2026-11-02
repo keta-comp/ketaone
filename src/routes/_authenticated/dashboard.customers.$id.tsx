@@ -8,12 +8,14 @@ import { toast } from "sonner";
 import { ErrorState, LoadingState, StatCard, StatusBadge } from "@/components/app/primitives";
 import { CustomerDialog, PaymentDialog, TaskDialog } from "@/components/app/crm-dialogs";
 import { DentalChart, useOdontogrammaEnabled } from "@/components/app/DentalChart";
+import { PatientDocuments } from "@/components/app/PatientDocuments";
 import { TreatmentPlan } from "@/components/app/TreatmentPlan";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CustomerLinkedRecords, useCustomerLinkedRecords } from "@/components/app/CustomerLinkedRecords";
+import { documentsForPatient } from "@/lib/dental";
 import { crmLabel } from "@/lib/crm-core";
 import {
   eraseCrmCustomer,
@@ -24,7 +26,7 @@ import {
 import { formatMoney } from "@/lib/types";
 import { useSectionVisibility } from "@/lib/section-visibility";
 import { useTerminology } from "@/lib/terminology";
-import { medicalCardModuleKey, medicalPlanModuleKey, menuForPreset } from "@/lib/presets";
+import { medicalCardModuleKey, medicalDocumentModuleKey, medicalPlanModuleKey, menuForPreset } from "@/lib/presets";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/friendly-error";
 
@@ -65,6 +67,14 @@ function CustomerProfile() {
   // Reja paneli ham shu kalitdan o'qiydi: stomatologiyada «Davolash», klinikada
   // «Davolash rejasi» — bitta panel ikkala tibbiy sohada ishlaydi, ikkinchisida yo'q.
   const planKey = medicalPlanModuleKey(presetId);
+  // Hujjatlar ro'yxati ham shu kalitdan: stomatologiyada «rentgen», klinikada «hujjatlar».
+  const docKey = medicalDocumentModuleKey(presetId);
+  const documents = docKey
+    ? documentsForPatient(
+        (linked.data ?? []).filter((row) => row.moduleKey === docKey),
+        id,
+      )
+    : [];
   const cardLabel = cardKey
     ? menuForPreset(presetId).find((item) => item.to === `/dashboard/crm/${cardKey}`)?.label
     : undefined;
@@ -267,6 +277,9 @@ function CustomerProfile() {
           <TabsTrigger value="tasks">{t("Vazifalar (")}{tasks.length})</TabsTrigger>
           {dental.enabled ? <TabsTrigger value="dental">{t("Odontogramma")}</TabsTrigger> : null}
           {planKey ? <TabsTrigger value="plan">{t("Davolash rejasi")}</TabsTrigger> : null}
+          {docKey ? (
+            <TabsTrigger value="docs">{t("Hujjatlar (")}{documents.length})</TabsTrigger>
+          ) : null}
           <TabsTrigger value="linked">{t("Sohaviy yozuvlar")} ({linked.data?.length ?? 0})</TabsTrigger>
           <TabsTrigger value="activity">{t("Tarix")}</TabsTrigger>
         </TabsList>
@@ -448,6 +461,16 @@ function CustomerProfile() {
         {planKey ? (
           <TabsContent value="plan" className="mt-3">
             <TreatmentPlan customerId={id} patientName={customer.full_name ?? ""} moduleKey={planKey} />
+          </TabsContent>
+        ) : null}
+
+        {docKey ? (
+          <TabsContent value="docs" className="mt-3">
+            <PatientDocuments
+              customerId={id}
+              patientName={customer.full_name ?? ""}
+              moduleKey={docKey}
+            />
           </TabsContent>
         ) : null}
 

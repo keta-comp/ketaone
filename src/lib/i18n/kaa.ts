@@ -1694,6 +1694,16 @@ const table: Record<string, string> = {
   "Tarixda hozircha o‘zgarish yo‘q.": "Tarıyda házirsha ózgeris jo‘q.",
   "Birinchi qayd": "Birinshi jazba",
   "Sana ko‘rsatilmagan": "Sana kórsetilmegen",
+  "Hujjatlar": "Hújjatlar",
+  "Hujjatlar (": "Hújjatlar (",
+  "Hujjat": "Hújjat",
+  "Fayl biriktirilgan": "Fayl biriktirilgen",
+  "Oxirgi hujjat": "Axırǵı hújjat",
+  "Hozircha yo‘q": "Házirshe jo‘q",
+  "Hujjat qo‘shish": "Hújjat qosıw",
+  "Fayl biriktirilmagan": "Fayl biriktirilmegen",
+  "Hujjatlar bo‘sh. Yangi rentgen yoki hujjatni shu bemorga bog‘lab saqlang.":
+    "Hújjatlar házirsha jo‘q. Jańa rentgen yamasa hújjattı osı naawısqa baylap saqlań.",
 };
 
 export default table;

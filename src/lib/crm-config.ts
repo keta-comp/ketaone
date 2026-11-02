@@ -306,6 +306,9 @@ const BASE_PRESETS: Record<string, CrmConfigData> = {
         fields: [
           textField("bemor", "Bemor"),
           selectField("turi", "Hujjat turi", ["Rentgen", "KT", "Panorama", "Rasmiy hujjat", "Boshqa"]),
+          // Tish raqami rasmini odontogrammadagi tishga bog'lay — shifokor qaysi tishga
+          // rasm borligini kartadan ko'radi.
+          textField("tish", "Tish raqami", false),
           dateField("sana", "Sana"),
           textField("tashxis", "Izoh / tavsif", false),
           fileField("fayl", "Fayl"),

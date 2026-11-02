@@ -30,6 +30,7 @@ import {
   isMedicalPreset,
   menuForPreset,
   medicalCardModuleKey,
+  medicalDocumentModuleKey,
   medicalModuleKeys,
   missingPresetParts,
   presetForId,
@@ -317,6 +318,32 @@ describe("preset registry", () => {
     for (const id of PRESET_IDS) {
       if (id === "stomatologiya" || id === "klinika") continue;
       expect(medicalCardModuleKey(id)).toBeNull();
+    }
+  });
+
+  test("hujjatlar paneli tibbiy modul kalitidan va uning maydon nomlaridan o'qiydi", () => {
+    expect(medicalDocumentModuleKey("stomatologiya")).toBe("rentgen");
+    expect(medicalDocumentModuleKey("klinika")).toBe("hujjatlar");
+    for (const id of PRESET_IDS) {
+      const key = medicalDocumentModuleKey(id);
+      if (id !== "stomatologiya" && id !== "klinika") {
+        // Boshqa yo'nalishlarda profil hujjatlar bo'limini ko'rsatmaydi.
+        expect(key).toBeNull();
+        continue;
+      }
+      // Kalit tibbiy modullar ro'yxatida bo'lmasa, server ro'yxatni himolamaydi.
+      expect(medicalModuleKeys(id)).toContain(key);
+      // Panel DOCUMENT_FIELD_KEYS bo'yicha o'qiydi — nomlar o'zgarsa ro'yxat bo'sh qoladi.
+      const fields = new Set(
+        (crmConfigForPreset(id).modules.find((m) => m.key === key)?.fields ?? []).map((f) => f.key),
+      );
+      for (const field of ["bemor", "turi", "sana", "fayl", "shifokor"]) {
+        expect(fields.has(field)).toBe(true);
+      }
+      // Izoh stomatologiyada «tashxis», klinikada «tavsif» — kamida bittasi bo'lishi shart.
+      expect(fields.has("tashxis") || fields.has("tavsif")).toBe(true);
+      // Stomatologiyada rasm konkret tishga bog'lanadi, klinikada tish raqami yo'q.
+      expect(fields.has("tish")).toBe(id === "stomatologiya");
     }
   });
 
@@ -836,6 +863,16 @@ describe("preset registry", () => {
       "Tarixda hozircha o‘zgarish yo‘q.",
       "Birinchi qayd",
       "Sana ko‘rsatilmagan",
+      "Rentgen va hujjatlar",
+      "Hujjatlar",
+      "Hujjatlar (",
+      "Hujjat",
+      "Fayl biriktirilgan",
+      "Oxirgi hujjat",
+      "Hozircha yo‘q",
+      "Hujjat qo‘shish",
+      "Fayl biriktirilmagan",
+      "Hujjatlar bo‘sh. Yangi rentgen yoki hujjatni shu bemorga bog‘lab saqlang.",
     ];
     const missing = [];
     for (const key of keys) {

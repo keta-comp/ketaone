@@ -15,6 +15,9 @@ import {
   conditionStyle,
   dentalSummary,
   displayDate,
+  documentCountsByType,
+  documentsForPatient,
+  documentsWithFiles,
   findingsByTooth,
   isMissingTooth,
   isTreatmentStageDone,
@@ -337,5 +340,69 @@ describe("tish holati tarixi", () => {
     expect(displayDate("2026-11-02")).toContain("2026");
     expect(displayDate("kecha")).toBe("kecha");
     expect(displayDate("   ")).toBe("");
+  });
+});
+
+describe("bemor hujjatlari", () => {
+  const BEMOR = "11111111-1111-4111-8111-111111111111";
+  const BOSHQA = "22222222-2222-4222-8222-222222222222";
+
+  test("faqat shu bemorga bog‘langan qatorlar, eng yangisi birinchi", () => {
+    const docs = documentsForPatient(
+      [
+        row("c", { bemor_id: BEMOR, turi: "Rentgen", sana: "2026-10-02" }),
+        row("b", { bemor_id: BOSHQA, turi: "KT", sana: "2026-11-01" }),
+        row("a", { bemor_id: BEMOR, turi: "KT", sana: "2026-09-05" }),
+        row("e", { bemor_id: BEMOR, turi: "Rentgen" }, "2026-06-06T00:00:00Z"),
+        row("d", { bemor_id: BEMOR, turi: "Panorama" }, "2026-05-05T00:00:00Z"),
+      ],
+      BEMOR,
+    );
+    expect(docs.map((doc) => doc.id)).toEqual(["c", "a", "e", "d"]);
+    expect(docs.map((doc) => doc.date)).toEqual(["2026-10-02", "2026-09-05", "", ""]);
+  });
+
+  test("klinikadagi «tavsif» ham izoh bo‘lib o‘qiladi va fayl yo‘li saqlanadi", () => {
+    const [doc] = documentsForPatient(
+      [
+        row("f", {
+          bemor_id: BEMOR,
+          turi: "Tahlil natijasi",
+          tish: "16",
+          tavsif: "Qon tahlili",
+          fayl: "biz/hujjatlar/uuid/tahlil.pdf",
+          shifokor: "Dr. Zebo",
+        }),
+      ],
+      BEMOR,
+    );
+    expect(doc.type).toBe("Tahlil natijasi");
+    expect(doc.tooth).toBe("16");
+    expect(doc.description).toBe("Qon tahlili");
+    expect(doc.file).toBe("biz/hujjatlar/uuid/tahlil.pdf");
+    expect(doc.doctor).toBe("Dr. Zebo");
+  });
+
+  test("tur bo‘yicha sanov va faylli qatorlar soni", () => {
+    const docs = documentsForPatient(
+      [
+        row("g", { bemor_id: BEMOR, turi: "Rentgen", fayl: "biz/rentgen/uuid/o.png" }),
+        row("h", { bemor_id: BEMOR, turi: "Rentgen" }),
+        row("i", { bemor_id: BEMOR, turi: "KT" }),
+        row("j", { bemor_id: BEMOR }),
+      ],
+      BEMOR,
+    );
+    const counts = documentCountsByType(docs);
+    expect(counts[0]).toEqual({ type: "Rentgen", count: 2 });
+    expect(counts.find((c) => c.type === "KT")?.count).toBe(1);
+    expect(counts.find((c) => c.type === "")?.count).toBe(1);
+    expect(documentsWithFiles(docs)).toBe(1);
+  });
+
+  test("bog‘lanmagan yozuv ro‘yxatga tushmaydi", () => {
+    expect(documentsForPatient([{ id: "k", created_at: "2026-01-01T00:00:00Z", data: null }], BEMOR)).toEqual(
+      [],
+    );
   });
 });

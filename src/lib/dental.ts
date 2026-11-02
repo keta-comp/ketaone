@@ -479,3 +479,101 @@ export function planTitle(service: string, tooth: string): string {
   const number = tooth.trim();
   return number ? `${name} — Tish ${number}` : name;
 }
+
+/* ------------------------------ rentgen va hujjatlar ------------------------------ */
+
+/**
+ * Stomatologiyada hujjatlar «rentgen», klinikada «hujjatlar» modulida turadi. Ikkalasi
+ * bir xil maydon kalitlarini ishlatadi (`tashxis` klinikada `tavsif` bo'lib yuritiladi),
+ * shuning uchun bemor profili bitta ro'yxat bilan ikkala sohani ham qoplaydi.
+ */
+export const DOCUMENT_FIELD_KEYS = {
+  patient: "bemor",
+  patientId: "bemor_id",
+  type: "turi",
+  tooth: "tish",
+  date: "sana",
+  description: "tashxis",
+  descriptionAlt: "tavsif",
+  file: "fayl",
+  doctor: "shifokor",
+  note: "izoh",
+} as const;
+
+export interface MedicalDocumentRow {
+  id: string;
+  created_at: string;
+  data: Record<string, unknown> | null;
+}
+
+export interface MedicalDocument {
+  id: string;
+  type: string;
+  /** FDI number as typed by the dentist; empty when the document is not tooth-scoped. */
+  tooth: string;
+  date: string;
+  description: string;
+  /** Private storage path; empty when the row carries no attachment. */
+  file: string;
+  doctor: string;
+  note: string;
+  createdAt: string;
+}
+
+export function toMedicalDocument(row: MedicalDocumentRow): MedicalDocument {
+  const data = row.data ?? {};
+  return {
+    id: row.id,
+    type: text(data[DOCUMENT_FIELD_KEYS.type]).trim(),
+    tooth: text(data[DOCUMENT_FIELD_KEYS.tooth]).trim(),
+    date: text(data[DOCUMENT_FIELD_KEYS.date]).trim(),
+    description: text(data[DOCUMENT_FIELD_KEYS.description]) || text(data[DOCUMENT_FIELD_KEYS.descriptionAlt]),
+    file: text(data[DOCUMENT_FIELD_KEYS.file]).trim(),
+    doctor: text(data[DOCUMENT_FIELD_KEYS.doctor]).trim(),
+    note: text(data[DOCUMENT_FIELD_KEYS.note]),
+    createdAt: row.created_at,
+  };
+}
+
+/** Newest first, exactly like the chart: the entered date wins over the insertion time. */
+export function sortDocuments(documents: MedicalDocument[]): MedicalDocument[] {
+  return [...documents].sort((a, b) => {
+    const byDate = (b.date || "").localeCompare(a.date || "");
+    if (byDate !== 0) return byDate;
+    return (b.createdAt || "").localeCompare(a.createdAt || "");
+  });
+}
+
+/**
+ * Only rows carrying this patient's id reach the profile. The linked-records query already
+ * filters by the relation, and this guard keeps a hand-edited `bemor_id` from leaking.
+ */
+export function documentsForPatient(
+  rows: MedicalDocumentRow[],
+  customerId: string,
+): MedicalDocument[] {
+  return sortDocuments(
+    rows.filter((row) => text((row.data ?? {})[DOCUMENT_FIELD_KEYS.patientId]) === customerId).map(toMedicalDocument),
+  );
+}
+
+export interface DocumentTypeCount {
+  type: string;
+  count: number;
+}
+
+/** How many documents of each type, most frequent first; undated type groups under "". */
+export function documentCountsByType(documents: MedicalDocument[]): DocumentTypeCount[] {
+  const counts = new Map<string, number>();
+  for (const document of documents) {
+    const type = document.type || "";
+    counts.set(type, (counts.get(type) ?? 0) + 1);
+  }
+  return [...counts.entries()]
+    .map(([type, count]) => ({ type, count }))
+    .sort((a, b) => (b.count !== a.count ? b.count - a.count : a.type.localeCompare(b.type)));
+}
+
+export function documentsWithFiles(documents: MedicalDocument[]): number {
+  return documents.filter((document) => document.file !== "").length;
+}

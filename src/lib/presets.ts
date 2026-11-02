@@ -175,6 +175,12 @@ export interface IndustryPreset {
    * qoplanadi. Tibbiy bo'lmagan sohalarda panel umuman ko'rinmaydi.
    */
   medicalPlanModuleKey?: string;
+  /**
+   * Rentgen, KT va boshqa tibbiy hujjatlar yoziladigan modul. Stomatologiyada
+   * «Rentgen va hujjatlar», klinikada «Tibbiy hujjatlar» — maydon kalitlari bir
+   * xil, shuning uchun profil ro'yxati ikkala sohalarda ham bitta kod bilan o'qiladi.
+   */
+  medicalDocumentModuleKey?: string;
   reports: ReportKey[];
   defaults: PresetDefaults;
   /**
@@ -633,6 +639,7 @@ const PRESET_LIST: IndustryPreset[] = [
     medicalModuleKeys: ["odontogramma", "bemor_kartasi", "rentgen"],
     medicalCardModuleKey: "bemor_kartasi",
     medicalPlanModuleKey: "davolash",
+    medicalDocumentModuleKey: "rentgen",
     reports: ["revenue", "expenses", "profit", "customers", "appointments", "staff", "stock"],
     defaults: { ...DEFAULTS, slotMinutes: 60 },
   },
@@ -673,6 +680,7 @@ const PRESET_LIST: IndustryPreset[] = [
     medicalModuleKeys: ["tibbiy_karta", "koriklar", "tahlillar", "hujjatlar"],
     medicalCardModuleKey: "tibbiy_karta",
     medicalPlanModuleKey: "davolash_rejasi",
+    medicalDocumentModuleKey: "hujjatlar",
     reports: ["revenue", "expenses", "profit", "customers", "appointments", "staff"],
     defaults: { ...DEFAULTS, slotMinutes: 30 },
   },
@@ -1159,6 +1167,15 @@ export function medicalCardModuleKey(id: string): string | null {
  */
 export function medicalPlanModuleKey(id: string | null | undefined): string | null {
   return PRESETS[id ?? ""]?.medicalPlanModuleKey ?? null;
+}
+
+/**
+ * Rentgen va hujjatlar yoziladigan modul kaliti; tibbiy bo'lmagan sohada `null`,
+ * shuning uchun bemor profilidagi hujjatlar ro'yxati boshqa yo'nalishlarda
+ * paydo bo'lmaydi.
+ */
+export function medicalDocumentModuleKey(id: string | null | undefined): string | null {
+  return PRESETS[id ?? ""]?.medicalDocumentModuleKey ?? null;
 }
 
 /**

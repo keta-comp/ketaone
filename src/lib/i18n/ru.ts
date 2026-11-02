@@ -1694,6 +1694,16 @@ const table: Record<string, string> = {
   "Tarixda hozircha o‘zgarish yo‘q.": "В истории пока нет изменений.",
   "Birinchi qayd": "Первая запись",
   "Sana ko‘rsatilmagan": "Дата не указана",
+  "Hujjatlar": "Документы",
+  "Hujjatlar (": "Документы (",
+  "Hujjat": "Документ",
+  "Fayl biriktirilgan": "С файлами",
+  "Oxirgi hujjat": "Последний документ",
+  "Hozircha yo‘q": "Пока нет",
+  "Hujjat qo‘shish": "Добавить документ",
+  "Fayl biriktirilmagan": "Файл не прикреплён",
+  "Hujjatlar bo‘sh. Yangi rentgen yoki hujjatni shu bemorga bog‘lab saqlang.":
+    "Документов пока нет. Сохраните новый рентген или документ, привязанный к этому пациенту.",
 };
 
 export default table;
