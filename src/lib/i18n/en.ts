@@ -1767,6 +1767,23 @@ const table: Record<string, string> = {
   "Shaxsiy oylik narx": "Personal monthly price",
   "Guruh narxiga qaytarish": "Reset to the group price",
   "Chiqarish": "Remove",
+  "O‘qituvchilar — fanlari, o‘z guruhlari, ish jadvali va ta'tillari.": "Teachers — subjects, their groups, schedule and time off.",
+  "Fan / ixtisoslik": "Subject / specialty",
+  "Masalan: Ingliz tili": "E.g. English",
+  "{v0} guruh · {v1} o‘quvchi": "{v0} groups · {v1} students",
+  "{v0} o‘quvchi": "{v0} students",
+  "{v0} faol guruh · {v1} o‘quvchi · reja {v2}": "{v0} active groups · {v1} students · planned {v2}",
+  "Bu o‘qituvchi yuritadigan guruhlar va ularning dars kunlari.": "Groups this teacher runs and their lesson days.",
+  "Bu o‘qituvchiga hozircha guruh biriktirilmagan — Guruhlar bo‘limidan o‘qituvchini tanlang.": "No group is assigned to this teacher yet — choose the teacher in Groups.",
+  "Ish haqi va avanslar": "Salary and advances",
+  "Fanlar": "Subjects",
+  "Fanlar saqlandi": "Subjects saved",
+  "O‘qituvchi qaysi kurslardan dars bera oladi?": "Which courses can this teacher teach?",
+  "Kurslar yo‘q — avval Kurslar bo‘limida yarating.": "No courses yet — create them in Courses first.",
+  "Guruhlar yuklanmoqda…": "Loading groups…",
+  "Guruhlarga o‘qituvchi biriktirish uchun avval xodim qo'shing.": "Add a staff member first so you can assign teachers to groups.",
+  "Tugagan": "Finished",
+  "Arxivlangan": "Archived",
 };
 
 export default table;

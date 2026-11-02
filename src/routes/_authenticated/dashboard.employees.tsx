@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { CalendarX2, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -29,11 +29,14 @@ import {
   setEmployeeServices,
 } from "@/lib/employees.functions";
 import { listServices } from "@/lib/appointments.functions";
+import { GROUP_STATUS_LABELS, type GroupStatus, lessonDaysLabel, teacherLoads } from "@/lib/groups";
+import { listStudyGroups } from "@/lib/groups.functions";
 import { getTeam } from "@/lib/members.functions";
 import { intlLocale, t } from "@/lib/i18n";
 import { ROLE_LABELS } from "@/lib/roles";
-import { isMedicalPreset } from "@/lib/presets";
+import { isEducationPreset, isMedicalPreset } from "@/lib/presets";
 import { useSectionTitle, useTerminology } from "@/lib/terminology";
+import { formatMoney } from "@/lib/types";
 import { friendlyError } from "@/lib/friendly-error";
 
 export const Route = createFileRoute("/_authenticated/dashboard/employees")({
@@ -344,7 +347,7 @@ function ScheduleCells({
   );
 }
 
-function ServicesEditor({ employeeId }: { employeeId: string }) {
+function ServicesEditor({ employeeId, isEducation }: { employeeId: string; isEducation: boolean }) {
   const queryClient = useQueryClient();
   const fetchServices = useServerFn(listServices);
   const fetchAssigned = useServerFn(getEmployeeServices);
@@ -359,7 +362,7 @@ function ServicesEditor({ employeeId }: { employeeId: string }) {
   const mutation = useMutation({
     mutationFn: (serviceIds: string[]) => assign({ data: { employeeId, serviceIds } }),
     onSuccess: () => {
-      toast.success(t("Malaka saqlandi"));
+      toast.success(isEducation ? t("Fanlar saqlandi") : t("Malaka saqlandi"));
       void queryClient.invalidateQueries({ queryKey: ["employee-services", employeeId] });
     },
     onError: (error: unknown) => toast.error(friendlyError(error, t("Amalga oshmadi"))),
@@ -377,7 +380,11 @@ function ServicesEditor({ employeeId }: { employeeId: string }) {
 
   return (
     <div className="clay-panel p-4">
-      <p className="text-sm text-muted-foreground">{t("Xodim qaysi xizmatlarni bajara oladi?")}</p>
+      <p className="text-sm text-muted-foreground">
+        {isEducation
+          ? t("O‘qituvchi qaysi kurslardan dars bera oladi?")
+          : t("Xodim qaysi xizmatlarni bajara oladi?")}
+      </p>
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
         {(services.data ?? []).map((service) => (
           <label key={service.id} className="flex items-center gap-2 text-sm">
@@ -386,7 +393,9 @@ function ServicesEditor({ employeeId }: { employeeId: string }) {
           </label>
         ))}
         {(services.data ?? []).length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t("Xizmatlar yo'q")}</p>
+          <p className="text-sm text-muted-foreground">
+            {isEducation ? t("Kurslar yo‘q — avval Kurslar bo‘limida yarating.") : t("Xizmatlar yo'q")}
+          </p>
         ) : null}
       </div>
     </div>
@@ -639,13 +648,90 @@ function TimeOffEditor({ employeeId }: { employeeId: string }) {
   );
 }
 
+type GroupRow = Awaited<ReturnType<typeof listStudyGroups>>[number];
+
+/**
+ * O‘qituvchining o‘z guruhlari. Ro‘yxat `study_groups.teacher_id`dan yig‘iladi —
+ * guruh Guruhlar bo‘limidan ochilganda ham shu bir manba ishlaydi, ikki joyda
+ * turli natija chiqmaydi. Yuklama faqat ishlaydigan guruhlar bo‘yicha sanaladi.
+ */
+function TeacherGroups({ employeeId, groups }: { employeeId: string; groups: GroupRow[] }) {
+  const own = groups.filter((group) => group.teacher_id === employeeId);
+  const load = teacherLoads(own).get(employeeId);
+
+  return (
+    <div className="grid gap-3">
+      <p className="text-sm text-muted-foreground">
+        {t("Bu o‘qituvchi yuritadigan guruhlar va ularning dars kunlari.")}
+      </p>
+
+      <p className="clay-inset rounded-2xl px-3 py-2 text-sm">
+        {t("{v0} faol guruh · {v1} o‘quvchi · reja {v2}", {
+          v0: String(load?.groups ?? 0),
+          v1: String(load?.students ?? 0),
+          v2: formatMoney(load?.planned ?? 0, "UZS"),
+        })}
+        {load && load.days.length > 0 ? ` · ${lessonDaysLabel(load.days.join(","))}` : ""}
+      </p>
+
+      {own.length === 0 ? (
+        <p className="clay-inset rounded-2xl px-3 py-2 text-sm text-muted-foreground">
+          {t("Bu o‘qituvchiga hozircha guruh biriktirilmagan — Guruhlar bo‘limidan o‘qituvchini tanlang.")}
+        </p>
+      ) : (
+        <div className="grid gap-2">
+          {own.map((group) => {
+            const days = lessonDaysLabel(group.lesson_days);
+            const statusLabel = GROUP_STATUS_LABELS[group.status as GroupStatus] ?? group.status;
+            return (
+              <div
+                key={group.id}
+                className="clay-panel flex flex-wrap items-center justify-between gap-2 p-4"
+              >
+                <div className="min-w-0">
+                  <p className="text-sm font-medium">
+                    <Link
+                      to="/dashboard/groups"
+                      search={{ group: group.id }}
+                      className="underline underline-offset-4"
+                    >
+                      {group.name}
+                    </Link>
+                  </p>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {group.course_name || t("Kurs tanlanmagan")} ·{" "}
+                    {days || t("Dars kunlari belgilanmagan")} ·{" "}
+                    {t("{v0} o‘quvchi", { v0: String(group.member_count) })} · {t(statusLabel)}
+                  </p>
+                </div>
+                <p className="text-xs tabular-nums text-muted-foreground">
+                  {formatMoney(group.planned_sum, "UZS")}
+                </p>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      <Link
+        to="/dashboard/payroll"
+        className="text-xs font-medium text-primary underline underline-offset-4"
+      >
+        {t("Ish haqi va avanslar")}
+      </Link>
+    </div>
+  );
+}
+
 function EmployeesPage() {
   const queryClient = useQueryClient();
   const { term, presetId } = useTerminology();
   const staff = term("employees");
+  const isEducation = isEducationPreset(presetId);
   const fetchEmployees = useServerFn(listEmployees);
   const fetchBranches = useServerFn(listBranches);
   const fetchTeam = useServerFn(getTeam);
+  const fetchGroups = useServerFn(listStudyGroups);
   const save = useServerFn(saveEmployee);
   const remove = useServerFn(deleteEmployee);
 
@@ -658,6 +744,14 @@ function EmployeesPage() {
   });
   const team = useQuery({ queryKey: ["team"], queryFn: () => fetchTeam() });
   const branches = useQuery({ queryKey: ["branches"], queryFn: () => fetchBranches({ data: {} }) });
+  // O‘quv markazida xodim — o‘qituvchi: uning yuklamasi guruhlar ro‘yxatidan
+  // olinadi. Boshqa yo‘nalishlarda so‘rov umuman ketmaydi.
+  const groups = useQuery({
+    queryKey: ["study-groups", "teacher-load"],
+    queryFn: () => fetchGroups({ data: { includeArchived: false } }),
+    enabled: isEducation,
+  });
+  const loads = useMemo(() => teacherLoads(groups.data ?? []), [groups.data]);
 
   // Kirish hisobi — «har shifokor faqat o'z bemorlarini ko'radi» chegarasining
   // asosi: faqat tibbiy soha va faqat uni bog'lay oladigan egasi/admin ko'radi.
@@ -716,7 +810,11 @@ function EmployeesPage() {
     <>
       <PageHeader
         title={staff.many}
-        description={t("Ustalar, shifokorlar va qabul xodimlari — malaka, ish jadvali va ta'tillar.")}
+        description={
+          isEducation
+            ? t("O‘qituvchilar — fanlari, o‘z guruhlari, ish jadvali va ta'tillari.")
+            : t("Ustalar, shifokorlar va qabul xodimlari — malaka, ish jadvali va ta'tillar.")
+        }
       />
 
       <form
@@ -736,12 +834,12 @@ function EmployeesPage() {
           />
         </div>
         <div>
-          <Label htmlFor="emp-position">{t("Lavozim")}</Label>
+          <Label htmlFor="emp-position">{isEducation ? t("Fan / ixtisoslik") : t("Lavozim")}</Label>
           <Input
             id="emp-position"
             value={form.position}
             onChange={(event) => setForm({ ...form, position: event.target.value })}
-            placeholder={staff.one}
+            placeholder={isEducation ? t("Masalan: Ingliz tili") : staff.one}
           />
         </div>
         <div>
@@ -787,13 +885,18 @@ function EmployeesPage() {
       ) : (employees.data ?? []).length === 0 ? (
         <EmptyState
           title={t("Hozircha {many} yo'q", { many: staff.many })}
-          description={t("Bronlarni biriktirish uchun xodim qo'shing.")}
+          description={
+            isEducation
+              ? t("Guruhlarga o‘qituvchi biriktirish uchun avval xodim qo'shing.")
+              : t("Bronlarni biriktirish uchun xodim qo'shing.")
+          }
         />
       ) : (
         <>
           <div className="grid gap-2 sm:hidden">
             {(employees.data ?? []).map((employee) => {
               const branch = employee.branches as { name?: string } | null;
+              const load = loads.get(employee.id);
               return (
                 <div
                   key={employee.id}
@@ -823,8 +926,19 @@ function EmployeesPage() {
                   </div>
                   <div className="mt-2 grid gap-1 text-xs text-muted-foreground">
                     <p>
-                      {t("Lavozim")}: {employee.position || "—"}
+                      {isEducation ? t("Fan / ixtisoslik") : t("Lavozim")}: {employee.position || "—"}
                     </p>
+                    {isEducation ? (
+                      <p>
+                        {t("Guruhlari")}:{" "}
+                        {load
+                          ? t("{v0} guruh · {v1} o‘quvchi", {
+                              v0: String(load.groups),
+                              v1: String(load.students),
+                            })
+                          : t("Biriktirilmagan")}
+                      </p>
+                    ) : null}
                     <p>
                       {t("Filial")}: {branch?.name ?? "—"}
                     </p>
@@ -858,7 +972,8 @@ function EmployeesPage() {
             <thead className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
               <tr>
                 <th className="px-4 py-3">{staff.one}</th>
-                <th className="px-4 py-3">{t("Lavozim")}</th>
+                <th className="px-4 py-3">{isEducation ? t("Fan / ixtisoslik") : t("Lavozim")}</th>
+                {isEducation ? <th className="px-4 py-3">{t("Guruhlari")}</th> : null}
                 <th className="px-4 py-3">{t("Filial")}</th>
                 <th className="px-4 py-3">{t("Faol")}</th>
                 <th className="px-4 py-3" />
@@ -867,6 +982,7 @@ function EmployeesPage() {
             <tbody className="divide-y divide-border">
               {(employees.data ?? []).map((employee) => {
                 const branch = employee.branches as { name?: string } | null;
+                const load = loads.get(employee.id);
                 return (
                   <tr key={employee.id} className={selectedId === employee.id ? "bg-primary/5" : undefined}>
                     <td className="px-4 py-3">
@@ -874,6 +990,16 @@ function EmployeesPage() {
                       <p className="text-xs text-muted-foreground">{employee.phone || "—"}</p>
                     </td>
                     <td className="px-4 py-3 text-muted-foreground">{employee.position || "—"}</td>
+                    {isEducation ? (
+                      <td className="px-4 py-3 text-muted-foreground">
+                        {load
+                          ? t("{v0} guruh · {v1} o‘quvchi", {
+                              v0: String(load.groups),
+                              v1: String(load.students),
+                            })
+                          : t("Biriktirilmagan")}
+                      </td>
+                    ) : null}
                     <td className="px-4 py-3 text-muted-foreground">{branch?.name ?? "—"}</td>
                     <td className="px-4 py-3">
                       <Switch
@@ -925,18 +1051,30 @@ function EmployeesPage() {
           <p className="text-sm font-medium">
             {t("Tanlangan xodim")}: {selected.full_name}
           </p>
-          <Tabs defaultValue="schedule">
+          <Tabs defaultValue={isEducation ? "groups" : "schedule"}>
             <TabsList>
+              {isEducation ? <TabsTrigger value="groups">{t("Guruhlari")}</TabsTrigger> : null}
               <TabsTrigger value="schedule">{t("Ish jadvali")}</TabsTrigger>
-              <TabsTrigger value="services">{t("Malaka")}</TabsTrigger>
+              <TabsTrigger value="services">{isEducation ? t("Fanlar") : t("Malaka")}</TabsTrigger>
               <TabsTrigger value="timeoff">{t("Ta'tillar")}</TabsTrigger>
               {showAccounts ? <TabsTrigger value="account">{t("Kirish hisobi")}</TabsTrigger> : null}
             </TabsList>
+            {isEducation ? (
+              <TabsContent value="groups" className="mt-4">
+                {groups.isPending ? (
+                  <LoadingState label={t("Guruhlar yuklanmoqda…")} />
+                ) : groups.error ? (
+                  <ErrorState error={groups.error} onRetry={() => void groups.refetch()} />
+                ) : (
+                  <TeacherGroups employeeId={selected.id} groups={groups.data ?? []} />
+                )}
+              </TabsContent>
+            ) : null}
             <TabsContent value="schedule" className="mt-4">
               <ScheduleEditor employeeId={selected.id} />
             </TabsContent>
             <TabsContent value="services" className="mt-4">
-              <ServicesEditor employeeId={selected.id} />
+              <ServicesEditor employeeId={selected.id} isEducation={isEducation} />
             </TabsContent>
             <TabsContent value="timeoff" className="mt-4">
               <TimeOffEditor employeeId={selected.id} />

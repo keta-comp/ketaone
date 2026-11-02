@@ -83,6 +83,47 @@ export function hasLessonOn(group: LessonSchedule, dayIso: string, weekday: numb
   return true;
 }
 
+/**
+ * O'qituvchi yuklamasi — uning haqiqiy dars yuklagichini xodimlar sahifasida
+ * ko'rsatish uchun. `finished` va `archived` guruhlar sanalmaydi: ular endi dars
+ * talab qilmaydi, «nechta guruh yuritadi» savoli ishlaydigan guruhlariga javob
+ * berishi kerak.
+ */
+export type TeacherGroupRow = {
+  teacher_id: string | null | undefined;
+  status: string;
+  member_count: number;
+  planned_sum?: string | number | null | undefined;
+  lesson_days?: string | null | undefined;
+};
+
+export type TeacherLoad = { groups: number; students: number; planned: number; days: number[] };
+
+export function teacherLoads(groups: readonly TeacherGroupRow[]): Map<string, TeacherLoad> {
+  const accum = new Map<string, { groups: number; students: number; planned: number; days: Set<number> }>();
+  for (const group of groups) {
+    const teacherId = group.teacher_id;
+    if (!teacherId || group.status === "finished" || group.status === "archived") continue;
+    const current = accum.get(teacherId) ?? { groups: 0, students: 0, planned: 0, days: new Set<number>() };
+    current.groups += 1;
+    current.students += Math.max(Number(group.member_count) || 0, 0);
+    current.planned += Math.max(Number(group.planned_sum) || 0, 0);
+    for (const day of parseLessonDays(group.lesson_days)) current.days.add(day);
+    accum.set(teacherId, current);
+  }
+  return new Map(
+    [...accum].map(([teacherId, entry]) => [
+      teacherId,
+      {
+        groups: entry.groups,
+        students: entry.students,
+        planned: entry.planned,
+        days: [...entry.days].sort((a, b) => a - b),
+      },
+    ]),
+  );
+}
+
 /** Sig'im 0 bo‘lsa cheksiz; aks holda joy qolganini aynan shu yerdan bilamiz. */
 export function seatsLeft(
   capacity: string | number | null | undefined,

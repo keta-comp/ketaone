@@ -1767,6 +1767,23 @@ const table: Record<string, string> = {
   "Shaxsiy oylik narx": "Jeke oylıq bahası",
   "Guruh narxiga qaytarish": "Topar bahasına qaytarıw",
   "Chiqarish": "Shıǵarıw",
+  "O‘qituvchilar — fanlari, o‘z guruhlari, ish jadvali va ta'tillari.": "Oqıtıwshılar — pápleri, óz toparları, jumıs kestesı hám tátilleri.",
+  "Fan / ixtisoslik": "Páp / mamaixlıq",
+  "Masalan: Ingliz tili": "Mısalı: Ingliz tili",
+  "{v0} guruh · {v1} o‘quvchi": "{v0} topar · {v1} oqıwshı",
+  "{v0} o‘quvchi": "{v0} oqıwshı",
+  "{v0} faol guruh · {v1} o‘quvchi · reja {v2}": "{v0} faol topar · {v1} oqıwshı · reja {v2}",
+  "Bu o‘qituvchi yuritadigan guruhlar va ularning dars kunlari.": "Bul oqıtıwshı alıp baratuǵın toparlar hám olardıń sabaq kúnleri.",
+  "Bu o‘qituvchiga hozircha guruh biriktirilmagan — Guruhlar bo‘limidan o‘qituvchini tanlang.": "Bul oqıtıwshıǵa házirsha topar biriktirilmegen — Toparlar bóliminen oqıtıwshını tańlań.",
+  "Ish haqi va avanslar": "Aqı haqı hám avanslar",
+  "Fanlar": "Pápler",
+  "Fanlar saqlandi": "Pápler saqlandı",
+  "O‘qituvchi qaysi kurslardan dars bera oladi?": "Oqıtıwshı qaysı kursların oqıtuwı múmkin?",
+  "Kurslar yo‘q — avval Kurslar bo‘limida yarating.": "Kurslar joq — aldın Kurslar bóliminde jaratıń.",
+  "Guruhlar yuklanmoqda…": "Toparlar júklenbekte…",
+  "Guruhlarga o‘qituvchi biriktirish uchun avval xodim qo'shing.": "Toparlarǵa oqıtıwshı biriktiriw ushın aldın xızmetker qosıń.",
+  "Tugagan": "Ayaqlanǵan",
+  "Arxivlangan": "Arxivlengen",
 };
 
 export default table;

@@ -9,6 +9,7 @@ import {
   monthKey,
   parseLessonDays,
   seatsLeft,
+  teacherLoads,
   tuitionPrice,
 } from "./groups";
 
@@ -86,5 +87,55 @@ describe("oy davri", () => {
     expect(lastDayOfMonth("2026-02")).toBe("2026-02-28");
     expect(lastDayOfMonth("2024-02")).toBe("2024-02-29");
     expect(lastDayOfMonth("2026-11")).toBe("2026-11-30");
+  });
+});
+
+describe("o‘qituvchi yuklamasi", () => {
+  const group = (over: Record<string, unknown> = {}) => ({
+    teacher_id: "t1",
+    status: "active",
+    member_count: 5,
+    planned_sum: 250_000,
+    lesson_days: "1,3",
+    ...over,
+  });
+
+  test("guruhlar, o‘quvchilar va reja yig‘iladi", () => {
+    const loads = teacherLoads([group(), group({ member_count: 8, planned_sum: "400000" })]);
+    expect(loads.get("t1")).toEqual({ groups: 2, students: 13, planned: 650_000, days: [1, 3] });
+  });
+
+  test("dars kunlari takrorlanmasdan, tartibli birlashadi", () => {
+    const loads = teacherLoads([group({ lesson_days: "3,5" }), group({ lesson_days: "1,3" })]);
+    expect(loads.get("t1")?.days).toEqual([1, 3, 5]);
+  });
+
+  test("tugagan va arxivlangan guruh yuklamaga kirmaydi", () => {
+    const loads = teacherLoads([
+      group({ status: "finished" }),
+      group({ status: "archived" }),
+      group({ status: "collecting" }),
+    ]);
+    expect(loads.get("t1")).toEqual({ groups: 1, students: 5, planned: 250_000, days: [1, 3] });
+  });
+
+  test("o‘qituvchisi yo‘q guruh hech kimga yozilmaydi", () => {
+    expect(teacherLoads([group({ teacher_id: null }), group({ teacher_id: "" })]).size).toBe(0);
+    expect(teacherLoads([]).size).toBe(0);
+    expect(teacherLoads([group({ teacher_id: null }), group()]).get("t1")?.groups).toBe(1);
+  });
+
+  test("har o‘qituvchi o‘ziga — bir-biriga aralashmaydi", () => {
+    const loads = teacherLoads([group(), group({ teacher_id: "t2", member_count: 2, planned_sum: 100_000 })]);
+    expect(loads.get("t1")?.students).toBe(5);
+    expect(loads.get("t2")).toEqual({ groups: 1, students: 2, planned: 100_000, days: [1, 3] });
+  });
+
+  test("salbiy yoki buzilgan sonlar yuklamani pasaytirmaydi", () => {
+    const loads = teacherLoads([
+      group({ member_count: -4, planned_sum: "abc" }),
+      group({ member_count: 3, planned_sum: -50_000 }),
+    ]);
+    expect(loads.get("t1")).toEqual({ groups: 2, students: 3, planned: 0, days: [1, 3] });
   });
 });

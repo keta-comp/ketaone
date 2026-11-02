@@ -1767,6 +1767,23 @@ const table: Record<string, string> = {
   "Shaxsiy oylik narx": "Личная месячная цена",
   "Guruh narxiga qaytarish": "Вернуть цену группы",
   "Chiqarish": "Удалить",
+  "O‘qituvchilar — fanlari, o‘z guruhlari, ish jadvali va ta'tillari.": "Преподаватели — предметы, их группы, расписание и отпуска.",
+  "Fan / ixtisoslik": "Дисциплина / специальность",
+  "Masalan: Ingliz tili": "Например: Английский язык",
+  "{v0} guruh · {v1} o‘quvchi": "{v0} групп · {v1} учеников",
+  "{v0} o‘quvchi": "{v0} учеников",
+  "{v0} faol guruh · {v1} o‘quvchi · reja {v2}": "{v0} акт. групп · {v1} учеников · план {v2}",
+  "Bu o‘qituvchi yuritadigan guruhlar va ularning dars kunlari.": "Группы, которые ведёт этот преподаватель, и дни занятий.",
+  "Bu o‘qituvchiga hozircha guruh biriktirilmagan — Guruhlar bo‘limidan o‘qituvchini tanlang.": "Этому преподавателю пока не назначена группа — выберите его в разделе «Группы».",
+  "Ish haqi va avanslar": "Зарплата и авансы",
+  "Fanlar": "Дисциплины",
+  "Fanlar saqlandi": "Дисциплины сохранены",
+  "O‘qituvchi qaysi kurslardan dars bera oladi?": "Какие курсы может преподавать этот преподаватель?",
+  "Kurslar yo‘q — avval Kurslar bo‘limida yarating.": "Курсов пока нет — сначала создайте их в разделе «Курсы».",
+  "Guruhlar yuklanmoqda…": "Загрузка групп…",
+  "Guruhlarga o‘qituvchi biriktirish uchun avval xodim qo'shing.": "Сначала добавьте сотрудника, чтобы назначать преподавателей в группы.",
+  "Tugagan": "Завершена",
+  "Arxivlangan": "В архиве",
 };
 
 export default table;
