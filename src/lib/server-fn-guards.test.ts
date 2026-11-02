@@ -180,4 +180,28 @@ describe("server funksiya ruxsat qatlami", () => {
       });
     expect(offenders).toEqual([]);
   });
+
+  /**
+   * employees.user_id — «har shifokor faqat o'ziga yozilgan bemorlarni ko'radi»
+   * chegarasining asosi. Bog'lanish noto'g'ri yozilsa begona odamga bemor
+   * tarixi ochiladi, shuning uchun yozish faqat a'zolikni tekshirgan funksiya
+   * orqali va xodim sahifasidagi oddiy tahrirdan alohida bo'lishi shart.
+   */
+  test("xodimni tizim hisobiga bog'lash shu biznes a'zoligini tekshiradi", () => {
+    const source = readFileSync(`${LIB_DIR}employees.functions.ts`, "utf8");
+    const fns = parseServerFns(source);
+
+    const link = fns.find((fn) => fn.name === "linkEmployeeAccount");
+    expect(link).toBeDefined();
+    expect(link.body).toContain("requireStaffAdmin(");
+    expect(link.body).toContain('.from("business_members")');
+    expect(link.body).toContain('.eq("business_id", businessId)');
+    expect(link.body).toContain('.eq("user_id", data.userId)');
+
+    // «Faol» tugmasi va forma saqlashi user_id'ga tegmasligi kerak: aks holda
+    // har tahrirda bog'lanish sezilmay yo'qoladi.
+    const save = fns.find((fn) => fn.name === "saveEmployee");
+    expect(save).toBeDefined();
+    expect(save.body).not.toMatch(/user_id:/);
+  });
 });

@@ -20,7 +20,9 @@ import {
   deleteWorkSchedule,
   getEmployeeServices,
   getWorkSchedule,
+  linkEmployeeAccount,
   listEmployees,
+  listStaffAccounts,
   listTimeOff,
   saveEmployee,
   saveWorkSchedule,
@@ -28,6 +30,8 @@ import {
 } from "@/lib/employees.functions";
 import { listServices } from "@/lib/appointments.functions";
 import { intlLocale, t } from "@/lib/i18n";
+import { ROLE_LABELS } from "@/lib/roles";
+import { isMedicalPreset } from "@/lib/presets";
 import { useSectionTitle, useTerminology } from "@/lib/terminology";
 import { friendlyError } from "@/lib/friendly-error";
 
@@ -388,6 +392,105 @@ function ServicesEditor({ employeeId }: { employeeId: string }) {
   );
 }
 
+function AccountEditor({ employee }: { employee: { id: string; user_id: string | null; full_name: string } }) {
+  const queryClient = useQueryClient();
+  const fetchAccounts = useServerFn(listStaffAccounts);
+  const link = useServerFn(linkEmployeeAccount);
+
+  const [userId, setUserId] = useState(employee.user_id ?? "none");
+
+  const accounts = useQuery({
+    queryKey: ["staff-accounts"],
+    queryFn: () => fetchAccounts({ data: {} }),
+  });
+
+  const mutate = useMutation({
+    mutationFn: (value: string | null) => link({ data: { employeeId: employee.id, userId: value } }),
+    onSuccess: () => {
+      toast.success(t("Bog‘lanish saqlandi"));
+      void queryClient.invalidateQueries({ queryKey: ["employees"] });
+      void queryClient.invalidateQueries({ queryKey: ["staff-accounts"] });
+    },
+    onError: (error: unknown) => toast.error(friendlyError(error, t("Amalga oshmadi"))),
+  });
+
+  const rows = accounts.data ?? [];
+  const taken = new Set(
+    rows
+      .filter((row) => row.linked_employee_id && row.linked_employee_id !== employee.id)
+      .map((row) => row.user_id),
+  );
+  const current = rows.find((row) => row.user_id === employee.user_id) ?? null;
+
+  return (
+    <div className="grid gap-3">
+      <p className="text-sm text-muted-foreground">
+        {t("Xodim tizimga shu hisob bilan kiradi. Shifokor roli berganda u faqat o‘ziga yozilgan bemorlarni ko‘radi.")}
+      </p>
+
+      <div className="clay-panel grid gap-3 p-4 sm:grid-cols-[1fr_auto] sm:items-end">
+        <div>
+          <Label htmlFor="emp-account">{t("Kirish hisobi")}</Label>
+          {accounts.isPending ? (
+            <LoadingState label={t("Yuklanmoqda…")} />
+          ) : accounts.error ? (
+            <ErrorState error={accounts.error} onRetry={() => void accounts.refetch()} />
+          ) : (
+            <Select value={userId} onValueChange={setUserId}>
+              <SelectTrigger id="emp-account">
+                <SelectValue placeholder={t("Bog‘lanmagan")} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">{t("Bog‘lanmagan")}</SelectItem>
+                {rows.map((row) => (
+                  <SelectItem key={row.user_id} value={row.user_id} disabled={taken.has(row.user_id)}>
+                    {row.full_name || row.email || t("A’zo")} — {t(ROLE_LABELS[row.role])}
+                    {row.linked_to ? ` (${row.linked_to})` : ""}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+        </div>
+        <div className="flex gap-2">
+          <Button
+            type="button"
+            disabled={mutate.isPending || userId === (employee.user_id ?? "none")}
+            onClick={() => mutate.mutate(userId === "none" ? null : userId)}
+          >
+            {t("Saqlash")}
+          </Button>
+          {employee.user_id ? (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={mutate.isPending}
+              onClick={() => {
+                setUserId("none");
+                mutate.mutate(null);
+              }}
+            >
+              {t("Bog‘lashni bekor qilish")}
+            </Button>
+          ) : null}
+        </div>
+      </div>
+
+      {current ? (
+        <p className="clay-inset rounded-2xl px-3 py-2 text-sm">
+          {t("Hozir bog‘langan")}: {current.full_name || current.email} — {t(ROLE_LABELS[current.role])}
+        </p>
+      ) : employee.user_id ? (
+        <p className="clay-inset rounded-2xl px-3 py-2 text-sm text-destructive">
+          {t("Bog‘langan hisob jamoda qolmagan — avval uni Jamoadan qo‘shing.")}
+        </p>
+      ) : (
+        <p className="text-sm text-muted-foreground">{t("Bu xodim tizim hisobiga bog‘lanmagan.")}</p>
+      )}
+    </div>
+  );
+}
+
 function TimeOffEditor({ employeeId }: { employeeId: string }) {
   const queryClient = useQueryClient();
   const fetchTimeOff = useServerFn(listTimeOff);
@@ -537,8 +640,11 @@ function TimeOffEditor({ employeeId }: { employeeId: string }) {
 
 function EmployeesPage() {
   const queryClient = useQueryClient();
-  const { term } = useTerminology();
+  const { term, presetId } = useTerminology();
   const staff = term("employees");
+  // Kirish hisobi faqat tibbiy sohaga kerak: shifokorning bemorlarga
+  // chegarasi shu bog'lanish ustida quriladi.
+  const isMedical = isMedicalPreset(presetId);
   const fetchEmployees = useServerFn(listEmployees);
   const fetchBranches = useServerFn(listBranches);
   const save = useServerFn(saveEmployee);
@@ -820,6 +926,7 @@ function EmployeesPage() {
               <TabsTrigger value="schedule">{t("Ish jadvali")}</TabsTrigger>
               <TabsTrigger value="services">{t("Malaka")}</TabsTrigger>
               <TabsTrigger value="timeoff">{t("Ta'tillar")}</TabsTrigger>
+              {isMedical ? <TabsTrigger value="account">{t("Kirish hisobi")}</TabsTrigger> : null}
             </TabsList>
             <TabsContent value="schedule" className="mt-4">
               <ScheduleEditor employeeId={selected.id} />
@@ -830,6 +937,11 @@ function EmployeesPage() {
             <TabsContent value="timeoff" className="mt-4">
               <TimeOffEditor employeeId={selected.id} />
             </TabsContent>
+            {isMedical ? (
+              <TabsContent value="account" className="mt-4">
+                <AccountEditor key={selected.id} employee={selected} />
+              </TabsContent>
+            ) : null}
           </Tabs>
         </div>
       ) : null}

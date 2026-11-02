@@ -74,7 +74,6 @@ export const saveEmployee = createServerFn({ method: "POST" })
         email: z.string().email().or(z.literal("")).optional(),
         hired_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
         branch_id: z.string().uuid().nullable().optional(),
-        user_id: z.string().uuid().nullable().optional(),
         is_active: z.boolean().optional(),
       })
       .parse(input),
@@ -84,6 +83,9 @@ export const saveEmployee = createServerFn({ method: "POST" })
     if (data.branch_id) {
       await assertOwnRecord(context.supabase, businessId, "branches", data.branch_id, "Filial");
     }
+    // user_id bu yerda ataylab yo'q: kirish hisobini faqat setEmployeeAccount
+    // bog'laydi (u a'zolikni tekshiradi). Shunda oddiy «Faol» tugmasi
+    // bog'lanishni sezilmay yo'q qila olmaydi.
     const row = {
       full_name: data.full_name,
       position: data.position ?? "",
@@ -91,15 +93,11 @@ export const saveEmployee = createServerFn({ method: "POST" })
       email: data.email ?? "",
       hired_on: data.hired_on ?? null,
       branch_id: data.branch_id ?? null,
-      user_id: data.user_id ?? null,
     };
     if (data.id) {
       const patch = data.is_active === undefined ? row : { ...row, is_active: data.is_active };
       const { error } = await context.supabase.from("employees").update(patch).eq("id", data.id);
-      if (error) {
-        if (error.code === "23505") throw new Error("Bu tizim foydalanuvchiga allaqachon xodim yaratilgan.");
-        throw new Error(error.message);
-      }
+      if (error) throw new Error(error.message);
       return { ok: true, id: data.id };
     }
     const { data: created, error } = await context.supabase
@@ -112,10 +110,7 @@ export const saveEmployee = createServerFn({ method: "POST" })
       })
       .select("id")
       .single();
-    if (error) {
-      if (error.code === "23505") throw new Error("Bu tizim foydalanuvchiga allaqachon xodim yaratilgan.");
-      throw new Error(error.message);
-    }
+    if (error) throw new Error(error.message);
     return { ok: true, id: created.id };
   });
 
@@ -126,6 +121,94 @@ export const deleteEmployee = createServerFn({ method: "POST" })
     await requireStaffAdmin(context.supabase);
     const { error } = await context.supabase.from("employees").delete().eq("id", data.id);
     if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+/* ------------------------------ kirish hisobi ------------------------------- */
+
+/**
+ * Xodimni tizim hisobiga bog'lash — «har shifokor faqat o'z bemorlarini ko'radi»
+ * chegarasi shu bog'lanish ustida quriladi. Bog'lanadigan hisob shu biznesning
+ * a'zosi bo'lishi shart: begona biznes ID'sini yozib yuborsak, RLS bizning
+ * qatorimizni o'zgartirishga cheq qo'ymaydi — tekshiruv shu yerda kerak.
+ */
+export const listStaffAccounts = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({}).parse(input ?? {}))
+  .handler(async ({ context }) => {
+    const businessId = await requireStaffAdmin(context.supabase);
+    const { supabaseAdmin } = await import("@/lib/platform.server");
+
+    const [{ data: members, error }, staff] = await Promise.all([
+      supabaseAdmin
+        .from("business_members")
+        .select("user_id, role, created_at")
+        .eq("business_id", businessId)
+        .order("created_at", { ascending: true }),
+      context.supabase
+        .from("employees")
+        .select("id, user_id, full_name")
+        .eq("business_id", businessId)
+        .not("user_id", "is", null),
+    ]);
+    if (error) throw new Error(error.message);
+    if (staff.error) throw new Error(staff.error.message);
+
+    const userIds = (members ?? []).map((member) => member.user_id);
+    const { data: profiles } = userIds.length
+      ? await supabaseAdmin.from("profiles").select("id, email, full_name").in("id", userIds)
+      : { data: [] };
+    const profileById = new Map((profiles ?? []).map((p) => [p.id, p]));
+    const linkByUser = new Map(
+      (staff.data ?? [])
+        .filter((row) => row.user_id)
+        .map((row) => [row.user_id as string, { id: row.id as string, full_name: row.full_name as string }]),
+    );
+
+    return (members ?? []).map((member) => ({
+      user_id: member.user_id as string,
+      role: member.role as MemberRole,
+      full_name: profileById.get(member.user_id)?.full_name ?? null,
+      email: profileById.get(member.user_id)?.email ?? null,
+      linked_employee_id: linkByUser.get(member.user_id)?.id ?? null,
+      linked_to: linkByUser.get(member.user_id)?.full_name ?? null,
+    }));
+  });
+
+export const linkEmployeeAccount = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        employeeId: z.string().uuid(),
+        userId: z.string().uuid().nullable(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const businessId = await requireStaffAdmin(context.supabase);
+    await assertOwnRecord(context.supabase, businessId, "employees", data.employeeId, "Xodim");
+
+    if (data.userId) {
+      const { data: membership, error } = await context.supabase
+        .from("business_members")
+        .select("user_id")
+        .eq("business_id", businessId)
+        .eq("user_id", data.userId)
+        .maybeSingle();
+      if (error) throw new Error(error.message);
+      if (!membership) throw new Error("Bu hisob shu biznesning jamoa a'zosi emas.");
+    }
+
+    const { error } = await context.supabase
+      .from("employees")
+      .update({ user_id: data.userId })
+      .eq("id", data.employeeId)
+      .eq("business_id", businessId);
+    if (error) {
+      if (error.code === "23505") throw new Error("Bu hisob allaqachon boshqa xodimga bog'langan.");
+      throw new Error(error.message);
+    }
     return { ok: true };
   });
 

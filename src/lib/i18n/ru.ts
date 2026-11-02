@@ -1662,6 +1662,17 @@ const table: Record<string, string> = {
   "Xarajat": "Расходы",
   "Xarajat ulushi": "Доля расходов",
   "Tushum va xarajat dinamikasi": "Динамика выручки и расходов",
+  "Kirish hisobi": "Учётная запись",
+  "Bog‘lanmagan": "Не привязан",
+  "Bog‘lashni bekor qilish": "Отвязать",
+  "Bog‘lanish saqlandi": "Привязка сохранена",
+  "Hozir bog‘langan": "Сейчас привязан",
+  "A’zo": "Сотрудник",
+  "Bu xodim tizim hisobiga bog‘lanmagan.": "Этот сотрудник не привязан к учётной записи.",
+  "Bog‘langan hisob jamoda qolmagan — avval uni Jamoadan qo‘shing.":
+    "Привязанная учётная запись больше не в команде — сначала добавьте её в разделе «Команда».",
+  "Xodim tizimga shu hisob bilan kiradi. Shifokor roli berganda u faqat o‘ziga yozilgan bemorlarni ko‘radi.":
+    "Сотрудник входит в систему под этой учётной записью. Если ему назначена роль врача, он видит только своих пациентов.",
 };
 
 export default table;

@@ -777,6 +777,15 @@ describe("preset registry", () => {
       "Bu oy",
       "Bemorlar",
       "Tug‘ilgan kun",
+      "Kirish hisobi",
+      "Bog‘lanmagan",
+      "Bog‘lashni bekor qilish",
+      "Bog‘lanish saqlandi",
+      "Hozir bog‘langan",
+      "A’zo",
+      "Bu xodim tizim hisobiga bog‘lanmagan.",
+      "Bog‘langan hisob jamoda qolmagan — avval uni Jamoadan qo‘shing.",
+      "Xodim tizimga shu hisob bilan kiradi. Shifokor roli berganda u faqat o‘ziga yozilgan bemorlarni ko‘radi.",
     ];
     const missing = [];
     for (const key of keys) {

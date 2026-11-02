@@ -1662,6 +1662,17 @@ const table: Record<string, string> = {
   "Xarajat": "Expenses",
   "Xarajat ulushi": "Expense share",
   "Tushum va xarajat dinamikasi": "Revenue and expenses over time",
+  "Kirish hisobi": "Login account",
+  "Bog‘lanmagan": "Not linked",
+  "Bog‘lashni bekor qilish": "Unlink",
+  "Bog‘lanish saqlandi": "Link saved",
+  "Hozir bog‘langan": "Currently linked",
+  "A’zo": "Member",
+  "Bu xodim tizim hisobiga bog‘lanmagan.": "This staff member is not linked to a login account.",
+  "Bog‘langan hisob jamoda qolmagan — avval uni Jamoadan qo‘shing.":
+    "The linked account is no longer on the team — add it back in the Team section first.",
+  "Xodim tizimga shu hisob bilan kiradi. Shifokor roli berganda u faqat o‘ziga yozilgan bemorlarni ko‘radi.":
+    "This is the account the staff member signs in with. With the doctor role they see only the patients recorded for them.",
 };
 
 export default table;

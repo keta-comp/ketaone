@@ -1662,6 +1662,17 @@ const table: Record<string, string> = {
   "Xarajat": "Xarajatlar",
   "Xarajat ulushi": "Xarajat úlesi",
   "Tushum va xarajat dinamikasi": "Túsim hám xarajatlar dinamikasi",
+  "Kirish hisobi": "Kiriw esabı",
+  "Bog‘lanmagan": "Baylanılmagan",
+  "Bog‘lashni bekor qilish": "Baylanıstı biykar etiw",
+  "Bog‘lanish saqlandi": "Baylanıs saqlandı",
+  "Hozir bog‘langan": "Házir baylanısqan",
+  "A’zo": "Ağza",
+  "Bu xodim tizim hisobiga bog‘lanmagan.": "Bul xızmetker tizım esabına baylanılmagan.",
+  "Bog‘langan hisob jamoda qolmagan — avval uni Jamoadan qo‘shing.":
+    "Baylanısqan esaparı jamoda qalmadı — avılın onı Jamoa bóliminen qo'shiń.",
+  "Xodim tizimga shu hisob bilan kiradi. Shifokor roli berganda u faqat o‘ziga yozilgan bemorlarni ko‘radi.":
+    "Xızmetker tızımǵa osı esap penen kiredi. Dáriger roli berilgende ol tek ózine jazılǵan nawqaslardı kóredi.",
 };
 
 export default table;
