@@ -799,6 +799,11 @@ describe("preset registry", () => {
       "Muolaja",
       "Rejaga olish",
       "Bosqich davolash rejasiga qo‘shildi",
+      "O‘zgarishlar tarixi",
+      "Tish holati bo‘yicha oxirgi {v0} yozuv",
+      "Tarixda hozircha o‘zgarish yo‘q.",
+      "Birinchi qayd",
+      "Sana ko‘rsatilmagan",
     ];
     const missing = [];
     for (const key of keys) {

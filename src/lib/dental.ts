@@ -178,6 +178,57 @@ export interface DentalSummary {
   plannedCost: number;
 }
 
+/** Dates in CRM rows are free text — a hand-typed value must never show "Invalid Date". */
+export function displayDate(value: string, locale = "uz-UZ"): string {
+  const raw = value.trim();
+  if (!raw) return "";
+  const parsed = new Date(raw);
+  return Number.isNaN(parsed.getTime()) ? raw : parsed.toLocaleDateString(locale);
+}
+
+export interface ToothChangeEntry {
+  id: string;
+  tooth: number;
+  /** Empty for the first recorded state of that tooth. */
+  from: string;
+  to: string;
+  date: string;
+  doctor: string;
+  recommendation: string;
+  createdAt: string;
+}
+
+/**
+ * Condition history, read out of the stored findings: every row is one recorded
+ * state of a tooth, so consecutive states are the changes. Nothing is invented —
+ * a tooth that was never written about produces no entry.
+ */
+export function toothChanges(findings: ToothFinding[]): ToothChangeEntry[] {
+  const entries: ToothChangeEntry[] = [];
+  for (const [tooth, list] of findingsByTooth(findings)) {
+    // findingsByTooth is newest-first; reading it backwards walks the timeline forward.
+    let previous = "";
+    for (const finding of [...list].reverse()) {
+      if (!finding.condition) continue;
+      entries.push({
+        id: finding.id,
+        tooth,
+        from: previous,
+        to: finding.condition,
+        date: finding.date,
+        doctor: finding.doctor,
+        recommendation: finding.recommendation,
+        createdAt: finding.createdAt,
+      });
+      previous = finding.condition;
+    }
+  }
+  return entries.sort((a, b) => {
+    const byDate = (b.date || b.createdAt).localeCompare(a.date || a.createdAt);
+    return byDate !== 0 ? byDate : (b.createdAt || "").localeCompare(a.createdAt || "");
+  });
+}
+
 /** Every number is derived from stored findings — the chart shows no invented statistics. */
 export function dentalSummary(findings: ToothFinding[]): DentalSummary {
   const latest = findingsByTooth(findings);
@@ -372,7 +423,10 @@ export function sortStages(stages: TreatmentStage[]): TreatmentStage[] {
 }
 
 /** Only rows linked to this patient reach the panel — `bemor_id` is the guard. */
-export function treatmentStagesForPatient(rows: TreatmentRow[], customerId: string): TreatmentStage[] {
+export function treatmentStagesForPatient(
+  rows: TreatmentRow[],
+  customerId: string,
+): TreatmentStage[] {
   return sortStages(
     rows
       .filter((row) => text((row.data ?? {})[TREATMENT_FIELD_KEYS.patientId]) === customerId)

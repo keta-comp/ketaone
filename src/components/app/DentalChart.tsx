@@ -38,6 +38,7 @@ import {
   UPPER_TEETH,
   conditionStyle,
   dentalSummary,
+  displayDate,
   findingsByTooth,
   odontogramTitle,
   planTitle,
@@ -46,6 +47,7 @@ import {
   toFindingDraft,
   toPlanData,
   toToothFinding,
+  toothChanges,
   toothName,
   type ToothFinding,
   type ToothFindingDraft,
@@ -81,7 +83,13 @@ export function useOdontogrammaEnabled(): {
   };
 }
 
-export function DentalChart({ customerId, patientName }: { customerId: string; patientName: string }) {
+export function DentalChart({
+  customerId,
+  patientName,
+}: {
+  customerId: string;
+  patientName: string;
+}) {
   const queryClient = useQueryClient();
   const fetchRecords = useServerFn(listCrmRecords);
   const saveRecord = useServerFn(saveCrmRecord);
@@ -111,6 +119,8 @@ export function DentalChart({ customerId, patientName }: { customerId: string; p
   );
   const grouped = findingsByTooth(findings);
   const summary = dentalSummary(findings);
+  // History is derived from the stored rows themselves — no parallel journal to keep in sync.
+  const changes = useMemo(() => toothChanges(findings).slice(0, 8), [findings]);
   const editingFinding = findings.find((f) => f.id === editingId) ?? null;
 
   const setField = <K extends keyof ToothFindingDraft>(key: K, value: ToothFindingDraft[K]) =>
@@ -196,7 +206,12 @@ export function DentalChart({ customerId, patientName }: { customerId: string; p
           moduleKey: planModule,
           title: planTitle(finding.recommendation, String(tooth)),
           stage: null,
-          data: toPlanData({ ...toFindingDraft(finding), tooth, patient: patientName, patientId: customerId }),
+          data: toPlanData({
+            ...toFindingDraft(finding),
+            tooth,
+            patient: patientName,
+            patientId: customerId,
+          }),
         },
       });
       await refresh();
@@ -217,9 +232,14 @@ export function DentalChart({ customerId, patientName }: { customerId: string; p
       <div className="clay-panel space-y-2 p-5">
         <p className="text-sm font-medium">{t("Odontogramma moduli yoqilmagan")}</p>
         <p className="text-sm text-muted-foreground">
-          {t("Tish xaritasini yoqish uchun biznes turini yangilang yoki AI CRM sozlashda modul qo‘shing.")}
+          {t(
+            "Tish xaritasini yoqish uchun biznes turini yangilang yoki AI CRM sozlashda modul qo‘shing.",
+          )}
         </p>
-        <Link to="/dashboard/settings" className="text-xs font-medium text-primary underline underline-offset-4">
+        <Link
+          to="/dashboard/settings"
+          className="text-xs font-medium text-primary underline underline-offset-4"
+        >
           {t("Sozlamalarni ochish")}
         </Link>
       </div>
@@ -260,15 +280,20 @@ export function DentalChart({ customerId, patientName }: { customerId: string; p
 
       <section className="clay-panel p-4">
         {selected === null ? (
-          <p className="text-sm text-muted-foreground">{t("Tishni tanlash uchun xaritadagi raqamni bosing.")}</p>
+          <p className="text-sm text-muted-foreground">
+            {t("Tishni tanlash uchun xaritadagi raqamni bosing.")}
+          </p>
         ) : (
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <p className="text-sm font-semibold">
-                  {t("Tish {v0}", { v0: selected })} — {t(toothName(selected))} ({t(quadrantName(selected))})
+                  {t("Tish {v0}", { v0: selected })} — {t(toothName(selected))} (
+                  {t(quadrantName(selected))})
                 </p>
-                <p className="text-xs text-muted-foreground">{t("Bu tish bo‘yicha barcha qaydlar")}</p>
+                <p className="text-xs text-muted-foreground">
+                  {t("Bu tish bo‘yicha barcha qaydlar")}
+                </p>
               </div>
               <Button size="sm" onClick={() => openCreate(selected)}>
                 <Plus className="size-4" /> {t("Qayd qo‘shish")}
@@ -320,7 +345,12 @@ export function DentalChart({ customerId, patientName }: { customerId: string; p
                         <ListChecks className="size-4" />
                       </Button>
                     ) : null}
-                    <Button size="icon" variant="ghost" aria-label={t("Tahrirlash")} onClick={() => openEdit(finding)}>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      aria-label={t("Tahrirlash")}
+                      onClick={() => openEdit(finding)}
+                    >
                       <Pencil className="size-4" />
                     </Button>
                     <Button
@@ -339,11 +369,67 @@ export function DentalChart({ customerId, patientName }: { customerId: string; p
         )}
       </section>
 
+      <section className="clay-panel space-y-2 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm font-semibold">{t("O‘zgarishlar tarixi")}</p>
+          <p className="text-xs text-muted-foreground">
+            {t("Tish holati bo‘yicha oxirgi {v0} yozuv", { v0: changes.length })}
+          </p>
+        </div>
+        {changes.length === 0 ? (
+          <p className="clay-inset rounded-2xl px-3 py-2 text-sm text-muted-foreground">
+            {t("Tarixda hozircha o‘zgarish yo‘q.")}
+          </p>
+        ) : (
+          changes.map((change) => (
+            <div
+              key={change.id}
+              className="clay-inset flex flex-wrap items-center justify-between gap-2 rounded-2xl px-3 py-2"
+            >
+              <p className="min-w-0 text-sm">
+                <span className="font-medium">{t("Tish {v0}", { v0: change.tooth })}</span>
+                {" • "}
+                {change.from ? (
+                  <>
+                    <span
+                      className={cn(
+                        "rounded-full border px-2 py-0.5 text-[11px]",
+                        conditionStyle(change.from),
+                      )}
+                    >
+                      {t(change.from)}
+                    </span>
+                    <span className="mx-1 text-muted-foreground">→</span>
+                  </>
+                ) : (
+                  <span className="mr-1 text-xs text-muted-foreground">{t("Birinchi qayd")}</span>
+                )}
+                <span
+                  className={cn(
+                    "rounded-full border px-2 py-0.5 text-[11px]",
+                    conditionStyle(change.to),
+                  )}
+                >
+                  {t(change.to)}
+                </span>
+              </p>
+              <p className="shrink-0 text-xs text-muted-foreground">
+                {[displayDate(change.date) || null, change.doctor || null]
+                  .filter(Boolean)
+                  .join(" • ") || t("Sana ko‘rsatilmagan")}
+              </p>
+            </div>
+          ))
+        )}
+      </section>
+
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>
-              {editingId ? t("Qaydni tahrirlash") : t("Tish {v0} — yangi qayd", { v0: selected ?? "" })}
+              {editingId
+                ? t("Qaydni tahrirlash")
+                : t("Tish {v0} — yangi qayd", { v0: selected ?? "" })}
             </DialogTitle>
           </DialogHeader>
           <div className="flex flex-col gap-4">
@@ -376,7 +462,11 @@ export function DentalChart({ customerId, patientName }: { customerId: string; p
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="flex flex-col gap-2">
                 <Label>{t("Sana")}</Label>
-                <Input type="date" value={draft.date} onChange={(e) => setField("date", e.target.value)} />
+                <Input
+                  type="date"
+                  value={draft.date}
+                  onChange={(e) => setField("date", e.target.value)}
+                />
               </div>
               <div className="flex flex-col gap-2">
                 <Label>{t("Narx")}</Label>
@@ -400,7 +490,11 @@ export function DentalChart({ customerId, patientName }: { customerId: string; p
             </div>
             <div className="flex flex-col gap-2">
               <Label>{t("Izoh")}</Label>
-              <Textarea rows={3} value={draft.note} onChange={(e) => setField("note", e.target.value)} />
+              <Textarea
+                rows={3}
+                value={draft.note}
+                onChange={(e) => setField("note", e.target.value)}
+              />
             </div>
           </div>
           <DialogFooter>
@@ -447,11 +541,17 @@ function ToothArch({
             <button
               key={tooth}
               type="button"
-              title={latest ? `${t("Tish {v0}", { v0: tooth })} — ${t(latest.condition)}` : t("Yozuv yo‘q")}
+              title={
+                latest
+                  ? `${t("Tish {v0}", { v0: tooth })} — ${t(latest.condition)}`
+                  : t("Yozuv yo‘q")
+              }
               onClick={() => onSelect(tooth)}
               className={cn(
                 "min-w-9 rounded-xl border px-2 py-1.5 text-xs font-semibold transition-all hover:shadow-clay-sm",
-                latest ? conditionStyle(latest.condition) : "border-dashed border-border bg-card text-muted-foreground",
+                latest
+                  ? conditionStyle(latest.condition)
+                  : "border-dashed border-border bg-card text-muted-foreground",
                 active === tooth && "ring-2 ring-primary ring-offset-1",
               )}
             >
@@ -468,7 +568,10 @@ function Legend() {
   return (
     <div className="flex flex-wrap gap-2 border-t border-border/60 pt-3">
       {TOOTH_CONDITIONS.map((condition) => (
-        <span key={condition} className={cn("rounded-full border px-2 py-0.5 text-[11px]", conditionStyle(condition))}>
+        <span
+          key={condition}
+          className={cn("rounded-full border px-2 py-0.5 text-[11px]", conditionStyle(condition))}
+        >
           {t(condition)}
         </span>
       ))}

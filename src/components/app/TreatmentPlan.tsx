@@ -4,7 +4,13 @@ import { Plus } from "lucide-react";
 import { Metric } from "@/components/app/DentalChart";
 import { useCustomerLinkedRecords } from "@/components/app/CustomerLinkedRecords";
 import { Button } from "@/components/ui/button";
-import { stageStyle, treatmentStagesForPatient, treatmentSummary, type TreatmentStage } from "@/lib/dental";
+import {
+  displayDate,
+  stageStyle,
+  treatmentStagesForPatient,
+  treatmentSummary,
+  type TreatmentStage,
+} from "@/lib/dental";
 import { formatMoney } from "@/lib/types";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -51,10 +57,7 @@ export function TreatmentPlan({
         <Metric label={t("Reja bo‘yicha")} value={formatMoney(summary.price, "UZS")} />
         <Metric label={t("To‘langan")} value={formatMoney(summary.paid, "UZS")} />
         <Metric label={t("Qarzdorlik")} value={formatMoney(summary.debt, "UZS")} tone="alert" />
-        <Metric
-          label={t("Bajarilgan bosqichlar")}
-          value={t("{v0} / {v1}", { v0: summary.done, v1: summary.total })}
-        />
+        <Metric label={t("Bajarilgan bosqichlar")} value={`${summary.done} / ${summary.total}`} />
       </div>
 
       {summary.total > 0 ? (
@@ -66,7 +69,10 @@ export function TreatmentPlan({
           aria-valuemax={100}
           aria-label={t("Rejaning bajarilishi")}
         >
-          <div className="h-full rounded-full bg-emerald-500 transition-all" style={{ width: `${progress}%` }} />
+          <div
+            className="h-full rounded-full bg-emerald-500 transition-all"
+            style={{ width: `${progress}%` }}
+          />
         </div>
       ) : null}
 
@@ -78,7 +84,9 @@ export function TreatmentPlan({
               {summary.remaining === 0
                 ? t("Barcha bosqichlar yakunlangan.")
                 : t("Qolgan bosqichlar: {v0}", { v0: summary.remaining })}
-              {summary.credit > 0 ? ` • ${t("Oldindan to‘lov")} ${formatMoney(summary.credit, "UZS")}` : ""}
+              {summary.credit > 0
+                ? ` • ${t("Oldindan to‘lov")} ${formatMoney(summary.credit, "UZS")}`
+                : ""}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -87,7 +95,12 @@ export function TreatmentPlan({
               <Link
                 to="/dashboard/crm/$moduleKey"
                 params={{ moduleKey }}
-                search={{ new: "1", field: "bemor", value: patientName || undefined, valueId: customerId }}
+                search={{
+                  new: "1",
+                  field: "bemor",
+                  value: patientName || undefined,
+                  valueId: customerId,
+                }}
               >
                 <Plus className="size-4" /> {t("Bosqich qo‘shish")}
               </Link>
@@ -97,7 +110,9 @@ export function TreatmentPlan({
 
         {stages.length === 0 ? (
           <p className="clay-inset rounded-2xl px-3 py-2 text-sm text-muted-foreground">
-            {t("Hozircha davolash rejasi bo‘sh. Odontogrammadagi tavsiyani shu yerdan bosqichga aylantiring.")}
+            {t(
+              "Hozircha davolash rejasi bo‘sh. Odontogrammadagi tavsiyani shu yerdan bosqichga aylantiring.",
+            )}
           </p>
         ) : (
           stages.map((stage) => <StageRow key={stage.id} stage={stage} moduleKey={moduleKey} />)
@@ -109,8 +124,8 @@ export function TreatmentPlan({
 
 function StageRow({ stage, moduleKey }: { stage: TreatmentStage; moduleKey: string }) {
   const details = [
-    stage.due ? `${t("Muddat")}: ${formatDay(stage.due)}` : null,
-    stage.start ? `${t("Boshlanish")}: ${formatDay(stage.start)}` : null,
+    stage.due ? `${t("Muddat")}: ${displayDate(stage.due)}` : null,
+    stage.start ? `${t("Boshlanish")}: ${displayDate(stage.start)}` : null,
     stage.doctor || null,
     stage.note || null,
   ].filter(Boolean);
@@ -128,7 +143,9 @@ function StageRow({ stage, moduleKey }: { stage: TreatmentStage; moduleKey: stri
       </div>
       <div className="flex shrink-0 flex-col items-end gap-1">
         <div className="flex items-center gap-2">
-          <span className={cn("rounded-full border px-2 py-0.5 text-[11px]", stageStyle(stage.stage))}>
+          <span
+            className={cn("rounded-full border px-2 py-0.5 text-[11px]", stageStyle(stage.stage))}
+          >
             {t(stage.stage || "Rejalashtirildi")}
           </span>
           <Link
@@ -150,10 +167,4 @@ function StageRow({ stage, moduleKey }: { stage: TreatmentStage; moduleKey: stri
       </div>
     </div>
   );
-}
-
-/** A hand-typed date must never render "Invalid Date" on a patient's card. */
-function formatDay(value: string): string {
-  const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? value : parsed.toLocaleDateString("uz-UZ");
 }

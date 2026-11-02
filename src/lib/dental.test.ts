@@ -14,6 +14,7 @@ import {
   UPPER_TEETH,
   conditionStyle,
   dentalSummary,
+  displayDate,
   findingsByTooth,
   isMissingTooth,
   isTreatmentStageDone,
@@ -29,6 +30,7 @@ import {
   toToothFinding,
   toTreatmentStage,
   toothName,
+  toothChanges,
   treatmentStagesForPatient,
   treatmentSummary,
 } from "@/lib/dental";
@@ -287,5 +289,53 @@ describe("davolash rejasi", () => {
     expect(data.shifokor_id).toBe("emp-1");
     expect(planTitle("Plomba", "24")).toBe("Plomba — Tish 24");
     expect(planTitle("", "24")).toBe("Muolaja — Tish 24");
+  });
+});
+
+describe("tish holati tarixi", () => {
+  const finding = (id: string, tooth: string, condition: string, date: string) =>
+    toToothFinding(row(id, { tish: tooth, holat: condition, sana: date, shifokor: "Aziz Shifokor" }));
+
+  test("stored states become from → to changes, newest first", () => {
+    // Insertion order is irrelevant: the timeline is rebuilt from the dates.
+    const history = toothChanges([
+      finding("b", "24", "Plomba", "2026-10-15"),
+      finding("c", "24", "Koronka", "2026-11-02"),
+      finding("a", "24", "Karies", "2026-09-01"),
+    ]);
+    expect(history.map((entry) => `${entry.from} → ${entry.to}`)).toEqual([
+      "Plomba → Koronka",
+      "Karies → Plomba",
+      " → Karies",
+    ]);
+    expect(history[0]).toMatchObject({ tooth: 24, date: "2026-11-02", doctor: "Aziz Shifokor" });
+  });
+
+  test("each tooth keeps its own chain", () => {
+    const history = toothChanges([
+      finding("a", "14", "Karies", "2026-10-01"),
+      finding("b", "14", "Plomba", "2026-10-20"),
+      finding("c", "36", "Olindi", "2026-10-10"),
+    ]);
+    expect(history.map((entry) => [entry.tooth, entry.from, entry.to])).toEqual([
+      [14, "Karies", "Plomba"],
+      [36, "", "Olindi"],
+      [14, "", "Karies"],
+    ]);
+  });
+
+  test("a row with no tooth or no condition is not a change", () => {
+    expect(
+      toothChanges([
+        toToothFinding(row("x", { tish: "51", holat: "Karies", sana: "2026-10-01" })),
+        toToothFinding(row("y", { tish: "14", sana: "2026-10-02" })),
+      ]),
+    ).toEqual([]);
+  });
+
+  test("hand-typed dates survive display untouched", () => {
+    expect(displayDate("2026-11-02")).toContain("2026");
+    expect(displayDate("kecha")).toBe("kecha");
+    expect(displayDate("   ")).toBe("");
   });
 });

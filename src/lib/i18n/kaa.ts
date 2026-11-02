@@ -1687,6 +1687,11 @@ const table: Record<string, string> = {
   "Muolaja": "Protsedura",
   "Rejaga olish": "Rejaǵa alıw",
   "Bosqich davolash rejasiga qo‘shildi": "Basqısh emlew rejasına qosıldı",
+  "O‘zgarishlar tarixi": "Ózgerisler tarıyı",
+  "Tish holati bo‘yicha oxirgi {v0} yozuv": "Tis halatı boyınsha axırǵı {v0} jazba",
+  "Tarixda hozircha o‘zgarish yo‘q.": "Tarıyda házirsha ózgeris jo‘q.",
+  "Birinchi qayd": "Birinshi jazba",
+  "Sana ko‘rsatilmagan": "Sana kórsetilmegen",
 };
 
 export default table;
