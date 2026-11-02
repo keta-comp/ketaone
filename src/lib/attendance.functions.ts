@@ -4,7 +4,9 @@ import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/lib/auth-middleware";
 import { ATTENDANCE_STATUSES, shiftDayIso } from "./attendance";
+import { attendanceCountsByStudent, attendanceDayCounts, attendanceRate } from "./education";
 import { requirePermission } from "./guards.server";
+import { lessonDatesInRange, unmarkedLessonDays } from "./groups";
 import { requireBusinessId } from "./tenant.server";
 
 const DAY = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Sana YYYY-MM-DD ko‘rinishida bo‘lsin");
@@ -14,6 +16,14 @@ const CONFLICT = "business_id, student_id, lesson_date, group_name";
 const GROUP_SELECT = "id, name";
 
 type StudyGroup = { id: string; name: string };
+/** Hisobot guruhning dars kunlari jadvaliga ham tayanadi — shu maydonlar kerak. */
+type GroupSchedule = StudyGroup & {
+  status: string;
+  lesson_days: string | null;
+  starts_on: string | null;
+  ends_on: string | null;
+};
+type MarkRow = { student_id: string; lesson_date: string; status: string };
 type StudentRow = { id: string; full_name: string | null; phone: string | null };
 type Client = DbClient;
 
@@ -304,4 +314,125 @@ export const getAttendanceWeek = createServerFn({ method: "GET" })
       if (row.status === "present" || row.status === "late") bucket.present += 1;
     }
     return perDay;
+  });
+
+/**
+ * Davomat hisoboti — tanlangan davr bo'yicha har o'quvchining kelgan/kechikkan/
+ * kelmagan/sababli sanog'i va davomat fo'izi.
+ *
+ * Guruh tanlansa belgilar `group_name` bo'yicha o'qiladi (eski qo'lda yozilgan
+ * belgilar ham shu ustunda), tanlanmasa butun biznes bo'yicha yig'iladi — umumiy
+ * hisobotda bir guruhga kirmagan belgilar yo'qolmasligi kerak. Guruh tanlanganda
+ * qo'shimcha ravishda dars kunlari jadvalidan belgilanmagan darslar ko'rsatiladi:
+ * o'qituvchi davomatni unutgan kunlar shu ro'yxatda qoladi.
+ */
+export const getAttendanceReport = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        from: DAY,
+        to: DAY,
+        group: GROUP.optional(),
+        groupId: ID.optional(),
+      })
+      .parse(input ?? {}),
+  )
+  .handler(async ({ data, context }) => {
+    const businessId = await requireBusinessId(context.supabase);
+    if (data.from > data.to) throw new Error("Davr noto‘g‘ri: boshlanish sanasi tugashdan keyin bo‘ladi.");
+    const daySpan = Math.round((Date.parse(`${data.to}T00:00:00Z`) - Date.parse(`${data.from}T00:00:00Z`)) / 86_400_000) + 1;
+    if (daySpan > 370) throw new Error("Hisobot uchun 370 kundan uzun davr tanlamang.");
+
+    const group = data.groupId
+      ? await context.supabase
+          .from("study_groups")
+          .select("id, name, status, lesson_days, starts_on, ends_on")
+          .eq("id", data.groupId)
+          .eq("business_id", businessId)
+          .maybeSingle()
+      : null;
+    if (group?.error) throw new Error(group.error.message);
+    if (data.groupId && !group?.data) throw new Error("Guruh topilmadi — sahifani yangilang.");
+    const schedule = (group?.data ?? null) as GroupSchedule | null;
+    const groupName = schedule?.name ?? data.group ?? "";
+
+    let marksQuery = context.supabase
+      .from("attendance")
+      .select("student_id, lesson_date, status")
+      .eq("business_id", businessId)
+      .gte("lesson_date", data.from)
+      .lte("lesson_date", data.to)
+      .limit(20_000);
+    if (schedule) marksQuery = marksQuery.eq("group_name", groupName);
+    const [marksResult, studentsResult, membersResult] = await Promise.all([
+      marksQuery,
+      context.supabase
+        .from("customers")
+        .select("id, full_name, phone")
+        .eq("business_id", businessId)
+        .limit(2000),
+      schedule
+        ? context.supabase
+            .from("group_members")
+            .select("student_id")
+            .eq("group_id", schedule.id)
+            .eq("status", "active")
+            .limit(2000)
+        : Promise.resolve({ data: [] as { student_id: string }[], error: null }),
+    ]);
+    if (marksResult.error) throw new Error(marksResult.error.message);
+    if (studentsResult.error) throw new Error(studentsResult.error.message);
+    if (membersResult.error) throw new Error(membersResult.error.message);
+
+    const marks = (marksResult.data ?? []) as MarkRow[];
+    const names = new Map(
+      ((studentsResult.data ?? []) as StudentRow[]).map((student) => [
+        student.id,
+        { full_name: student.full_name ?? "", phone: student.phone ?? "" },
+      ]),
+    );
+    const countsByStudent = attendanceCountsByStudent(marks);
+    const studentIds = new Set<string>(countsByStudent.keys());
+    for (const member of (membersResult.data ?? []) as { student_id: string }[]) {
+      studentIds.add(member.student_id);
+    }
+
+    const markedDays = new Set(marks.map((mark) => mark.lesson_date));
+    const totals = attendanceDayCounts(marks);
+    const rows = [...studentIds]
+      .map((studentId) => {
+        const counts = countsByStudent.get(studentId) ?? { present: 0, absent: 0, late: 0, excused: 0 };
+        const marked = counts.present + counts.absent + counts.late + counts.excused;
+        return {
+          student_id: studentId,
+          full_name: names.get(studentId)?.full_name ?? "",
+          phone: names.get(studentId)?.phone ?? "",
+          ...counts,
+          marked,
+          rate: attendanceRate(counts),
+        };
+      })
+      .sort(
+        (a, b) =>
+          a.rate - b.rate ||
+          b.marked - a.marked ||
+          b.absent - a.absent ||
+          a.full_name.localeCompare(b.full_name),
+      );
+
+    return {
+      from: data.from,
+      to: data.to,
+      group: groupName,
+      groupId: schedule?.id ?? null,
+      lessons: schedule ? lessonDatesInRange(schedule, data.from, data.to).length : null,
+      markedDays: markedDays.size,
+      unmarked: schedule
+        ? unmarkedLessonDays(schedule, data.from, data.to, markedDays).slice(0, 14)
+        : [],
+      totals: { ...totals, marked: totals.present + totals.absent + totals.late + totals.excused, students: rows.length },
+      rate: attendanceRate(totals),
+      rows,
+    };
   });

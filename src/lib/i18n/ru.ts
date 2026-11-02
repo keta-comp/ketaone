@@ -1784,6 +1784,19 @@ const table: Record<string, string> = {
   "Guruhlarga o‘qituvchi biriktirish uchun avval xodim qo'shing.": "Сначала добавьте сотрудника, чтобы назначать преподавателей в группы.",
   "Tugagan": "Завершена",
   "Arxivlangan": "В архиве",
+  "Davomat hisoboti": "Отчёт посещаемости",
+  "3 oy": "3 месяца",
+  "Hisobot yuklanmoqda…": "Загрузка отчёта…",
+  "Bu davrda birorta davomat belgisi yo‘q — kunni tanab davomatni belgilang.": "За этот период нет отметок посещаемости — выберите день и отметьте присутствующих.",
+  "Darslar": "Занятия",
+  "Belgilangan kunlar": "Отмеченные дни",
+  "O‘rtacha davomat": "Средняя посещаемость",
+  "Qamrov": "Охват",
+  "Belgilanmagan darslar": "Неотмеченные занятия",
+  "O‘qituvchi bu kunlarda davomatni belgilamagan — sanani bosib shu kunga o‘ting.": "Преподаватель в эти дни не отметил посещаемость — нажмите на дату, чтобы открыть этот день.",
+  "Belgi yo‘q": "Нет отметок",
+  "Ismsiz": "Без имени",
+  "Va yana {v0} o‘quvchi — eng past davomat birinchi ko‘rsatilgan.": "И ещё {v0} учеников — в начале те, у кого посещаемость ниже.",
 };
 
 export default table;

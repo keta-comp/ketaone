@@ -5,12 +5,14 @@ import {
   GROUP_STATUS_LABELS,
   isFull,
   lastDayOfMonth,
+  lessonDatesInRange,
   lessonDaysLabel,
   monthKey,
   parseLessonDays,
   seatsLeft,
   teacherLoads,
   tuitionPrice,
+  unmarkedLessonDays,
 } from "./groups";
 
 describe("oylik narx ustuvorligi", () => {
@@ -137,5 +139,59 @@ describe("o‘qituvchi yuklamasi", () => {
       group({ member_count: 3, planned_sum: -50_000 }),
     ]);
     expect(loads.get("t1")).toEqual({ groups: 2, students: 3, planned: 0, days: [1, 3] });
+  });
+});
+
+describe("davr ichidagi dars kunlari", () => {
+  const schedule = {
+    status: "active",
+    lesson_days: "1,3,5",
+    starts_on: null,
+    ends_on: null,
+  };
+
+  test("Dushanba–Yakshanba oralig‘ida Du,Ch,Ju kunlari chiqadi", () => {
+    expect(lessonDatesInRange(schedule, "2026-11-02", "2026-11-08")).toEqual([
+      "2026-11-02",
+      "2026-11-04",
+      "2026-11-06",
+    ]);
+  });
+
+  test("cheklov kunlari o‘z ichiga olinadi", () => {
+    expect(lessonDatesInRange({ ...schedule, starts_on: "2026-11-04" }, "2026-11-02", "2026-11-08")).toEqual([
+      "2026-11-04",
+      "2026-11-06",
+    ]);
+    expect(lessonDatesInRange({ ...schedule, ends_on: "2026-11-04" }, "2026-11-02", "2026-11-08")).toEqual([
+      "2026-11-02",
+      "2026-11-04",
+    ]);
+  });
+
+  test("bitta kunning o‘zi ham sanaladi", () => {
+    expect(lessonDatesInRange(schedule, "2026-11-04", "2026-11-04")).toEqual(["2026-11-04"]);
+    expect(lessonDatesInRange(schedule, "2026-11-03", "2026-11-03")).toEqual([]);
+  });
+
+  test("tugagan va arxivlangan guruhda dars bo‘lmaydi", () => {
+    expect(lessonDatesInRange({ ...schedule, status: "finished" }, "2026-11-02", "2026-11-08")).toEqual([]);
+    expect(lessonDatesInRange({ ...schedule, status: "archived" }, "2026-11-02", "2026-11-08")).toEqual([]);
+  });
+
+  test("sana tartibi buzilsa yoki kunlar bo‘sh bo‘lsa ro‘yxat bo‘sh", () => {
+    expect(lessonDatesInRange(schedule, "2026-11-08", "2026-11-02")).toEqual([]);
+    expect(lessonDatesInRange({ ...schedule, lesson_days: "" }, "2026-11-02", "2026-11-08")).toEqual([]);
+    expect(lessonDatesInRange(schedule, "nima", "2026-11-08")).toEqual([]);
+  });
+
+  test("belgilanmagan darslar qolgan belgilardan ajratiladi", () => {
+    expect(unmarkedLessonDays(schedule, "2026-11-02", "2026-11-08", ["2026-11-02"])).toEqual([
+      "2026-11-04",
+      "2026-11-06",
+    ]);
+    expect(
+      unmarkedLessonDays(schedule, "2026-11-02", "2026-11-08", new Set(["2026-11-02", "2026-11-04", "2026-11-06"])),
+    ).toEqual([]);
   });
 });

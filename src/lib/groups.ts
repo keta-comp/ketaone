@@ -124,6 +124,59 @@ export function teacherLoads(groups: readonly TeacherGroupRow[]): Map<string, Te
   );
 }
 
+/**
+ * Hisobot oralig‘idagi dars kunlari. `from`/`to` kiradi; sana `YYYY-MM-DD`
+ * ko‘rinishida o‘qiladi va UTC bo‘yicha hisoblanadi — chunki kun raqami
+ * foydalanuvchi vaqt mintaqasiga qarab siljimasligi kerak.
+ * Oralig‘ida 400 darsdan ko‘p chiqsa hisob shu yerda to‘xtaydi: bunday so‘rov
+ * xato kiritilgan sana, hisobot emas.
+ */
+export function lessonDatesInRange(group: LessonSchedule, from: string, to: string): string[] {
+  const start = parseIsoDay(from);
+  const end = parseIsoDay(to);
+  if (!start || !end || start > end) return [];
+  const days: string[] = [];
+  for (let time = start; time <= end && days.length <= 400; time += 86_400_000) {
+    const dayIso = toIsoDay(new Date(time));
+    if (hasLessonOn(group, dayIso, isoWeekdayOfIso(dayIso))) days.push(dayIso);
+  }
+  return days;
+}
+
+/** Dars bo‘lishi kerak bo‘lgan, lekin birorta belgi tushmagan kunlar. */
+export function unmarkedLessonDays(
+  group: LessonSchedule,
+  from: string,
+  to: string,
+  markedDays: Iterable<string>,
+): string[] {
+  const marked = new Set(markedDays);
+  return lessonDatesInRange(group, from, to).filter((day) => !marked.has(day));
+}
+
+function parseIsoDay(dayIso: string): number | null {
+  const parts = dayIso.split("-").map(Number);
+  const year = parts[0];
+  const month = parts[1];
+  const day = parts[2];
+  if (!year || !month || !day) return null;
+  const time = Date.UTC(year, month - 1, day);
+  return Number.isNaN(time) ? null : time;
+}
+
+function toIsoDay(date: Date): string {
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}`;
+}
+
+/** `YYYY-MM-DD` satridan ISO kun raqami (1=Dushanba ... 7=Yakshanba). */
+function isoWeekdayOfIso(dayIso: string): number {
+  const time = parseIsoDay(dayIso);
+  if (time === null) return 0;
+  const day = new Date(time).getUTCDay();
+  return day === 0 ? 7 : day;
+}
+
 /** Sig'im 0 bo‘lsa cheksiz; aks holda joy qolganini aynan shu yerdan bilamiz. */
 export function seatsLeft(
   capacity: string | number | null | undefined,

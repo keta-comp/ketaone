@@ -81,6 +81,25 @@ export function attendanceRate(counts: AttendanceDayCounts): number {
   return Math.round(((counts.present + counts.late) / marked) * 100);
 }
 
+export type StudentMarkRow = { student_id: string; status: string };
+
+/**
+ * Hisobot uchun o'quvchi bo'yicha belgilar. Har qator bitta dars — shuning uchun
+ * sanalgan `marked` shu davrdagi o'quvchi qatnashgan darslar soniga teng.
+ */
+export function attendanceCountsByStudent(
+  rows: StudentMarkRow[],
+): Map<string, AttendanceDayCounts> {
+  const counts = new Map<string, AttendanceDayCounts>();
+  for (const row of rows) {
+    const current = counts.get(row.student_id) ?? { present: 0, absent: 0, late: 0, excused: 0 };
+    const status = row.status as AttendanceStatus;
+    if ((ATTENDANCE_STATUSES as readonly string[]).includes(status)) current[status] += 1;
+    counts.set(row.student_id, current);
+  }
+  return counts;
+}
+
 export type StudentMonthStatus = { paid: number; balance: number; invoiced: boolean };
 
 /**

@@ -1784,6 +1784,19 @@ const table: Record<string, string> = {
   "Guruhlarga o‘qituvchi biriktirish uchun avval xodim qo'shing.": "Toparlarǵa oqıtıwshı biriktiriw ushın aldın xızmetker qosıń.",
   "Tugagan": "Ayaqlanǵan",
   "Arxivlangan": "Arxivlengen",
+  "Davomat hisoboti": "Qatıw hisobotı",
+  "3 oy": "3 ay",
+  "Hisobot yuklanmoqda…": "Hisobot júklenbekte…",
+  "Bu davrda birorta davomat belgisi yo‘q — kunni tanab davomatni belgilang.": "Bul davırda qatıw belgisi joq — kún tańlap qatıwdı belgileń.",
+  "Darslar": "Sabaqlar",
+  "Belgilangan kunlar": "Belgilengen kúnler",
+  "O‘rtacha davomat": "Ortasha qatıw",
+  "Qamrov": "Qamıw",
+  "Belgilanmagan darslar": "Belgilenbaǵan sabaqlar",
+  "O‘qituvchi bu kunlarda davomatni belgilamagan — sanani bosib shu kunga o‘ting.": "Oqıtıwshı bul kúnlerde qatıwdı belgilemegen — sánanı basıp sol kúnge ótıń.",
+  "Belgi yo‘q": "Belgi joq",
+  "Ismsiz": "Atısız",
+  "Va yana {v0} o‘quvchi — eng past davomat birinchi ko‘rsatilgan.": "Hámene {v0} oqıwshı — eń tómengi qatıw aldın kórsetiledi.",
 };
 
 export default table;

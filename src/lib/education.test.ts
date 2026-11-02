@@ -2,6 +2,7 @@
 import { describe, expect, test } from "bun:test";
 
 import {
+  attendanceCountsByStudent,
   attendanceDayCounts,
   attendanceRate,
   enrolledStudentCount,
@@ -209,5 +210,33 @@ describe("oylik to‘lov rejasi", () => {
     expect(planTuitionPayment([], 0, 50_000).error).toBe("no_price");
     expect(planTuitionPayment(invoice, 100_000, 0).error).toBe("no_amount");
     expect(planTuitionPayment(invoice, 100_000, -5_000).error).toBe("no_amount");
+  });
+});
+
+describe("davomat hisoboti sanog‘i", () => {
+  test("har o‘quvchi o‘z belgilari bo‘yicha sanaladi", () => {
+    const counts = attendanceCountsByStudent([
+      { student_id: "s1", status: "present" },
+      { student_id: "s1", status: "absent" },
+      { student_id: "s2", status: "late" },
+    ]);
+    expect(counts.get("s1")).toEqual({ present: 1, absent: 1, late: 0, excused: 0 });
+    expect(counts.get("s2")).toEqual({ present: 0, absent: 0, late: 1, excused: 0 });
+  });
+
+  test("notanish holat hisobga kirmaydi, lekin o‘quvchi ro‘yxatda qoladi", () => {
+    const counts = attendanceCountsByStudent([{ student_id: "s1", status: "suspension" }]);
+    expect(counts.get("s1")).toEqual({ present: 0, absent: 0, late: 0, excused: 0 });
+    expect(attendanceRate(counts.get("s1") ?? attendanceDayCounts([]))).toBe(0);
+  });
+
+  test("hisobot fo‘izi kelgan+kechikkandan hisoblanadi", () => {
+    const counts = attendanceCountsByStudent([
+      { student_id: "s1", status: "present" },
+      { student_id: "s1", status: "present" },
+      { student_id: "s1", status: "late" },
+      { student_id: "s1", status: "absent" },
+    ]);
+    expect(attendanceRate(counts.get("s1") ?? attendanceDayCounts([]))).toBe(75);
   });
 });

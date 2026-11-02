@@ -1784,6 +1784,19 @@ const table: Record<string, string> = {
   "Guruhlarga o‘qituvchi biriktirish uchun avval xodim qo'shing.": "Add a staff member first so you can assign teachers to groups.",
   "Tugagan": "Finished",
   "Arxivlangan": "Archived",
+  "Davomat hisoboti": "Attendance report",
+  "3 oy": "3 months",
+  "Hisobot yuklanmoqda…": "Loading report…",
+  "Bu davrda birorta davomat belgisi yo‘q — kunni tanab davomatni belgilang.": "No attendance marks in this period — pick a day and mark attendance.",
+  "Darslar": "Lessons",
+  "Belgilangan kunlar": "Marked days",
+  "O‘rtacha davomat": "Average attendance",
+  "Qamrov": "Coverage",
+  "Belgilanmagan darslar": "Unmarked lessons",
+  "O‘qituvchi bu kunlarda davomatni belgilamagan — sanani bosib shu kunga o‘ting.": "The teacher did not mark attendance on these days — tap a date to open that day.",
+  "Belgi yo‘q": "No marks",
+  "Ismsiz": "Unnamed",
+  "Va yana {v0} o‘quvchi — eng past davomat birinchi ko‘rsatilgan.": "And {v0} more students — lowest attendance first.",
 };
 
 export default table;

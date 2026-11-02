@@ -13,6 +13,7 @@ import { toast } from "sonner";
 import { z } from "zod";
 
 import { EmptyState, ErrorState, LoadingState, PageHeader } from "@/components/app/primitives";
+import { Metric } from "@/components/app/DentalChart";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
@@ -26,6 +27,7 @@ import {
 } from "@/lib/attendance";
 import {
   getAttendanceDay,
+  getAttendanceReport,
   getAttendanceWeek,
   setAttendanceMany,
   setAttendanceMark,
@@ -151,6 +153,7 @@ function AttendancePage() {
     onMutate: (input) => applyLocal([input.studentId], input.status),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["attendance-week"], refetchType: "none" });
+      void queryClient.invalidateQueries({ queryKey: ["attendance-report"], refetchType: "none" });
     },
     onError: (error: unknown) => {
       toast.error(friendlyError(error, t("Belgilab bo‘lmadi")));
@@ -164,6 +167,7 @@ function AttendancePage() {
     onMutate: (input) => applyLocal(input.ids, input.status),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["attendance-week"], refetchType: "none" });
+      void queryClient.invalidateQueries({ queryKey: ["attendance-report"], refetchType: "none" });
     },
     onError: (error: unknown) => {
       toast.error(friendlyError(error, t("Belgilab bo‘lmadi")));
@@ -356,7 +360,177 @@ function AttendancePage() {
           ))}
         </div>
       )}
+
+      <AttendanceReport scope={scope} groupKey={groupKey} to={date} onJump={setDate} />
     </>
+  );
+}
+
+const REPORT_ROW_LIMIT = 50;
+
+/**
+ * Davomat hisoboti — tanlangan davr bo'yicha har o'quvchining belgilari va
+ * davomat fo'izi. Eng past qamrov birinchi keladi: ega nimaga e'tibor berishi
+ * kerakligini shu ro'yxatdan biladi.
+ */
+const REPORT_PERIODS = [
+  { key: "week", label: "Hafta" },
+  { key: "month", label: "Bu oy" },
+  { key: "quarter", label: "3 oy" },
+] as const;
+
+type ReportPeriod = (typeof REPORT_PERIODS)[number]["key"];
+
+function periodFrom(period: ReportPeriod, to: string): string {
+  if (period === "week") return shiftDayIso(to, -6);
+  if (period === "quarter") return shiftDayIso(to, -89);
+  return `${to.slice(0, 7)}-01`;
+}
+
+function AttendanceReport({
+  scope,
+  groupKey,
+  to,
+  onJump,
+}: {
+  scope: { group?: string; groupId?: string };
+  groupKey: string;
+  to: string;
+  onJump: (dayIso: string) => void;
+}) {
+  const [period, setPeriod] = useState<ReportPeriod>("month");
+  const fetchReport = useServerFn(getAttendanceReport);
+  const from = periodFrom(period, to);
+
+  const report = useQuery({
+    queryKey: ["attendance-report", from, to, groupKey],
+    queryFn: () => fetchReport({ data: { from, to, ...scope } }),
+  });
+
+  const data = report.data;
+  const covered = data ? data.rows.filter((row) => row.marked > 0).length : 0;
+
+  return (
+    <section className="clay-panel space-y-3 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm font-semibold">{t("Davomat hisoboti")}</p>
+        <div className="flex flex-wrap gap-1.5">
+          {REPORT_PERIODS.map((entry) => (
+            <button
+              key={entry.key}
+              type="button"
+              onClick={() => setPeriod(entry.key)}
+              className={cn(
+                "rounded-full border px-3 py-1 text-sm transition-colors",
+                period === entry.key
+                  ? "border-primary/40 bg-primary/10 text-primary"
+                  : "border-border text-muted-foreground hover:bg-muted",
+              )}
+            >
+              {t(entry.label)}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <p className="text-xs text-muted-foreground">
+        {new Date(`${from}T12:00:00`).toLocaleDateString(intlLocale(), {
+          day: "numeric",
+          month: "long",
+        })}{" "}
+        —{" "}
+        {new Date(`${to}T12:00:00`).toLocaleDateString(intlLocale(), {
+          day: "numeric",
+          month: "long",
+          year: "numeric",
+        })}
+      </p>
+
+      {report.isPending ? (
+        <LoadingState label={t("Hisobot yuklanmoqda…")} />
+      ) : report.error ? (
+        <ErrorState error={report.error} onRetry={() => void report.refetch()} />
+      ) : !data || data.totals.marked === 0 ? (
+        <p className="clay-inset rounded-2xl px-3 py-2 text-sm text-muted-foreground">
+          {t("Bu davrda birorta davomat belgisi yo‘q — kunni tanab davomatni belgilang.")}
+        </p>
+      ) : (
+        <>
+          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+            <Metric label={t("Darslar")} value={data.lessons === null ? "—" : String(data.lessons)} />
+            <Metric label={t("Belgilangan kunlar")} value={String(data.markedDays)} />
+            <Metric label={t("O‘rtacha davomat")} value={`${data.rate}%`} tone={data.rate < 75 ? "alert" : undefined} />
+            <Metric label={t("Qamrov")} value={`${covered}/${data.totals.students}`} />
+          </div>
+
+          {data.lessons !== null && data.unmarked.length > 0 ? (
+            <div className="clay-inset space-y-2 rounded-2xl px-3 py-2">
+              <p className="text-sm font-medium">{t("Belgilanmagan darslar")}</p>
+              <p className="text-xs text-muted-foreground">
+                {t("O‘qituvchi bu kunlarda davomatni belgilamagan — sanani bosib shu kunga o‘ting.")}
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {data.unmarked.map((day) => (
+                  <button
+                    key={day}
+                    type="button"
+                    onClick={() => onJump(day)}
+                    className="rounded-xl border border-border px-2.5 py-1 text-xs tabular-nums text-muted-foreground hover:bg-muted"
+                  >
+                    {day}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
+          <div className="grid gap-2">
+            {data.rows.slice(0, REPORT_ROW_LIMIT).map((row) => (
+              <div
+                key={row.student_id}
+                className="clay-inset flex flex-wrap items-center justify-between gap-2 rounded-2xl px-3 py-2"
+              >
+                <div className="min-w-40">
+                  <p className="text-sm font-medium">
+                    <Link
+                      to="/dashboard/customers/$id"
+                      params={{ id: row.student_id }}
+                      className="underline underline-offset-4"
+                    >
+                      {row.full_name || t("Ismsiz")}
+                    </Link>
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {ATTENDANCE_TAP_ORDER.map((status) => (
+                      <span key={status} className="mr-2">
+                        {t(ATTENDANCE_STATUS_LABELS[status])}:{" "}
+                        <b className="tabular-nums text-foreground">{row[status]}</b>
+                      </span>
+                    ))}
+                  </p>
+                </div>
+                <p
+                  className={cn(
+                    "text-sm font-semibold tabular-nums",
+                    row.marked === 0 ? "text-muted-foreground" : row.rate < 75 ? "text-destructive" : "text-success",
+                  )}
+                >
+                  {row.marked === 0 ? t("Belgi yo‘q") : `${row.rate}%`}
+                </p>
+              </div>
+            ))}
+          </div>
+
+          {data.rows.length > REPORT_ROW_LIMIT ? (
+            <p className="text-xs text-muted-foreground">
+              {t("Va yana {v0} o‘quvchi — eng past davomat birinchi ko‘rsatilgan.", {
+                v0: String(data.rows.length - REPORT_ROW_LIMIT),
+              })}
+            </p>
+          ) : null}
+        </>
+      )}
+    </section>
   );
 }
 
