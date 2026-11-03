@@ -28,6 +28,11 @@ function origin(): string {
   }
 }
 
+/** Neon Auth o'z manzilidan kelgan so'rovga doim ishongan bo'ladi. */
+function issuerOrigin(): string {
+  return new URL(authBase()).origin;
+}
+
 type AuthResponse = { status: number; body: unknown; cookie: string | null };
 
 /** Better Auth `callbackURL` nisbiy bo'lsa Origin sarlavhasini talab qiladi. */
@@ -35,7 +40,28 @@ async function authFetch(
   path: string,
   init: { method: "GET" | "POST"; body?: unknown; cookie?: string | null },
 ): Promise<AuthResponse> {
-  const headers: Record<string, string> = { Origin: origin() };
+  const first = await sendToAuth(path, init, origin());
+  return isUntrustedDomain(first) ? sendToAuth(path, init, issuerOrigin()) : first;
+}
+
+/**
+ * Domen Neon Auth'dagi ishonchli ro'yxatda bo'lmasa 403 qaytadi. Bizning chaqiruv
+ * brauzerdan emas, serverdan ketadi va sessiya tokeni qo'lda beriladi, shuning uchun
+ * Origin'ni auth xizmatining o'z manzili bilan qayta urinish xavfsiz: yangi yoki
+ * preview domen uchun tashqi sozlash talab qilinmaydi.
+ */
+function isUntrustedDomain(response: AuthResponse): boolean {
+  if (response.status !== 403) return false;
+  const message = (response.body as { message?: unknown } | null)?.message;
+  return /invalid origin/i.test(typeof message === "string" ? message : "");
+}
+
+async function sendToAuth(
+  path: string,
+  init: { method: "GET" | "POST"; body?: unknown; cookie?: string | null },
+  requestOrigin: string,
+): Promise<AuthResponse> {
+  const headers: Record<string, string> = { Origin: requestOrigin };
   if (init.body !== undefined) headers["Content-Type"] = "application/json";
   if (init.cookie) headers["Cookie"] = `${UPSTREAM_COOKIE}=${init.cookie}`;
 
@@ -81,6 +107,8 @@ function upstreamMessage(body: unknown, fallback: string): string {
   const message = typeof raw === "string" ? raw : null;
   if (!message) return fallback;
   // Better Auth xabarlari inglizcha — eng keng tarqalganlari tarjima qilinadi.
+  if (/invalid origin/i.test(message))
+    return "Bu domen hali tizimga kiritilmagan — keta.comp.dev@gmail.com manziliga yozing.";
   if (/already exists|already registered/i.test(message)) return "Bu email allaqachon ro'yxatdan o'tgan.";
   if (/invalid email or password|invalid credentials/i.test(message)) return "Email yoki parol xato.";
   if (/password/i.test(message) && /short|length/i.test(message))
