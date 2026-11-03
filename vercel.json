@@ -4,6 +4,20 @@
   "installCommand": "npm install",
   "buildCommand": "npm run build",
   "outputDirectory": ".vercel/output",
+  "redirects": [
+    {
+      "source": "/:path*",
+      "has": [{ "type": "host", "value": "nexora-crm\\.uz" }],
+      "destination": "https://www.keta.one/:path*",
+      "permanent": true
+    },
+    {
+      "source": "/:path*",
+      "has": [{ "type": "host", "value": "www\\.nexora-crm\\.uz" }],
+      "destination": "https://www.keta.one/:path*",
+      "permanent": true
+    }
+  ],
   "build": {
     "env": {
       "NITRO_PRESET": "vercel"
