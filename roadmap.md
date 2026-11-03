@@ -30,3 +30,10 @@
 - [x] Fayl saqlash — `S3_*` o'rniga Neon `public.storage_objects` (bytea + bo'laklab yuklash); kod va lokal sinov tayyor, production'da deploy bilan ochiladi
 - [ ] Hostingga mos cron yoqish (Vercel `crons` yoki GitHub Actions workflow)
 - [ ] Tarif cheklovi (`VITE_BILLING_ENFORCED="true"`) — hozir hamma feature ochiq
+
+## 2026-11-03 — Sayt manzili keta.one'ga ko'chdi
+- [x] Kod, skript, testlar va docs ichidagi barcha URL manbalari `https://www.keta.one`
+- [x] Vercel'da `PUBLIC_APP_URL` yangilandi va production qayta qurildi; apex `keta.one` → `www` ga 308
+- [x] Neon Auth `Invalid origin`: brauzer kirishi endi istalgan domenda ishlaydi — so'rov domen ishonchli bo'lmasa auth xizmatining o'z manzili bilan qaytalanadi
+- [ ] Telegram webhook hali `https://www.nexora-crm.uz` da — `node scripts/telegram-setup.mjs --apply` `TELEGRAM_BOT_TOKEN` bilan qayta ishga tushirilishi kerak
+- [ ] GitHub Actions `APP_URL` variabli `https://www.keta.one` bo'lib yangilanishi kerak
