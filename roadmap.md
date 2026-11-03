@@ -35,5 +35,5 @@
 - [x] Kod, skript, testlar va docs ichidagi barcha URL manbalari `https://www.keta.one`
 - [x] Vercel'da `PUBLIC_APP_URL` yangilandi va production qayta qurildi; apex `keta.one` → `www` ga 308
 - [x] Neon Auth `Invalid origin`: brauzer kirishi endi istalgan domenda ishlaydi — so'rov domen ishonchli bo'lmasa auth xizmatining o'z manzili bilan qaytalanadi
-- [ ] Telegram webhook hali `https://www.nexora-crm.uz` da — `node scripts/telegram-setup.mjs --apply` `TELEGRAM_BOT_TOKEN` bilan qayta ishga tushirilishi kerak
+- [x] Telegram webhook `https://www.keta.one/api/public/telegram/webhook` ga qayta ro'yxatlandi (`setWebhook` + `setMyCommands`), navbatda yo'qolgan xabar qolmadi
 - [ ] GitHub Actions `APP_URL` variabli `https://www.keta.one` bo'lib yangilanishi kerak
