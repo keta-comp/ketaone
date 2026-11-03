@@ -3,7 +3,7 @@
 # workflow bajaradi. Sozlash:
 #   Settings → Secrets and variables → Actions
 #     Secret:    CRON_SECRET        = LOVABLE_CRON_SECRET bilan bir xil qiymat
-#     Variable:  APP_URL            = https://ketaone.uz
+#     Variable:  APP_URL            = https://www.keta.one
 # Agar repo 60 kun faolsiz qolsa GitHub schedule'ni to'xtatadi — bu yerda qayta yoqing.
 name: Scheduler (kunlik hisobot + eslatmalar)
 

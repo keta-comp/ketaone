@@ -92,7 +92,7 @@ describe("webhook sarlavhasini tekshirish", () => {
 describe("webhook manzili", () => {
   test("o'tilgan holda production manzili ishlatiladi", () => {
     withEnv("PUBLIC_APP_URL", undefined, () => {
-      expect(DEFAULT_PUBLIC_URL).toBe("https://www.nexora-crm.uz");
+      expect(DEFAULT_PUBLIC_URL).toBe("https://www.keta.one");
       expect(singleWebhookUrl()).toBe(`${DEFAULT_PUBLIC_URL}${SINGLE_WEBHOOK_PATH}`);
     });
   });

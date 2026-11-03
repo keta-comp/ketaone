@@ -318,7 +318,7 @@ function Landing() {
             </div>
           </div>
           <div className="mt-10 flex flex-col gap-2 border-t border-primary-foreground/15 pt-6 text-xs text-primary-foreground/60 sm:flex-row sm:items-center sm:justify-between">
-            <p>{t("© 2026 KetaOne — ketaone.uz. Barcha huquqlar himoyalangan.")}</p>
+            <p>{t("© 2026 KetaOne — keta.one. Barcha huquqlar himoyalangan.")}</p>
             <p>
               {t("KetaOne —")}{" "}
               <a href="https://keta.uz" target="_blank" rel="noreferrer" className="hover:text-primary-foreground">

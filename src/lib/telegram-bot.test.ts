@@ -84,7 +84,7 @@ describe("cron request authorization", () => {
   const SECRET = "test-cron-secret";
 
   function request(method: string, headers: Record<string, string>) {
-    return new Request("https://ketaone.uz/api/public/reminders", { method, headers });
+    return new Request("https://www.keta.one/api/public/reminders", { method, headers });
   }
 
   test("accepts the secret in either header and on GET or POST", () => {

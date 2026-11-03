@@ -50,7 +50,7 @@ const table: Record<string, string> = {
   "/today — bugungi hisobot": "/today — búgingi esabat",
   "/week — haftalik hisobot": "/week — háptelik esabat",
   "/yesterday — kechagi hisobot": "/yesterday — keshegi esabat",
-  "© 2026 KetaOne — ketaone.uz. Barcha huquqlar himoyalangan.": "© 2026 KetaOne — ketaone.uz. Barlıq huqıqlar qorǵalǵan.",
+  "© 2026 KetaOne — keta.one. Barcha huquqlar himoyalangan.": "© 2026 KetaOne — keta.one. Barlıq huqıqlar qorǵalǵan.",
   "⚙️ <b>Sozlamalar</b>": "⚙️ <b>Sazlamalar</b>",
   "⚪️ Ulanmagan": "⚪️ Baylanıstırılmaǵan",
   "🟢 Ulangan": "🟢 Baylanıstırılǵan",

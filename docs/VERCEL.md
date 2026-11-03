@@ -28,7 +28,7 @@ Production va Preview uchun quyidagilarni qo'shing:
 | `GEMINI_API_KEY` | ixtiyoriy zaxira |
 | `TELEGRAM_BOT_TOKEN` | BotFather tokeni |
 | `TELEGRAM_WEBHOOK_SECRET` | ixtiyoriy — webhook maxfiy so'zi. Bo'lmasa u token'dan HMAC bilan hisoblanadi (qo'shimcha sozlash shart emas). |
-| `PUBLIC_APP_URL` | saytning haqiqiy manzili, masalan `https://www.nexora-crm.uz` (sozlanmasa shu production manzili ishlatiladi) |
+| `PUBLIC_APP_URL` | saytning haqiqiy manzili, masalan `https://www.keta.one` (sozlanmasa shu production manzili ishlatiladi) |
 | `LOVABLE_CRON_SECRET` | kunlik hisobot va eslatma cron chaqiruvi uchun maxfiy so'z (Vercel'da `CRON_SECRET` ham yaroqli) |
 | `INSTAGRAM_PAGE_ACCESS_TOKEN`, `META_APP_SECRET` | Instagram uchun, ixtiyoriy |
 
@@ -55,7 +55,7 @@ qo'shish mumkin; havola `{PUBLIC_APP_URL}/auth?mode=recover`ga qaytadi,
 
 ## 3. Domen
 
-Project Settings → **Domains** → `ketaone.uz` (va `www`) qo'shib,
+Project Settings → **Domains** → `keta.one` (va `www`) qo'shib,
 registrarda Vercel ko'rsatgan DNS yozuvlarini kiritasiz.
 
 ## 4. Telegram webhook'ni sozlash

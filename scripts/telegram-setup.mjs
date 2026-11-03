@@ -22,7 +22,7 @@ import https from "node:https";
 
 const API = "https://api.telegram.org";
 const WEBHOOK_PATH = "/api/public/telegram/webhook";
-const DEFAULT_PUBLIC_URL = "https://www.nexora-crm.uz";
+const DEFAULT_PUBLIC_URL = "https://www.keta.one";
 const SECRET_SALT = "telegram-webhook";
 
 const envFileArg = process.argv.find((arg) => arg.startsWith("--envfile="));

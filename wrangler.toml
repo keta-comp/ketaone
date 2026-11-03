@@ -14,7 +14,7 @@ binding = "ASSETS"
 # Fayllar Neon bazasida (public.storage_objects) — bucket kalitlari kerak emas.
 # Oddiy (maxfiy bo'lmagan) qiymatlar esa shu yerda:
 [vars]
-PUBLIC_APP_URL = "https://ketaone.uz"
+PUBLIC_APP_URL = "https://www.keta.one"
 
 # Cloudflare cron trigger'i faqat `/` ga GET yuboradi, shuning uchun kunlik
 # hisobot va eslatmalarni .github/workflows/scheduler.yml chaqiradi.

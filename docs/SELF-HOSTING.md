@@ -34,7 +34,7 @@ Supabase ishtiroki yo'q: 33+ jadval, RLS siyosatlari, funksiyalar va triggerlar
   shuning uchun hosting'da so'rov tanasi chegarasi kamida 4 MB bo'lishi yetarli
 - `OPENROUTER_API_KEY` yoki `GEMINI_API_KEY` — AI uchun
 - `TELEGRAM_BOT_TOKEN`, `PUBLIC_APP_URL` — bot va webhook. `PUBLIC_APP_URL` o'z
-  domeningizni ko'rsatishi shart (sozlanmasa u production `https://www.nexora-crm.uz`
+  domeningizni ko'rsatishi shart (sozlanmasa u production `https://www.keta.one`
   deb olinadi, webhook shu manzilga ketadi). Maxfiy sarlavha ixtiyoriy:
   `TELEGRAM_WEBHOOK_SECRET` bo'lsa u, bo'lmasa token'dan HMAC hisoblanadi
 - `LOVABLE_CRON_SECRET` — kunlik hisobot va eslatma cron himoyasi (Vercel'da
