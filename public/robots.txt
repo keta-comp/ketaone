@@ -1,8 +1,16 @@
 User-agent: Googlebot
 Allow: /
+Disallow: /dashboard
+Disallow: /super-admin
+Disallow: /onboarding
+Disallow: /api/
 
 User-agent: Bingbot
 Allow: /
+Disallow: /dashboard
+Disallow: /super-admin
+Disallow: /onboarding
+Disallow: /api/
 
 User-agent: Twitterbot
 Allow: /
@@ -10,7 +18,14 @@ Allow: /
 User-agent: facebookexternalhit
 Allow: /
 
+User-agent: TelegramBot
+Allow: /
+
 User-agent: *
 Allow: /
+Disallow: /dashboard
+Disallow: /super-admin
+Disallow: /onboarding
+Disallow: /api/
 
 Sitemap: https://www.keta.one/sitemap.xml

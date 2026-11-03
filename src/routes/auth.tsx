@@ -12,6 +12,7 @@ import { recordFailedLogin, recordLogin, recordRegistration } from "@/lib/sessio
 import { t } from "@/lib/i18n";
 import { LanguageSwitcher } from "@/components/app/LanguageSwitcher";
 import { friendlyError } from "@/lib/friendly-error";
+import { seoTags } from "@/lib/seo";
 
 const TITLE = "Kabinaga kirish — KetaOne";
 const DESCRIPTION =
@@ -37,16 +38,15 @@ export const Route = createFileRoute("/auth")({
     if (typeof token === "string" && token) result.token = token;
     return result;
   },
-  head: () => ({
-    meta: [
-      { title: TITLE },
-      { name: "description", content: DESCRIPTION },
-      { property: "og:title", content: TITLE },
-      { property: "og:description", content: DESCRIPTION },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-    ],
-  }),
+  head: () =>
+    seoTags({
+      title: TITLE,
+      description: DESCRIPTION,
+      // Sahifaga `?mode=` siz kelinsa 307 bilan shu manzilga yo'naltiriladi —
+      // kanonik ham xuddi shu manzil bo'lishi kerak.
+      path: "/auth?mode=login",
+      robots: "noindex,follow",
+    }),
   component: AuthPage,
 });
 

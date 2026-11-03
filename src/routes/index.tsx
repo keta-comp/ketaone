@@ -32,23 +32,14 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { fetchPlatformStats, formatCount } from "@/lib/public-stats";
 import { t } from "@/lib/i18n";
+import { BRAND_DESCRIPTION, BRAND_TITLE, landingJsonLd, seoTags } from "@/lib/seo";
 import { LanguageSwitcher } from "@/components/app/LanguageSwitcher";
 
-const TITLE = "KetaOne — Qoraqalpog‘iston bizneslari uchun zamonaviy CRM";
-const DESCRIPTION =
-  "KetaOne — Qoraqalpog‘iston bizneslari uchun mijozlar, savdo, murojaatlar va jamoani boshqarish platformasi. KETA.COMP tomonidan ishlab chiqilgan.";
+const TITLE = BRAND_TITLE;
+const DESCRIPTION = BRAND_DESCRIPTION;
 
 export const Route = createFileRoute("/")({
-  head: () => ({
-    meta: [
-      { title: TITLE },
-      { name: "description", content: DESCRIPTION },
-      { property: "og:title", content: TITLE },
-      { property: "og:description", content: DESCRIPTION },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-    ],
-  }),
+  head: () => seoTags({ title: TITLE, description: DESCRIPTION, path: "/" }),
   component: Landing,
 });
 
@@ -329,6 +320,8 @@ function Landing() {
           </div>
         </div>
       </footer>
+
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: landingJsonLd() }} />
     </div>
   );
 }

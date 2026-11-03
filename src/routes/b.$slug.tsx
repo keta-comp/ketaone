@@ -16,16 +16,18 @@ import { intlLocale, t } from "@/lib/i18n";
 import { serviceTermsForPreset } from "@/lib/presets";
 import { formatMoney } from "@/lib/types";
 import { friendlyError } from "@/lib/friendly-error";
+import { seoTags } from "@/lib/seo";
 
 export const Route = createFileRoute("/b/$slug")({
-  head: () => ({
-    meta: [
-      { title: t("Onlayn qabul — KetaOne") },
-      { name: "description", content: t("Xizmatni, sanani va vaqtni tanlab onlayn yoziling.") },
-      { property: "og:title", content: t("Onlayn qabul") },
-      { property: "og:description", content: t("Xizmatni, sanani va vaqtni tanlab onlayn yoziling.") },
-    ],
-  }),
+  head: ({ params }) =>
+    seoTags({
+      title: t("Onlayn qabul — KetaOne"),
+      description: t("Xizmatni, sanani va vaqtni tanlab onlayn yoziling."),
+      path: `/b/${params.slug ?? ""}`,
+      // Har bir biznesning sahifasi bir xil matn bilan takrorlanadi va biznes nomi
+      // faqat brauzerda chiqadi — Google bularni "noqischa nusxalar" deb baholaydi.
+      robots: "noindex,follow",
+    }),
   component: PublicBookingPage,
 });
 

@@ -16,6 +16,13 @@ import { Toaster } from "@/components/ui/sonner";
 import { Button } from "@/components/ui/button";
 import { LanguageProvider } from "@/lib/i18n";
 import { t } from "@/lib/i18n";
+import {
+  BRAND_DESCRIPTION,
+  BRAND_TITLE,
+  OG_IMAGE_ALT,
+  OG_IMAGE_URL,
+  SITE_NAME,
+} from "@/lib/seo";
 
 function NotFoundComponent() {
   return (
@@ -81,21 +88,17 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   head: () => ({
     meta: [
       { charSet: "utf-8" },
-      { name: "viewport", content: t("width=device-width, initial-scale=1") },
-      { title: t("KetaOne — Qoraqalpog‘iston bizneslari uchun zamonaviy CRM") },
-      {
-        name: "description",
-        content:
-          t("KetaOne — Qoraqalpog‘iston bizneslari uchun mijozlar, savdo, murojaatlar va jamoani boshqarish platformasi. KETA.COMP tomonidan ishlab chiqilgan."),
-      },
-      { property: "og:title", content: t("KetaOne — Qoraqalpog‘iston bizneslari uchun zamonaviy CRM") },
-      {
-        property: "og:description",
-        content: t("Mijozlar, savdo, murojaatlar va jamoani bitta platformada boshqaring."),
-      },
+      { name: "viewport", content: "width=device-width, initial-scale=1" },
+      { name: "theme-color", content: "#F7F7F7" },
+      { title: BRAND_TITLE },
+      { name: "description", content: BRAND_DESCRIPTION },
+      { property: "og:site_name", content: SITE_NAME },
+      { property: "og:locale", content: "uz_UZ" },
       { property: "og:type", content: "website" },
+      { property: "og:image", content: OG_IMAGE_URL },
+      { property: "og:image:alt", content: OG_IMAGE_ALT },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:site", content: t("@Lovable") },
+      { name: "twitter:image", content: OG_IMAGE_URL },
     ],
     links: [
       {
@@ -109,6 +112,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         href: "https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap",
       },
       { rel: "icon", href: "/favicon.png", type: "image/png" },
+      { rel: "apple-touch-icon", href: "/favicon.png" },
     ],
   }),
   shellComponent: RootShell,

@@ -37,3 +37,14 @@
 - [x] Neon Auth `Invalid origin`: brauzer kirishi endi istalgan domenda ishlaydi — so'rov domen ishonchli bo'lmasa auth xizmatining o'z manzili bilan qaytalanadi
 - [x] Telegram webhook `https://www.keta.one/api/public/telegram/webhook` ga qayta ro'yxatlandi (`setWebhook` + `setMyCommands`), navbatda yo'qolgan xabar qolmadi
 - [ ] GitHub Actions `APP_URL` variabli `https://www.keta.one` bo'lib yangilanishi kerak
+
+## 2026-11-03 — SEO qatlami tozalandi
+- [x] `src/lib/seo.ts` — kanonik manzil, `og:image` va meta to'plami bitta joyda; testlar `src/lib/seo.test.ts`
+- [x] Har bir ommaviy sahifada `rel=canonical` va to'liq `og:url` (`www.keta.one`), avval umuman yo'q edi
+- [x] `public/og.png` (1792×1024) — Telegram/WhatsApp kartochkalari endi rasmsiz chiqmaydi
+- [x] Landingga schema.org JSON-LD: Organization + WebSite + SoftwareApplication (sahifada ko'rinadigan ma'lumot bilan mos)
+- [x] `twitter:site @Lovable` qoldig'i olib tashlandi, `og:site_name`/`og:locale`/`theme-color` qo'shildi
+- [x] Kabinaning 47 sahifasi endi `noindex,nofollow` — avval hammasi bitta sarlavha va tavsif bilan chiqardi
+- [x] `/auth` va `/b/$slug` `noindex,follow`; `robots.txt` ga `/dashboard`, `/super-admin`, `/onboarding`, `/api/` taqiqlandi
+- [x] `sitemap.xml` dan noto'g'ri `/auth?mode=signup` manzili olib tashlandi (bunda rejim yo'q — sahifa `login` ga tushadi)
+- [ ] Eslatma: qidiruv sarlavhasidagi «Kabinaga kirish» xatosi atayin tuzatilmadi — foydalanuvchi tasdiqlamadi
