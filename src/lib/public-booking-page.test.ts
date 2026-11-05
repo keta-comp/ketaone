@@ -41,4 +41,17 @@ describe("ommaviy qabul sahifasi (mobil screenshot audit)", () => {
     expect(route).toContain("slots.data?.workWindow || normalizeWorkingHours(workingHours)");
     expect(source(LINK_CARD)).toContain("link.data.activeStaff === 0");
   });
+
+  test("sozlamadagi ish vaqti slot manbasiga ulangan", () => {
+    const shared = source("src/lib/work-hours.server.ts");
+    expect(shared).toContain("working_hours");
+    expect(shared).toContain("parseWorkingHours");
+    // Hech kimsining tuzatmagan standart yozuv preset soatlarini bosmasin.
+    expect(shared).toContain("SHIPPED_WORKING_HOURS");
+    // Dashboard'dagi bo'sh vaqt tanlagichi va ommaviy bron — bitta manba.
+    for (const path of ["src/lib/public-booking.functions.ts", "src/lib/appointments.functions.ts"]) {
+      expect(source(path)).toContain("businessWorkWindows(");
+      expect(source(path)).not.toContain("defaults.workStart");
+    }
+  });
 });

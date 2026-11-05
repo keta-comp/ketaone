@@ -15,11 +15,9 @@ import {
   isWithinTimeOff,
   isoWeekdayOf,
   slotInstant,
-  timeToMinutes,
   zonedParts,
-  type WorkWindow,
 } from "./booking";
-import { PRESETS, resolvePresetId } from "./presets";
+import { businessWorkWindows } from "./work-hours.server";
 import { requireBusinessId } from "./tenant.server";
 
 type Client = DbClient;
@@ -349,7 +347,7 @@ export const listFreeSlots = createServerFn({ method: "GET" })
       (bookedRows ?? []).filter((row) => (row.employee_id ?? null) === employeeId);
 
     // Ish grafigi sozlanmagan xodimlar va xodimsiz bizneslar uchun umumiy oyna.
-    const fallbackWindows = await defaultWindows(context.supabase, businessId);
+    const fallbackWindows = await businessWorkWindows(context.supabase, businessId);
 
     const slots: Array<{ starts_at: string; ends_at: string; employee_id: string; employee_name: string }> = [];
     const push = (minutes: number, employeeId: string, employeeName: string) => {
@@ -385,25 +383,6 @@ export const listFreeSlots = createServerFn({ method: "GET" })
     slots.sort((a, b) => a.starts_at.localeCompare(b.starts_at));
     return { slots: slots.slice(0, 40), durationMinutes: duration, hasStaff: allEmployees.length > 0 };
   });
-
-/** Sohsiz ish vaqti: sozlangan `work_schedules` bo'lmasa presetning ish oynasi. */
-async function defaultWindows(supabase: Client, businessId: string): Promise<WorkWindow[]> {
-  const { data: config } = await supabase
-    .from("crm_configs")
-    .select("industry, config")
-    .eq("business_id", businessId)
-    .maybeSingle();
-  const preset =
-    PRESETS[
-      resolvePresetId(
-        config?.industry,
-        (config?.config as { presetId?: string } | null)?.presetId,
-      )
-    ] ?? undefined;
-  const start = timeToMinutes(preset?.defaults.workStart ?? "09:00");
-  const end = timeToMinutes(preset?.defaults.workEnd ?? "18:00");
-  return end > start ? [{ start, end }] : [{ start: 9 * 60, end: 18 * 60 }];
-}
 
 function overlapsAny(startsAt: string, endsAt: string, rows: Array<{ starts_at: string; ends_at: string }>): boolean {
   return rows.some((row) => new Date(startsAt) < new Date(row.ends_at) && new Date(row.starts_at) < new Date(endsAt));

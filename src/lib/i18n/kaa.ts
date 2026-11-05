@@ -351,6 +351,7 @@ const table: Record<string, string> = {
   "Ish ekrani": "Is ekrani",
   "Ish ekrani — KetaOne": "Is ekrani — KetaOne",
   "Ish vaqti": "Is waqtı",
+  "Onlayn qabul slotlari shu vaqtdan hisoblanadi; xodimning o'z jadvali bo'lsa — u ustun.": "Onlayn qabul slotları osı waqıttan esaplanadı; xızmetkerdiń óz jadvalı bolsa — ol üstun.",
   "Ishlanmoqda": "Islep atır",
   "Ism": "Atı",
   "Ism *": "Atı *",

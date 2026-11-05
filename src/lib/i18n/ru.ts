@@ -351,6 +351,7 @@ const table: Record<string, string> = {
   "Ish ekrani": "Рабочий стол",
   "Ish ekrani — KetaOne": "Рабочий стол — KetaOne",
   "Ish vaqti": "Рабочее время",
+  "Onlayn qabul slotlari shu vaqtdan hisoblanadi; xodimning o'z jadvali bo'lsa — u ustun.": "Слоты онлайн-записи считаются по этому времени; если у сотрудника есть свой график — приоритет у него.",
   "Ishlanmoqda": "Обрабатывается",
   "Ism": "Имя",
   "Ism *": "Имя *",

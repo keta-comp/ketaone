@@ -183,14 +183,13 @@ export function windowRangeLabel(windows: WorkWindow[]): string {
   if (windows.length === 0) return "";
   const start = Math.min(...windows.map((window) => window.start));
   const end = Math.max(...windows.map((window) => window.end));
-  return end > start ? `${minutesToClock(start)}–${minutesToClock(end)}` : "";
+  if (end <= start) return "";
+  return `${minutesToClock(start)}–${end === 24 * 60 ? "24:00" : minutesToClock(end)}`;
 }
 
 /**
- * Sozlamadagi ish vaqti — erkin matn ("8:00 18:00"). Aynan shu sahifada
- * ko'rinadigan raqamlar slotlar hisoblanadigan jadvaldan mustaqil, shuning
- * uchun kamida formatni bitta ko'rinishga keltiramiz: ikki soat topilsa
- * "08:00–18:00", topilmasa matn o'zgarishsiz qoladi.
+ * Sozlamadagi ish vaqti — erkin matn ("8:00 18:00"). Ikki soat topilsa
+ * "08:00–18:00" ko'rinishiga keltiramiz, topilmasa matn o'zgarishsiz qoladi.
  */
 export function normalizeWorkingHours(value: string): string {
   const times = value.match(/\d{1,2}:\d{2}/g) ?? [];
@@ -199,6 +198,23 @@ export function normalizeWorkingHours(value: string): string {
     { start: timeToMinutes(times[0]!), end: timeToMinutes(times[1]!) },
   ]);
   return label || value.trim();
+}
+
+/**
+ * Shu matndan ish oynasi — slotlar qaysi vaqtlar ichida hisoblanishi uchun.
+ * «Ish vaqti» sozlamasi o'zgarib bron sahifasida ko'rinmasligi aynan shu
+ * bog'lanish yo'qligidan edi. Ikki soat aniq o'qilsa — bitta oyna;
+ * "00:00-00:00" sutka bo'yi ochiq deb olinadi; o'qilmasa `null`, chaqiruvchi
+ * xodim jadvali yoki preset soatlariga qaytadi.
+ */
+export function parseWorkingHours(value: string | null | undefined): WorkWindow[] | null {
+  const times = value?.match(/\d{1,2}:\d{2}/g) ?? [];
+  if (times.length !== 2) return null;
+  const start = timeToMinutes(times[0]!);
+  const end = timeToMinutes(times[1]!);
+  if (start >= 24 * 60 || end > 24 * 60) return null;
+  if (start === 0 && end === 0) return [{ start: 0, end: 24 * 60 }];
+  return end > start ? [{ start, end }] : null;
 }
 
 export function isWithinTimeOff(

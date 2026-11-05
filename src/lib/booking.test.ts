@@ -15,6 +15,7 @@ import {
   minutesToClock,
   normalizeWorkingHours,
   overlaps,
+  parseWorkingHours,
   pickRelevantAppointment,
   timeToMinutes,
   toLocalInputValue,
@@ -276,5 +277,30 @@ describe("ish vaqti yozuvi (audit #1)", () => {
     expect(normalizeWorkingHours("  ertalabdan kechgacha  ")).toBe("ertalabdan kechgacha");
     expect(normalizeWorkingHours("9:00 va 13:00 va 18:00")).toBe("9:00 va 13:00 va 18:00");
     expect(normalizeWorkingHours("18:00 09:00")).toBe("18:00 09:00");
+  });
+
+  test("parseWorkingHours: sozlanadagi matn ish oynasiga aylanadi", () => {
+    expect(parseWorkingHours("09:00-18:00")).toEqual([{ start: 540, end: 1080 }]);
+    expect(parseWorkingHours("8:00 — 20:30")).toEqual([{ start: 480, end: 1230 }]);
+    expect(parseWorkingHours("Du 9:00 Pt 18:30")).toEqual([{ start: 540, end: 1110 }]);
+  });
+
+  test("parseWorkingHours: 00:00-00:00 — sutka boyi ochiq", () => {
+    const [window] = parseWorkingHours("00:00-00:00");
+    expect(window).toEqual({ start: 0, end: 24 * 60 });
+    expect(windowRangeLabel([window])).toBe("00:00–24:00");
+    // Uzun xizmat kechga chiqishi uchun 24:00 chegarasi hisobga olinadi.
+    expect(fitsInWindows(22 * 60, 120, [window])).toBe(true);
+    expect(fitsInWindows(22 * 60 + 30, 120, [window])).toBe(false);
+  });
+
+  test("parseWorkingHours: o'qilmagan matn — null (zaxira jadval ishlaydi)", () => {
+    expect(parseWorkingHours(null)).toBeNull();
+    expect(parseWorkingHours(undefined)).toBeNull();
+    expect(parseWorkingHours("")).toBeNull();
+    expect(parseWorkingHours("ertalabdan kechgacha")).toBeNull();
+    expect(parseWorkingHours("9:00 va 13:00 va 18:00")).toBeNull();
+    expect(parseWorkingHours("18:00 09:00")).toBeNull();
+    expect(parseWorkingHours("25:00-26:00")).toBeNull();
   });
 });

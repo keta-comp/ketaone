@@ -584,7 +584,10 @@ function BusinessForm({
         </div>
         <div>
           <Label htmlFor="b-hours">{t("Ish vaqti")}</Label>
-          <Input id="b-hours" {...field("working_hours")} />
+          <Input id="b-hours" {...field("working_hours")} placeholder="09:00 - 18:00" />
+          <p className="mt-1 text-xs text-muted-foreground">
+            {t("Onlayn qabul slotlari shu vaqtdan hisoblanadi; xodimning o'z jadvali bo'lsa — u ustun.")}
+          </p>
         </div>
         <div>
           <Label htmlFor="b-group">{t("Jamoa guruh chat ID")}</Label>

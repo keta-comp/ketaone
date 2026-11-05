@@ -133,3 +133,12 @@
 - [x] Jonli sinov: egasi `/auth`da Telegram tugmasi bilan kiritadi — birinchi bo'lib email qadami, keyingi kirish to'g'ridan-to'g'ri sessiyaga (email qadami 2026-11-05 tasdiqlangan)
 - [ ] Ikkinchi kirish sinovi: endi u Telegram tugmasi bosilganda to'g'ridan-to'g'ri kabinaga tushishi kerak (email qadamisiz) — keyingi ochilishda tekshiriladi
 - [ ] Cheklov: Telegram bilan ochilgan hisobda ham inson biladigan parol yo'q — bot ichidagi kirish (`authenticateWithoutSession`) email+parol so'raydi; «parol o'rnatish» qadami ikkala ijtimoiy oqim uchun ham keyingi ish
+
+## 2026-11-05 — Ish vaqti sozlamasi bron slotlarini boshqarsin
+- [x] Sabab: «Ish vaqti» (`businesses.working_hours`) faqat yozuv uchun edi — slotlar esa `presetWindows`/`defaultWindows` ichida preset soatlaridan (`defaults.workStart/workEnd`) hisoblanardi, xodim jadvali bo'lmasa. Shuning uchun 00:00-00:00 deb yozish bron sahifasida o'zgarmadi.
+- [x] Yechim: `src/lib/work-hours.server.ts` — `businessWorkWindows()` bitta manba; avval sozlamadagi matnni `parseWorkingHours()` bilan o'qiydi, o'qilmasa presetga qaytadi. Dashboard (`appointments.functions.ts`) va ommaviy bron (`public-booking.functions.ts`) endi shuni chaqiradi (ikki nusxadagi `defaults.workStart` o'chirildi).
+- [x] Xavfsizlik qoidasi: hech kimsining tuzatmagan standart yozuv (`SHIPPED_WORKING_HOURS = "09:00 - 20:00"`) hisobga olinmaydi — aks holda klub 12:00-23:00 o'rniga 09:00-20:00 ko'rsatib qo'yar edi. Xodimning o'z `work_schedules` qatori ustun bo'lib qoladi.
+- [x] «00:00-00:00» — sutka bo'yi ochiq deb olinadi (0-1440), yorliq "00:00–24:00"; teskari tartib (`18:00 09:00`) va o'qilmaydigan matn — `null`, ya'ni zaxira jadval ishlaydi.
+- [x] Sozlamalar sahifasida maydonga placeholder va izoh qo'shildi (4 til: uz/kaa/ru/en).
+- [x] Tekshiruv: 500 test / 43 fayl, `tsc --noEmit` toza, `vite build` muvaffaqiyatli.
+- [ ] Deploy + jonli tekshiruv: sozlamada 09:00-13:00 qilib, `/b/<slug>`da faqat shu oraliq slot chiqishini ko'rish

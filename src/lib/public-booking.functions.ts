@@ -4,10 +4,11 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/lib/auth-middleware";
 import { supabaseAdmin } from "@/lib/platform.server";
 import { depositFor } from "./deposit";
-import { resolvePresetId, PRESETS } from "./presets";
+import { resolvePresetId } from "./presets";
 import { can, type MemberRole } from "./roles";
 import { requireBusinessId } from "./tenant.server";
 import { canonicalPhone, phoneCore, phoneVariants } from "./phone";
+import { businessWorkWindows } from "./work-hours.server";
 import {
   BOOKED_STATUSES,
   BUSINESS_TZ_OFFSET_MINUTES,
@@ -19,7 +20,6 @@ import {
   overlaps,
   pickRelevantAppointment,
   slotInstant,
-  timeToMinutes,
   windowRangeLabel,
   type AppointmentStatus,
   type WorkWindow,
@@ -49,29 +49,6 @@ const isoWeekday = isoWeekdayOf;
 const localSlotIso = slotInstant;
 
 type PublicEmployee = { id: string; full_name: string; position: string };
-
-/**
- * Ish oynasi — soatlar presetdan olinadi. Klub 12:00–23:00 ochsa, 09:00–18:00
- * taklif qilish mijozga bo'sh bo'lmagan vaqtni ko'rsatadi (dashboard ham shu
- * qoidadan foydalanadi).
- */
-async function presetWindows(businessId: string): Promise<WorkWindow[]> {
-  const { data: config } = await supabaseAdmin
-    .from("crm_configs")
-    .select("industry, config")
-    .eq("business_id", businessId)
-    .maybeSingle();
-  const preset =
-    PRESETS[
-      resolvePresetId(
-        (config as { industry?: string } | null)?.industry,
-        (config?.config as { presetId?: string } | null)?.presetId,
-      )
-    ] ?? undefined;
-  const start = timeToMinutes(preset?.defaults.workStart ?? "09:00");
-  const end = timeToMinutes(preset?.defaults.workEnd ?? "18:00");
-  return end > start ? [{ start, end }] : [{ start: 9 * 60, end: 18 * 60 }];
-}
 
 /**
  * Eng yaqin brongacha bo'lgan daqiqa. Migratsiya hali qo'llanilmagan bazada
@@ -222,7 +199,7 @@ export const getPublicSlots = createServerFn({ method: "GET" })
     const nowIso = new Date(Date.now() + leadMinutes * 60_000).toISOString();
     const weekday = isoWeekday(data.date);
 
-    const [{ data: scheduleRows }, { data: timeOffRows }, { data: appointmentRows }, presetWorkWindows] =
+    const [{ data: scheduleRows }, { data: timeOffRows }, { data: appointmentRows }, workWindows] =
       await Promise.all([
       supabaseAdmin
         .from("work_schedules")
@@ -241,23 +218,23 @@ export const getPublicSlots = createServerFn({ method: "GET" })
         .eq("business_id", business.id)
         .lt("starts_at", dayEndIso)
         .gte("ends_at", dayStart),
-      presetWindows(business.id),
+      businessWorkWindows(supabaseAdmin, business.id),
     ]);
 
     const slots: Array<{ starts_at: string; ends_at: string; employee_id: string; employee_name: string }> = [];
-    // Sahifadagi ish vaqti shu oynalardan chiqadi: sozlamadagi matn erkin yozilgan
-    // bo'lib, haqiqiy bandlik bilan zid keladi (mijoz 18:00 deyilgan joyda 19:30 ko'radi).
+    // Sahifadagi ish vaqti shu oynalardan chiqadi: slotlar hisoblanmaydigan
+    // vaqtni yozib qo'ymaslik uchun (mijoz 18:00 deyilgan joyda 19:30 ko'radi).
     const usedWindows: WorkWindow[] = [];
     if (scoped.length === 0) {
       // Business without staff (or none capable): offer default-window slots, unassigned.
-      usedWindows.push(...presetWorkWindows);
+      usedWindows.push(...workWindows);
       const bookedUnassigned = (appointmentRows ?? []).filter(
         (row) =>
           !row.employee_id &&
           BOOKED_STATUSES.has(row.status as AppointmentStatus) &&
           Number(row.duration_minutes ?? 0) > 0,
       );
-      for (const win of presetWorkWindows) {
+      for (const win of workWindows) {
         for (
           let minutes = win.start;
           minutes + service.duration_minutes <= win.end;
@@ -279,8 +256,8 @@ export const getPublicSlots = createServerFn({ method: "GET" })
           row.employee_id === employee.id && BOOKED_STATUSES.has(row.status as AppointmentStatus),
       );
       const employeeSchedule = (scheduleRows ?? []).filter((row) => row.employee_id === employee.id);
-      // Jadval sozlanmagan xodim — biznesning ish tartibi (preset soatlari).
-      const windows = employeeSchedule.length > 0 ? dayWindows(employeeSchedule) : presetWorkWindows;
+      // Jadval sozlanmagan xodim — biznesning ish vaqti (sozlama yoki preset).
+      const windows = employeeSchedule.length > 0 ? dayWindows(employeeSchedule) : workWindows;
       usedWindows.push(...windows);
 
       for (const win of windows) {
@@ -363,7 +340,7 @@ export const createPublicBooking = createServerFn({ method: "POST" })
     const candidates = data.employeeId ? employees.filter((employee) => employee.id === data.employeeId) : employees;
     if (data.employeeId && candidates.length === 0) throw new Error("Xodim topilmadi.");
 
-    const [{ data: scheduleRows }, { data: timeOffRows }, { data: appointmentRows }, presetWorkWindows] =
+    const [{ data: scheduleRows }, { data: timeOffRows }, { data: appointmentRows }, workWindows] =
       await Promise.all([
       supabaseAdmin.from("work_schedules").select("employee_id, start_time, end_time, break_start, break_end").eq("business_id", business.id).eq("weekday", weekday),
       supabaseAdmin
@@ -378,7 +355,7 @@ export const createPublicBooking = createServerFn({ method: "POST" })
         .eq("business_id", business.id)
         .lt("starts_at", endsAt)
         .gt("ends_at", data.starts_at),
-      presetWindows(business.id),
+      businessWorkWindows(supabaseAdmin, business.id),
     ]);
 
     // Wall-clock minutes of the slot in the business timezone.
@@ -412,14 +389,14 @@ export const createPublicBooking = createServerFn({ method: "POST" })
             const rows = scheduleBy.get(employee.id) ?? [];
             // Jadvali bo'lmagan xodim — biznesning ish tartibi; ikkalasida ham
             // saytdan tashqari vaqt band qilinmaydi.
-            const windows = rows.length > 0 ? dayWindows(rows) : presetWorkWindows;
+            const windows = rows.length > 0 ? dayWindows(rows) : workWindows;
             if (!fitsInWindows(slotMinutes, service.duration_minutes, windows)) return false;
             return !overlapsAny(data.starts_at, endsAt, bookedBy.get(employee.id) ?? []);
           }) ?? null;
     if (data.employeeId && !chosen) throw new Error("Bu xodim tanlangan vaqtda band — boshqa vaqtni tanlang.");
     if (!data.employeeId && candidates.length === 0) {
       // Staff-less business: still guard against two customers booked at once.
-      if (!fitsInWindows(slotMinutes, service.duration_minutes, presetWorkWindows)) {
+      if (!fitsInWindows(slotMinutes, service.duration_minutes, workWindows)) {
         throw new Error("Bu vaqt ish tartibidan tashqarida — boshqa vaqtni tanlang.");
       }
       const unassignedBooked = (appointmentRows ?? []).filter(

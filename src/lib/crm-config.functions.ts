@@ -482,7 +482,7 @@ export const generateInput = z.object({
 // business_settings is inserted with these non-empty column defaults, so "empty" alone cannot
 // tell an untouched tenant from one that kept the shipped value. Mirrors src/db/schema.ts.
 const SHIPPED_CURRENCY = "UZS";
-const SHIPPED_WORKING_HOURS = "09:00 - 20:00";
+export const SHIPPED_WORKING_HOURS = "09:00 - 20:00";
 
 /**
  * Settings the onboarding wizard should seed. What the owner typed is a real edit and always wins;
