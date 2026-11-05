@@ -156,8 +156,10 @@
 - [x] Animatsiyalar (`src/styles.css`): `landing-rise` (kartochkalar ko'tarilishi), `landing-draw` (chiziq chizilishi), `landing-sheen` (metall porlash), `Reveal` (IntersectionObserver) — hammasi `prefers-reduced-motion`'da o'chadi; matn JS'siz ham ko'rinadi (SSR'dan keyin faqat ekrandan tashqari bloklar yashiriladi).
 - [x] i18n: yangi 70 ta kalit en/ru/kaa luğatlariga yozildi; `src/lib/landing.test.ts` endi ularning barchasini tekshiradi. Jonli tekshiruvda ikki xato topildi va tuzatildi: kaa/ru/en sarlavhasida «bir/на одной/on one» ikki marta chiqardi (lug'at qatorlari to'g'irlandi).
 - [x] Tekshiruv: 512 test / 44 fayl, `tsc --noEmit` toza, `vite build` muvaffaqiyatli; lokal brauzerda uz/ru/kaa ko'rinishi, forma ochilishi, animatsiya klasslari va gorizontal oqmaslik tekshirildi.
-- [ ] Neon'ga `platform_feedback` DDL'ini qo'llash (egasining ruxsati kutilmoqda): `node scripts/neon-apply.mjs --file=supabase/migrations/20261105200000_platform_feedback.sql`
-- [ ] Deploy + jonli tekshiruv: landing ko'rinishi, murojaat yuborish va u `/super-admin/feedback`da ko'rinishi
+- [x] Neon'ga `platform_feedback` DDL'i qo'llandi (ega SQL'ni o'zi Neon konsoliga qo'ydi) — jonli yozuv muvaffaqiyati jadval mavjudligini tasdiqlaydi.
+- [x] Deploy (`46b15f4` + `f517a88`, www.keta.one HTTP 200): landing HTML'ida «Fikr bildirish», «Ish ekrani» demosi va «Real statistika» bor.
+- [x] Jonli murojaat: ikki xabar yuborildi (biri anonim, biri «Qoder testi» ismi bilan va E'tiroz turida) — ikkalasi ham «Rahmet! Xabarıńız qabıldı» bilan tugadi, demak yozuv ishlayapti.
+- [ ] `/super-admin/feedback` ro'yxatini ko'rish — tekshiruv brauzerida Super Admin sessiyasi yo'q, `/auth`ga qaytarildi: eganing email+paroli yoki o'zining bir bosishi kutilmoqda.
 
 ## 2026-11-06 — Bron sahifasi ish vaqtini bir soniyaga «00:00-00:00» qilib tashlamasin
 - [x] Sabab: sahifa ochilganda ish vaqti `business_settings.working_hours` xom matnidan olinardi (`normalizeWorkingHours`), slotlar esa boshqa qoidadan — xodim jadvali/biznes oynasidan. «00:00-00:00» yozuvi ikki soat teng bo'lgani uchun yorliqqa aylana olmas edi va o'zi chiqib qolardi; ma'lumot kelgach raqam «09:00–18:00»ga (yoki «00:00–24:00»ga) o'zgardi.
@@ -166,4 +168,4 @@
 - [x] «Bu o'zgargani yo'q»ning sababi: xodimning o'z `work_schedules` qatori sozlamadan ustun (shu qoida oldin ham yozilgan). Egasi «Ish vaqti»ni 00:00-00:00 qilsa-da, ustasi jadvali 09:00–18:00 bo'lsa — sahifada 09:00–18:00 qoladi; o'zgarishi uchun Xodimlar → ish grafigi tozalanishi kerak.
 - [x] Testlar: `booking.test.ts`da `staffDayWindows` uchun 3 ta sinov (jadval/biznes oynasi ustunligi, butun kun bo'sh xodim hisobga olinmasligi, xodim bo'lmasa biznes oynasi), `public-booking-page.test.ts`da ikki manba bir qoidaga borib taqalishi va xom matn qaytmasligi qattiq bog'landi.
 - [x] Tekshiruv: 515 test / 44 fayl, `tsc --noEmit` toza, `vite build` muvaffaqiyatli.
-- [ ] Jonli tekshiruv: `/b/b58f9b67663e419d` (sozlamasi 00:00-00:00) va Qurilish biznesida sahifani bir necha marta refresh qilib, yorliq biror lahzada «00:00-00:00» bo'lib ko'rinmasligi
+- [x] Jonli tekshiruv (`/b/b58f9b67663e419d`, sozlamasi 00:00-00:00): MutationObserver yorliqqa o'rnatilib sana 2026-11-20 ga o'zgartirildi (slotlar qayta so'raladi) — o'zgarishlar ro'yxati bo'sh, yorliq bo'yi «00:00–24:00», slotlar 00:00 dan boshlandi. Eski kodda ayni shu paytda «00:00-00:00» ko'rinardi.
