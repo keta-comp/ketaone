@@ -158,20 +158,66 @@ function parseTgAuthResult(hash: string): Record<string, unknown> | null {
   }
 }
 
+const TELEGRAM_OAUTH_ORIGIN = "https://oauth.telegram.org";
+
+/**
+ * Popup`ning `window.opener.postMessage` javobi.
+ *
+ * Format bizga belgilangan emas — shuning uchun barcha ko'rinishi qabul qilinadi:
+ * `tgAuthResult=...` satri, to'g'ridan-to'g'ri JSON, yoki `data`/`authData`/`user`
+ * ichidagi JSON. Keyin faqat imzolangan maydonlari borligi tekshiriladi va javobni
+ * server tekshiradi.
+ */
+function telegramUserFromMessage(origin: string, value: unknown): Record<string, unknown> | null {
+  if (origin !== TELEGRAM_OAUTH_ORIGIN) return null;
+  const candidates: unknown[] = [];
+  const collect = (item: unknown, depth: number) => {
+    if (depth > 2 || item === null || item === undefined) return;
+    if (typeof item === "string") {
+      candidates.push(parseTgAuthResult(item.startsWith("#") ? item : `#${item}`));
+      try {
+        candidates.push(JSON.parse(item) as unknown);
+      } catch {
+        // JSON emas — `tgAuthResult` satri bo'lmasa bu javob emas.
+      }
+      return;
+    }
+    if (typeof item !== "object" || Array.isArray(item)) return;
+    const record = item as Record<string, unknown>;
+    candidates.push(record);
+    for (const key of ["data", "authData", "user", "result"]) collect(record[key], depth + 1);
+  };
+  collect(value, 0);
+  for (const candidate of candidates) {
+    if (typeof candidate !== "object" || candidate === null || Array.isArray(candidate)) continue;
+    const user = candidate as Record<string, unknown>;
+    if (typeof user["hash"] === "string" && user["id"] !== undefined && user["auth_date"] !== undefined)
+      return user;
+  }
+  return null;
+}
+
 /**
  * Telegram ruxat sahifasiga olib boruvchi o'z tugmamiz.
  *
  * Telegram'ning rasmiy «Login Widget» iframe'ida matnni biz bera olmaymiz — u
  * faqat Telegram'ning o'z tarjima jadvalidan oladi, Qaraqalpaqsha esa unda yo'q.
- * Shuning uchun tugmani o'zimiz chizamiz (matn sayt tili bilan bir xil) va
- * bosilganda Telegram'ning o'zi ishlatadigan `oauth.telegram.org/auth` sahifasiga
- * top-level o'tamiz. Ruxatdan qaytish Telegram'ning hujjatidagi `#tgAuthResult`
- * orqali bo'ladi; javobni bizning eski yo'lga — `/api/auth/telegram/verify`ga —
- * `application/x-www-form-urlencoded` POST qilamiz, server tekshiruvi o'zgarmaydi.
- *
- * Ruxat ALOHIDA OYNADA ochiladi: Telegram'ning sahifasi telefon+kode so'raydi va
- * «Bekor qilish» tugmasi `window.close()`ni chaqiradi — bir oynada ketsak, bizning
- * sayt ham yo'qolib, kodni yozgandan keyin qaytish joyi qolmaydi.
+ * Shuning uchun tugmani o'zimiz chizamiz (matn sayt tili bilan bir xil), lekin
+ * ruxat oynasini Telegram'ning o'zi `telegram-widget.js`'da ishlatadigan
+ * mexanizm bilan ochamiz:
+ *   1) `window.open` bilan alohida oyna — shunda u `window.close()` bilan o'zini
+ *      yopa oladi va `window.opener` orqali javobni bizning sahifaga qaytara
+ *      oladi. `window.opener`ni o'chiradigan havola ishlatilmaydi: javob yetib
+ *      kelmaydi, oyna jimgina yopiladi (jonli sinovda aynan shunday bo'ldi);
+ *   2) javob `message` event'i ko'rinishida kelsa — uni olamiz;
+ *   3) oyna yopilgach javob kelmasa — widget'ning zaxira so'rovi `POST
+ *      oauth.telegram.org/auth/get` (cookie bilan) javobidagi imzolangan
+ *      maydonlarni olamiz;
+ *   4) popup bloklansa — butun sahifa bilan o'tamiz, javob `#tgAuthResult`
+ *      hash'i bilan qaytadi.
+ * Qaysi yo'l bilan kelmasin, javob barchasida bizning eski yo'lga —
+ * `/api/auth/telegram/verify`ga `application/x-www-form-urlencoded` POST qilinadi;
+ * server tekshiruvi (hash, `auth_date` muddati) umuman o'zgarmaydi.
  */
 function TelegramLoginButton({
   botId,
@@ -187,6 +233,7 @@ function TelegramLoginButton({
   const hostRef = useRef<HTMLDivElement>(null);
   // Bir marta yuborilgan bo'lsa ikkinchi POST bo'lmaydi.
   const postedRef = useRef(false);
+  const pollRef = useRef<number | null>(null);
 
   const postAuthResult = useCallback(
     (user: Record<string, unknown>) => {
@@ -222,23 +269,95 @@ function TelegramLoginButton({
     postAuthResult(user);
   }, [postAuthResult]);
 
+  // Ruxat oynasi javobni `window.opener`ga shu event bilan qaytaradi
+  // (`{event: "auth_result", result: {...imzolangan maydonlar}}`).
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      if (postedRef.current) return;
+      const user = telegramUserFromMessage(event.origin, event.data);
+      if (!user) return;
+      postAuthResult(user);
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, [postAuthResult]);
+
   const { origin } = window.location;
   // Qaytish manzili to'liq yoziladi: Telegram uni faqat `/setdomain` qo'yilgan
   // domenning ichida deb qabul qiladi.
   const returnTo = `${origin}/auth?mode=login&redirect=${encodeURIComponent(next)}`;
   const consentUrl = `https://oauth.telegram.org/auth?bot_id=${botId}&origin=${encodeURIComponent(origin)}&lang=${TELEGRAM_LANG[lang]}&return_to=${encodeURIComponent(returnTo)}`;
 
+  /** Widget'ning zaxira yo'li: oyna yopilgach Telegram'dan imzolangan javobni so'rash. */
+  const fetchAuthData = useCallback(async () => {
+    if (postedRef.current) return;
+    try {
+      const response = await fetch(`${TELEGRAM_OAUTH_ORIGIN}/auth/get`, {
+        method: "post",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+          "X-Requested-With": "XMLHttpRequest",
+        },
+        body: `bot_id=${encodeURIComponent(String(botId))}&lang=${TELEGRAM_LANG[lang]}`,
+      });
+      const result = (await response.json()) as { user?: unknown };
+      // Javob to'g'ridan-to'g'ri `oauth.telegram.org`dan HTTPS orqali keldi.
+      const user = telegramUserFromMessage(TELEGRAM_OAUTH_ORIGIN, result.user);
+      if (user) postAuthResult(user);
+    } catch {
+      // CORS yoki tarmoq uzilse jim qolamiz: `#tgAuthResult` yoki `message` yo'li
+      // javobni baribir yetkazadi.
+    }
+  }, [botId, lang, postAuthResult]);
+
+  const openConsent = useCallback(() => {
+    if (postedRef.current) return;
+    const width = 500;
+    const height = 640;
+    const left = Math.max(0, Math.round((window.screen.availWidth - width) / 2));
+    const top = Math.max(0, Math.round((window.screen.availHeight - height) / 2));
+    const popup = window.open(
+      consentUrl,
+      `telegram_oauth_bot${botId}`,
+      `width=${width},height=${height},left=${left},top=${top},scrollbars=yes,status=0,location=0,menubar=0,toolbar=0`,
+    );
+    if (!popup) {
+      window.location.assign(consentUrl);
+      return;
+    }
+    popup.focus();
+    if (pollRef.current !== null) window.clearInterval(pollRef.current);
+    pollRef.current = window.setInterval(() => {
+      if (postedRef.current) {
+        if (pollRef.current !== null) window.clearInterval(pollRef.current);
+        pollRef.current = null;
+        return;
+      }
+      if (!popup.closed) return;
+      if (pollRef.current !== null) window.clearInterval(pollRef.current);
+      pollRef.current = null;
+      void fetchAuthData();
+    }, 200);
+  }, [botId, consentUrl, fetchAuthData]);
+
+  useEffect(
+    () => () => {
+      if (pollRef.current !== null) window.clearInterval(pollRef.current);
+    },
+    [],
+  );
+
   return (
     <div ref={hostRef}>
-      <a
-        href={consentUrl}
-        target="_blank"
-        rel="noopener"
+      <button
+        type="button"
+        onClick={openConsent}
         className="clay-raised flex w-full items-center justify-center gap-2.5 bg-card py-2.5 text-sm font-medium text-foreground"
       >
         <TelegramMark />
         {label}
-      </a>
+      </button>
     </div>
   );
 }

@@ -307,11 +307,39 @@ describe("/auth sahifasidagi Telegram tugmasi", () => {
     expect(page).toContain('{ uz: "uz", kaa: "uz", ru: "ru", en: "en" }');
     // Telefon+kode qadami «Bekor qilish»da window.close() qiladi — shuning uchun
     // ruxat ALOHIDA oynada: bizning sayt ko'rinib turadi, qaytish joyi saqlanadi.
-    expect(page).toContain('target="_blank"');
+    expect(page).toContain("window.open(");
+    expect(page).toContain("`telegram_oauth_bot${botId}`");
+    // Popup bloklansa — butun sahifa bilan o'tamiz (`#tgAuthResult` yo'li ishlaydi).
+    expect(page).toContain("window.location.assign(consentUrl)");
+  });
+
+  test("oyna javobni qaytara olishi uchun `window.opener` saqlanadi", () => {
+    // `window.opener`ni o'chiradigan havola javobni yo'q qiladi: oyna jimgina
+    // yopiladi va bizning `/verify`ga hech qanday POST bormaydi.
+    expect(page).not.toContain('rel="noopener"');
+    expect(page).not.toContain('target="_blank"');
+  });
+
+  test("javob uch yo'l bilan kelishi mumkin — uchalini ham olamiz", () => {
+    // 1) `message` event'i: faqat Telegram'ning ruxat manzilidan qabul qilinadi.
+    expect(page).toContain('if (origin !== TELEGRAM_OAUTH_ORIGIN) return null');
+    expect(page).toContain('window.addEventListener("message", onMessage)');
+    // Widget yuboradigan `{event: "auth_result", result: {...}` ko'rinishi.
+    expect(page).toContain('for (const key of ["data", "authData", "user", "result"])');
+    // Faqat imzolangan to'plam qabul qilinadi.
+    expect(page).toContain('typeof user["hash"] === "string"');
+    // 2) Zaxira so'rov: widget'ning o'zi ham shu yo'ldan oladi (cookie bilan).
+    expect(page).toContain("${TELEGRAM_OAUTH_ORIGIN}/auth/get");
+    expect(page).toContain('credentials: "include"');
+    expect(page).toContain("body: `bot_id=${encodeURIComponent(String(botId))}");
+    // 3) Oyna yopilishi kuzatiladi va uning ID'ga bog'liq takroriy so'rov bo'lmaydi.
+    expect(page).toContain("if (!popup.closed) return;");
+    expect(page).toContain("if (postedRef.current) return;");
   });
 
   test("rasmiy iframe widget'iga qaytmaymiz — matnni o'zimiz beramiz", () => {
-    expect(page).not.toContain("telegram-widget.js");
+    expect(page).not.toContain("telegram.org/js/telegram-widget");
+    expect(page).not.toContain("<iframe");
     expect(page).toContain("{label}");
     expect(page).toContain('t("Telegram bilan kirish")');
   });
