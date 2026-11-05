@@ -13,6 +13,12 @@ import { t, useLang, type Lang } from "@/lib/i18n";
 import { LanguageSwitcher } from "@/components/app/LanguageSwitcher";
 import { friendlyError } from "@/lib/friendly-error";
 import { seoTags } from "@/lib/seo";
+import {
+  parseTgAuthResult,
+  telegramDataFields,
+  telegramUserFromMessage,
+  TELEGRAM_OAUTH_ORIGIN,
+} from "@/lib/telegram-login.browser";
 
 const TITLE = "Kabinaga kirish — KetaOne";
 const DESCRIPTION =
@@ -116,86 +122,8 @@ function TelegramMark() {
   );
 }
 
-/**
- * Ruxat javobidagi maydonlar.
- *
- * Telegram `hash`ni JAVOBDA KELGAN BARCHA maydonlar ustidan hisoblaydi (faqat
- * `hash`, `next` va `return_url` tashqarida — https://core.telegram.org/api/widgets).
- * Shuning uchun ro'yxatni biz qat'iy belgilamaymiz: qaysi maydon kelgan bo'lsa,
- * shularni yuboramiz. Birorta maydonni tushirib qolsak server hisoblagan hash
- * Telegramniki bilan bir xilmaydi va kirish «tugamagan» bo'lib qoladi.
- */
-function telegramDataFields(user: Record<string, unknown>): [string, string][] {
-  const fields: [string, string][] = [];
-  for (const [key, value] of Object.entries(user)) {
-    // Imzoga kirmaydigan yordamchi maydonlar (`next`/`return_url`) va `hash`.
-    if (key === "hash" || key === "next" || key === "return_url" || /[\s=]/.test(key)) continue;
-    if (value === null || value === undefined) continue;
-    fields.push([key, String(value)]);
-  }
-  return fields;
-}
-
 /** Ruxat sahifasi faqat Telegram'ning tillarini biladi; Qaraqalpaqsha yo'q — o'zbekchaga qaytadi. */
 const TELEGRAM_LANG: Record<Lang, string> = { uz: "uz", kaa: "uz", ru: "ru", en: "en" };
-
-/**
- * `#tgAuthResult=<base64url JSON>` — Telegram qaytish manziliga yopishtiradigan
- * javob. B64url ni o'zimiz yechamiz (`atob` padding talab qiladi).
- */
-function parseTgAuthResult(hash: string): Record<string, unknown> | null {
-  const match = /(?:^|&)tgAuthResult=([^&]*)/.exec(hash.replace(/^#/, ""));
-  if (!match) return null;
-  try {
-    const encoded = (match[1] ?? "").replace(/-/g, "+").replace(/_/g, "/");
-    const json = atob(encoded.padEnd(Math.ceil(encoded.length / 4) * 4, "="));
-    const parsed = JSON.parse(json) as unknown;
-    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
-      ? (parsed as Record<string, unknown>)
-      : null;
-  } catch {
-    return null;
-  }
-}
-
-const TELEGRAM_OAUTH_ORIGIN = "https://oauth.telegram.org";
-
-/**
- * Popup`ning `window.opener.postMessage` javobi.
- *
- * Format bizga belgilangan emas — shuning uchun barcha ko'rinishi qabul qilinadi:
- * `tgAuthResult=...` satri, to'g'ridan-to'g'ri JSON, yoki `data`/`authData`/`user`
- * ichidagi JSON. Keyin faqat imzolangan maydonlari borligi tekshiriladi va javobni
- * server tekshiradi.
- */
-function telegramUserFromMessage(origin: string, value: unknown): Record<string, unknown> | null {
-  if (origin !== TELEGRAM_OAUTH_ORIGIN) return null;
-  const candidates: unknown[] = [];
-  const collect = (item: unknown, depth: number) => {
-    if (depth > 2 || item === null || item === undefined) return;
-    if (typeof item === "string") {
-      candidates.push(parseTgAuthResult(item.startsWith("#") ? item : `#${item}`));
-      try {
-        candidates.push(JSON.parse(item) as unknown);
-      } catch {
-        // JSON emas — `tgAuthResult` satri bo'lmasa bu javob emas.
-      }
-      return;
-    }
-    if (typeof item !== "object" || Array.isArray(item)) return;
-    const record = item as Record<string, unknown>;
-    candidates.push(record);
-    for (const key of ["data", "authData", "user", "result"]) collect(record[key], depth + 1);
-  };
-  collect(value, 0);
-  for (const candidate of candidates) {
-    if (typeof candidate !== "object" || candidate === null || Array.isArray(candidate)) continue;
-    const user = candidate as Record<string, unknown>;
-    if (typeof user["hash"] === "string" && user["id"] !== undefined && user["auth_date"] !== undefined)
-      return user;
-  }
-  return null;
-}
 
 /**
  * Telegram ruxat sahifasiga olib boruvchi o'z tugmamiz.

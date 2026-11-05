@@ -17,6 +17,12 @@ import {
   verifyTelegramAuthData,
   verifyTelegramAuthDataDetailed,
 } from "./telegram-login.server";
+import {
+  parseTgAuthResult,
+  telegramDataFields,
+  telegramUserFromMessage,
+  TELEGRAM_OAUTH_ORIGIN,
+} from "./telegram-login.browser";
 
 const BOT_TOKEN = "123456789:AAExampleTokenForTestVectors";
 
@@ -321,18 +327,15 @@ describe("/auth sahifasidagi Telegram tugmasi", () => {
   });
 
   test("javob uch yo'l bilan kelishi mumkin — uchalini ham olamiz", () => {
-    // 1) `message` event'i: faqat Telegram'ning ruxat manzilidan qabul qilinadi.
-    expect(page).toContain('if (origin !== TELEGRAM_OAUTH_ORIGIN) return null');
+    // 1) `message` event'i dinlangan (javobning o'zi `telegram-login.browser.ts`da).
     expect(page).toContain('window.addEventListener("message", onMessage)');
-    // Widget yuboradigan `{event: "auth_result", result: {...}` ko'rinishi.
-    expect(page).toContain('for (const key of ["data", "authData", "user", "result"])');
-    // Faqat imzolangan to'plam qabul qilinadi.
-    expect(page).toContain('typeof user["hash"] === "string"');
+    expect(page).toContain("telegramUserFromMessage(event.origin, event.data)");
     // 2) Zaxira so'rov: widget'ning o'zi ham shu yo'ldan oladi (cookie bilan).
     expect(page).toContain("${TELEGRAM_OAUTH_ORIGIN}/auth/get");
     expect(page).toContain('credentials: "include"');
     expect(page).toContain("body: `bot_id=${encodeURIComponent(String(botId))}");
-    // 3) Oyna yopilishi kuzatiladi va uning ID'ga bog'liq takroriy so'rov bo'lmaydi.
+    expect(page).toContain("telegramUserFromMessage(TELEGRAM_OAUTH_ORIGIN, result.user)");
+    // 3) Oyna yopilishi kuzatiladi; javob bir marta yuborilsa takror bo'lmaydi.
     expect(page).toContain("if (!popup.closed) return;");
     expect(page).toContain("if (postedRef.current) return;");
   });
@@ -349,9 +352,9 @@ describe("/auth sahifasidagi Telegram tugmasi", () => {
     expect(page).toContain('form.enctype = "application/x-www-form-urlencoded"');
     expect(page).toContain('addField("hash", String(user["hash"] ?? ""))');
     // Hash butun to'plam ustidan hisoblanadi: qaysi maydon kelgan bo'lsa, shu
-    // yuboriladi — faqat imzoga kirmaydigan uch tasi tashqarida.
+    // yuboriladi — ro'yxatni biz qat'iy belgilamaymiz.
     expect(page).toContain("telegramDataFields(user)");
-    expect(page).toContain('key === "hash" || key === "next" || key === "return_url"');
+    expect(page).toContain('addField("next", next)');
   });
 
   test("email qadami server endpointiga POST bo'ladi", () => {
@@ -360,14 +363,75 @@ describe("/auth sahifasidagi Telegram tugmasi", () => {
   });
 });
 
-describe("#tgAuthResult javobini o'qish", () => {
-  const page = readFileSync(fileURLToPath(new URL("../routes/auth.tsx", import.meta.url)), "utf8");
+describe("brauzerdagi javobni o'qish (telegram-login.browser)", () => {
+  const signed = (extra: Record<string, string> = {}) => ({
+    auth_date: String(Math.floor(Date.now() / 1000)),
+    first_name: "Nursultan",
+    id: "1234567890",
+    username: "nursultan",
+    hash: "a1b2c3",
+    ...extra,
+  });
 
-  test("hash Telegram'ning baz64url JSON javobi sifatida yechiladi", () => {
-    expect(page).toContain("tgAuthResult=([^&]*)");
-    expect(page).toContain('.replace(/-/g, "+").replace(/_/g, "/")');
-    expect(page).toContain("JSON.parse(json)");
-    // Javob hashda qoladi — ikkinchi bosishda takroriy POST bo'lmasligi kerak.
+  const b64url = (value: unknown) => Buffer.from(JSON.stringify(value), "utf8").toString("base64url");
+
+  test("`#tgAuthResult=<base64url JSON>` yechiladi", () => {
+    expect(parseTgAuthResult(`#tgAuthResult=${b64url(signed())}`)?.id).toBe("1234567890");
+    expect(parseTgAuthResult("?tgAuthResult=" + b64url(signed()))).not.toBeNull();
+    expect(parseTgAuthResult("#mode=login")).toBeNull();
+    expect(parseTgAuthResult("#tgAuthResult=!!!")).toBeNull();
+  });
+
+  test("maydonlar ro'yxati imzoga kirmaydigan uchtasini tushirib qoldiradi", () => {
+    const fields = Object.fromEntries(
+      telegramDataFields({ ...signed(), next: "/dashboard", return_url: "https://x/y", "bad key": "1", photo_url: null }),
+    );
+    expect(Object.keys(fields).sort()).toEqual(
+      ["auth_date", "first_name", "id", "username"].sort(),
+    );
+    expect(fields["id"]).toBe("1234567890");
+  });
+
+  test("widget'ning `{event: 'auth_result', result: {...}}` javobi qabul qilinadi", () => {
+    // Rasmiy `telegram-widget.js` shu ko'rinishni yuboradi (manba o'qildi).
+    const wrapped = { event: "auth_result", result: signed() };
+    expect(telegramUserFromMessage(TELEGRAM_OAUTH_ORIGIN, JSON.stringify(wrapped))?.id).toBe(
+      "1234567890",
+    );
+    expect(telegramUserFromMessage(TELEGRAM_OAUTH_ORIGIN, wrapped)?.id).toBe("1234567890");
+    // Oyna `tgAuthResult=...` satrini ham, boshqa qoplarni ham yuborishi mumkin.
+    expect(
+      telegramUserFromMessage(TELEGRAM_OAUTH_ORIGIN, { data: `tgAuthResult=${b64url(signed())}` })
+        ?.id,
+    ).toBe("1234567890");
+    expect(telegramUserFromMessage(TELEGRAM_OAUTH_ORIGIN, { user: signed() })?.hash).toBe("a1b2c3");
+    // To'g'ridan-to'g'ri imzolangan to'plam (`/auth/get` javobidagi `user`).
+    expect(telegramUserFromMessage(TELEGRAM_OAUTH_ORIGIN, signed())?.username).toBe("nursultan");
+  });
+
+  test("manzil Telegramniki bo'lmasa yoki imzolanmagan bo'lsa javob olinmaydi", () => {
+    const wrapped = { event: "auth_result", result: signed() };
+    expect(telegramUserFromMessage("https://keta.one", wrapped)).toBeNull();
+    expect(telegramUserFromMessage("https://evil.example", JSON.stringify(wrapped))).toBeNull();
+    expect(telegramUserFromMessage(TELEGRAM_OAUTH_ORIGIN, { event: "auth_result", result: { id: "1" } }))
+      .toBeNull();
+    expect(telegramUserFromMessage(TELEGRAM_OAUTH_ORIGIN, { result: "matn-emas" })).toBeNull();
+    expect(telegramUserFromMessage(TELEGRAM_OAUTH_ORIGIN, null)).toBeNull();
+  });
+
+  test("qoplar bir necha bor bo'lsa ham imzolangan to'plam topiladi", () => {
+    expect(
+      telegramUserFromMessage(TELEGRAM_OAUTH_ORIGIN, { result: { data: { user: signed() } } })?.id,
+    ).toBe("1234567890");
+    // ... lekin cheksiz chuqurlikka tushilmaydi: shu darajadan ortiqdagi qoplarda
+    // javob qidirilmaydi (zararli yoki buzilgan payload'dan himoya).
+    expect(
+      telegramUserFromMessage(TELEGRAM_OAUTH_ORIGIN, { result: { data: { extra: { user: signed() } } } }),
+    ).toBeNull();
+  });
+
+  test("javob hash'da qoladi — ikkinchi bosishda takroriy POST bo'lmasligi kerak", () => {
+    const page = readFileSync(fileURLToPath(new URL("../routes/auth.tsx", import.meta.url)), "utf8");
     expect(page).toContain("postedRef.current = true");
   });
 });
