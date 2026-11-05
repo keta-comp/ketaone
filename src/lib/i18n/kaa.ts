@@ -1900,7 +1900,7 @@ const table: Record<string, string> = {
   "E'tiroz": "Shaǵım",
   "Fikr bildirish": "Pikir bildiriw",
   "Foydalanuvchilardan kelgan taklif va e'tirozlar jurnali.": "Paydalanıwshılardan kelgen usınıs ha'm shaǵımlar jurnallıǵı.",
-  "Go'zallik salonlari va sartaroshxonalar": "Gózzallıq salonları hám shashtarashxanalar",
+  "Go'zallik salonlari va sartaroshxonalar": "Gózzallıq salonları hám shashtarezxanalar",
   "Har xil xizmat ko'rsatish bizneslari uchun mos": "Hár qıylı xızmet biznesleri ushın mas keledi",
   "Hozircha murojaat yo'q.": "Házirsha múrajaat joq.",
   "Imkoniyatlar": "Múmkinshilikler",

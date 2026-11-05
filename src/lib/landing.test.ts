@@ -209,5 +209,8 @@ describe("yangi matnlar 3 lüğatda ham bor", () => {
     expect(kaa["Xodimlar"]).toBe("Xızmetkerler");
     expect(kaa["Nazorat va tartib"]).toBe("Qadaǵalaw hám tártip");
     expect(kaa["Har qanday qurilmada ishlaydi"]).toBe("Hár qanday qurılmada isleydi");
+    // Ega tuzatgani: «shashtarashxana» emas, «shashtarezxana».
+    expect(kaa["Go'zallik salonlari va sartaroshxonalar"]).toBe("Gózzallıq salonları hám shashtarezxanalar");
+    expect(JSON.stringify(kaa)).not.toContain("shashtarashxana");
   });
 });
