@@ -11,12 +11,13 @@ export const Route = createFileRoute("/api/auth/google/start")({
     handlers: {
       GET: async ({ request }) => {
         const google = await import("@/lib/google-oauth.server");
+        const { safeNext } = await import("@/lib/external-login.server");
         const secrets = google.googleSecrets();
         if (!secrets) return new Response("Google bilan kirish sozlanmagan.", { status: 404 });
 
         const requestUrl = new URL(request.url);
         const callbackUrl = `${requestUrl.origin}/api/auth/google/callback`;
-        const flow = google.createFlow(google.safeNext(requestUrl.searchParams.get("next")));
+        const flow = google.createFlow(safeNext(requestUrl.searchParams.get("next")));
 
         return new Response(null, {
           status: 302,

@@ -8,16 +8,18 @@ import {
   authorizeUrl,
   clearStateCookieHeader,
   createFlow,
-  decryptSecret,
-  encryptSecret,
   googleSecrets,
-  normalizeEmail,
   openFlow,
   pkceChallenge,
-  safeNext,
   sealFlow,
   stateCookieHeader,
 } from "./google-oauth.server";
+import {
+  decryptSecret,
+  encryptSecret,
+  normalizeEmail,
+  safeNext,
+} from "./external-login.server";
 
 const key = () => randomBytes(32);
 
@@ -198,7 +200,7 @@ describe("Google oqimi eski parol yo'liga tegizmaydi", () => {
       fileURLToPath(new URL("../routes/auth.tsx", import.meta.url)),
       "utf8",
     );
-    expect(page).toContain('{googleEnabled && !adminOnly && mode !== "recover" && (');
+    expect(page).toContain("{googleEnabled && (");
     expect(page).toContain("/api/auth/google/start?next=");
   });
 

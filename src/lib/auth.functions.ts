@@ -72,12 +72,17 @@ export const getAuthSession = createServerFn({ method: "GET" }).handler(async ()
 /**
  * Kirish sahifasi qaysi usullarni ko'rsatishi mumkin.
  *
- * Faqat bayroq qaytadi: Google kalitlarining o'zi hech qachon brauzerga chiqmaydi,
- * sozlanmagan holatda esa tugma butunlay ko'rinmaydi.
+ * Birorta kalitning o'zi brauzerga chiqmaydi: Google uchun faqat bayroq,
+ * Telegram uchun esa botning ochiq foydalanuvchi nomi (widget shu nomni so'raydi)
+ * qaytadi. Sozlanmagan holatda tugmalar ko'rinmaydi, parol oqimi o'zgarmaydi.
  */
 export const getAuthProviders = createServerFn({ method: "GET" }).handler(async () => {
   const { googleSecrets } = await import("./google-oauth.server");
-  return { google: googleSecrets() !== null };
+  const telegram = await import("./telegram-login.server");
+  return {
+    google: googleSecrets() !== null,
+    telegramUsername: await telegram.telegramLoginUsername(telegram.telegramLoginSecrets()),
+  };
 });
 
 export const applyPasswordReset = createServerFn({ method: "POST" })

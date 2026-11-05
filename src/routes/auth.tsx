@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, Eye, EyeOff } from "lucide-react";
 import { toast } from "sonner";
@@ -19,29 +19,33 @@ const DESCRIPTION =
   "KetaOne kabinasiga kiring yoki bepul ro‘yxatdan o‘tib biznesingiz uchun CRM tizimini sozlang.";
 
 export type AuthSearch = {
-  mode: "login" | "register" | "recover";
+  mode: "login" | "register" | "recover" | "telegram";
   redirect?: string | undefined;
   // Parolni tiklash havolasi tokenni shu parametrda qaytaradi.
   token?: string | undefined;
-  // Google oqimi qaytayotganda xabar kodi (?notice=), matn quyidagi ro'yxatdan olinadi.
+  // Ijtimoiy kirish oqimlari qaytayotganda xabar kodi (?notice=), matn quyidagi
+  // ro'yxatdan olinadi — ro'yxatdan tashqaridagi qator ko'rsatilmaydi.
   notice?: string | undefined;
 };
 
-const GOOGLE_NOTICES = ["state", "email_taken", "failed"] as const;
+const LOGIN_NOTICES = ["state", "email_taken", "failed", "telegram_failed"] as const;
 
 export const Route = createFileRoute("/auth")({
   ssr: false,
   validateSearch: (search: Record<string, unknown>): AuthSearch => {
     const raw = search["mode"];
     const result: AuthSearch = {
-      mode: raw === "register" || raw === "recover" ? raw : "login",
+      mode:
+        raw === "register" || raw === "recover" || raw === "telegram"
+          ? raw
+          : "login",
     };
     const redirect = search["redirect"];
     if (typeof redirect === "string" && redirect.startsWith("/")) result.redirect = redirect;
     const token = search["token"];
     if (typeof token === "string" && token) result.token = token;
     const notice = search["notice"];
-    if (typeof notice === "string" && (GOOGLE_NOTICES as readonly string[]).includes(notice)) {
+    if (typeof notice === "string" && (LOGIN_NOTICES as readonly string[]).includes(notice)) {
       result.notice = notice;
     }
     return result;
@@ -92,11 +96,143 @@ function GoogleMark() {
   );
 }
 
+/**
+ * Telegram'ning o'z «Login Widget» tugmasi.
+ *
+ * Tugmani biz chizmaymiz: `telegram-widget.js` iframe'ni shu bo'sh `div` ichiga
+ * qo'yadi va foydalanuvchi tasdiqlagach `authData`ni `onTelegramAuth`ga beradi.
+ * Bizning vazifamiz — o'sha javobni hech qanday o'zgartirishsiz serverga POST
+ * qilish (hash maydonlarning to'liq to'plami ustidan hisoblanadi).
+ */
+const TELEGRAM_DATA_FIELDS = [
+  "auth_date",
+  "first_name",
+  "id",
+  "last_name",
+  "photo_url",
+  "username",
+] as const;
+
+function TelegramLoginWidget({ username, next }: { username: string; next: string }) {
+  const hostRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+    const telegramWindow = window as unknown as {
+      onTelegramAuth?: (user: Record<string, unknown>) => void;
+    };
+
+    telegramWindow.onTelegramAuth = (user) => {
+      const form = document.createElement("form");
+      form.method = "post";
+      form.action = "/api/auth/telegram/verify";
+      const addField = (name: string, value: string) => {
+        const input = document.createElement("input");
+        input.type = "hidden";
+        input.name = name;
+        input.value = value;
+        form.append(input);
+      };
+      for (const field of TELEGRAM_DATA_FIELDS) {
+        const value = user[field];
+        if (typeof value === "string" || typeof value === "number") addField(field, String(value));
+      }
+      addField("next", next);
+      host.append(form);
+      form.submit();
+    };
+
+    const script = document.createElement("script");
+    script.src = "https://telegram.org/js/telegram-widget.js?22";
+    script.async = true;
+    script.setAttribute("data-telegram-login", username);
+    script.setAttribute("data-size", "large");
+    script.setAttribute("data-radius", "14");
+    script.setAttribute("data-userpic", "false");
+    script.setAttribute("data-onauth", "onTelegramAuth(user)");
+    host.append(script);
+
+    return () => {
+      delete telegramWindow.onTelegramAuth;
+      host.replaceChildren();
+    };
+  }, [username, next]);
+
+  return <div ref={hostRef} className="flex min-h-10 w-full justify-center" />;
+}
+
+/**
+ * Telegram uchun bir martalik email qadami.
+ *
+ * Widget javobi tekshirilib shifrlangan HttpOnly cookie'da qoldi — bu ekran faqat
+ * manzilni so'raydi va uni o'sha cookie bilan birga `/api/auth/telegram/signup`ga
+ * POST qiladi. Email parol bilan ochilgan bo'lsa ikkinchi hisob ochilmaydi.
+ */
+function TelegramEmailStep({ notice }: { notice?: string | undefined }) {
+  return (
+    <div className="flex min-h-screen flex-col items-center justify-center px-4 py-12">
+      <div className="mb-6 flex justify-end">
+        <LanguageSwitcher showLabel />
+      </div>
+      <Link to="/" className="mb-8">
+        <BrandMark />
+      </Link>
+
+      <div className="clay-panel w-full max-w-md p-6 sm:p-8">
+        <h1 className="font-display text-2xl font-semibold text-foreground">
+          {t("Telegram akkauntingiz tasdiqlandi")}
+        </h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {t("Hisob Telegramga bog‘lanishi uchun email kiriting — bir marta so‘raladi.")}
+        </p>
+
+        {notice === "email_taken" && (
+          <p className="mt-4 text-sm text-destructive">
+            {t("Bu email parol bilan ro‘yxatdan o‘tgan — parolingizni kiriting.")}
+          </p>
+        )}
+
+        <form action="/api/auth/telegram/signup" method="post" className="mt-6 space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="telegram-email">{t("Email")}</Label>
+            <Input
+              id="telegram-email"
+              name="email"
+              type="email"
+              autoComplete="email"
+              placeholder={t("siz@kompaniya.uz")}
+              required
+            />
+          </div>
+          <Button type="submit" className="w-full">
+            {t("Hisobni ochish")}
+          </Button>
+          <Link
+            to="/auth"
+            search={{ mode: "login" }}
+            className="block text-center text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+          >
+            {t("Bekor qilish")}
+          </Link>
+        </form>
+      </div>
+
+      <Link
+        to="/"
+        className="mt-6 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+      >
+        <ArrowLeft className="size-4" /> {t("Bosh sahifaga")}
+      </Link>
+    </div>
+  );
+}
+
 function AuthPage() {
   const navigate = useNavigate();
   const { mode: initialMode, redirect: redirectTo, token: resetToken, notice } = Route.useSearch();
   const adminOnly = (redirectTo ?? "").startsWith("/super-admin");
-  const [mode, setMode] = useState<"login" | "register" | "recover">(
+  const [mode, setMode] = useState<AuthSearch["mode"]>(
     resetToken ? "recover" : adminOnly ? "login" : initialMode,
   );
   const [fullName, setFullName] = useState("");
@@ -106,12 +242,16 @@ function AuthPage() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
-  // Kalitlar sozlanmagan bo'lsa tugma ko'rinmaydi — eski kirish oqimi o'zgarmaydi.
+  // Kalitlar sozlanmagan bo'lsa tugmalar ko'rinmaydi — eski kirish oqimi o'zgarmaydi.
   const [googleEnabled, setGoogleEnabled] = useState(false);
+  const [telegramUsername, setTelegramUsername] = useState<string | null>(null);
 
   useEffect(() => {
     void getAuthProviders()
-      .then((providers) => setGoogleEnabled(providers.google))
+      .then((providers) => {
+        setGoogleEnabled(providers.google);
+        setTelegramUsername(providers.telegramUsername);
+      })
       .catch(() => undefined);
   }, []);
 
@@ -170,6 +310,9 @@ function AuthPage() {
       setBusy(false);
     }
   };
+
+  // Telegram javobi tekshirilgan, keyingi qadam — email.
+  if (mode === "telegram") return <TelegramEmailStep notice={notice} />;
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center px-4 py-12">
@@ -230,16 +373,29 @@ function AuthPage() {
         {(notice === "state" || notice === "failed") && (
           <p className="mt-4 text-sm text-destructive">{t("Google bilan kirish tugadi — qaytadan urinib ko‘ring.")}</p>
         )}
+        {notice === "telegram_failed" && (
+          <p className="mt-4 text-sm text-destructive">
+            {t("Telegram bilan kirish tugadi — qaytadan urinib ko‘ring.")}
+          </p>
+        )}
 
-        {googleEnabled && !adminOnly && mode !== "recover" && (
+        {!adminOnly && mode !== "recover" && (googleEnabled || telegramUsername) && (
           <div className="mt-6 space-y-4">
-            <a
-              href={`/api/auth/google/start?next=${encodeURIComponent(redirectTo ?? "/dashboard")}`}
-              className="clay-raised flex w-full items-center justify-center gap-2.5 bg-card py-2.5 text-sm font-medium text-foreground"
-            >
-              <GoogleMark />
-              {mode === "register" ? t("Google bilan ro‘yxatdan o‘tish") : t("Google bilan kirish")}
-            </a>
+            {googleEnabled && (
+              <a
+                href={`/api/auth/google/start?next=${encodeURIComponent(redirectTo ?? "/dashboard")}`}
+                className="clay-raised flex w-full items-center justify-center gap-2.5 bg-card py-2.5 text-sm font-medium text-foreground"
+              >
+                <GoogleMark />
+                {mode === "register" ? t("Google bilan ro‘yxatdan o‘tish") : t("Google bilan kirish")}
+              </a>
+            )}
+            {telegramUsername && (
+              <TelegramLoginWidget
+                username={telegramUsername}
+                next={redirectTo ?? "/dashboard"}
+              />
+            )}
             <div className="flex items-center gap-3 text-xs text-muted-foreground">
               <span className="h-px flex-1 bg-border" />
               <span>{t("yoki email bilan")}</span>

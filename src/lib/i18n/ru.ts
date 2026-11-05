@@ -376,6 +376,11 @@ const table: Record<string, string> = {
     "Этот email уже зарегистрирован с паролем — введите свой пароль.",
   "Google bilan kirish tugadi — qaytadan urinib ko‘ring.": "Вход через Google не завершился — попробуйте снова.",
   "yoki email bilan": "или через email",
+  "Telegram akkauntingiz tasdiqlandi": "Ваш аккаунт Telegram подтверждён",
+  "Hisob Telegramga bog‘lanishi uchun email kiriting — bir marta so‘raladi.":
+    "Введите email, чтобы привязать аккаунт к Telegram — спрашивается один раз.",
+  "Hisobni ochish": "Создать аккаунт",
+  "Telegram bilan kirish tugadi — qaytadan urinib ko‘ring.": "Вход через Telegram не завершился — попробуйте снова.",
   "Kalit kichik harf, raqam, nuqta yoki tire bilan yoziladi (masalan: ai_assistant).": "Ключ состоит из строчных букв, цифр, точек или дефисов (пример: ai_assistant).",
   "Kam / tugagan": "Мало / закончилось",
   "Kam zaxira ogohlantirishi": "Предупреждение о низком запасе",

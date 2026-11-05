@@ -1649,3 +1649,23 @@ export const googleIdentities = pgTable("google_identities", {
 	uniqueIndex("google_identities_user_idx").using("btree", table.userId.asc().nullsLast()),
 	check("google_identities_google_sub_check", sql`char_length(google_sub) >= 1 AND char_length(google_sub) <= 255`),
 ]);
+
+export const telegramIdentities = pgTable("telegram_identities", {
+	telegramId: text("telegram_id").primaryKey().notNull(),
+	userId: uuid("user_id").notNull(),
+	email: text().notNull(),
+	authSecret: text("auth_secret").notNull(),
+	telegramUsername: text("telegram_username"),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	lastLoginAt: timestamp("last_login_at", { withTimezone: true, mode: 'string' }),
+}, (table) => [
+	primaryKey({ columns: [table.telegramId], name: "telegram_identities_pkey"}),
+	foreignKey({
+			columns: [table.userId],
+			foreignColumns: [user.id],
+			name: "telegram_identities_user_id_fkey"
+		}),
+	uniqueIndex("telegram_identities_email_idx").using("btree", sql`lower(email)`),
+	uniqueIndex("telegram_identities_user_idx").using("btree", table.userId.asc().nullsLast()),
+	check("telegram_identities_telegram_id_check", sql`telegram_id ~ '^[0-9]{1,20}$'`),
+]);

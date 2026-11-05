@@ -376,6 +376,11 @@ const table: Record<string, string> = {
     "Bul email parol menen dizimnen ótken — parolingizdi kiritiń.",
   "Google bilan kirish tugadi — qaytadan urinib ko‘ring.": "Google arqalı kiriw juwmaklanbadı — qaytadan urınıp kóriń.",
   "yoki email bilan": "yaki email arqalı",
+  "Telegram akkauntingiz tasdiqlandi": "Telegram akkauntińiz tastıyıqlandı",
+  "Hisob Telegramga bog‘lanishi uchun email kiriting — bir marta so‘raladi.":
+    "Akkaunttı Telegramǵa baylaw ushın email kiritiń — bir márte soraladı.",
+  "Hisobni ochish": "Akkaunt ashıw",
+  "Telegram bilan kirish tugadi — qaytadan urinib ko‘ring.": "Telegram arqalı kiriw juwmaklanbadı — qaytadan urınıp kóriń.",
   "Kalit kichik harf, raqam, nuqta yoki tire bilan yoziladi (masalan: ai_assistant).": "Ashle kishik hárip, sana, noqat yaki tire menen jazıladı (mısalı: ai_assistant).",
   "Kam / tugagan": "Az / tamamlanǵan",
   "Kam zaxira ogohlantirishi": "Az rezerv haqqında eskertiw",

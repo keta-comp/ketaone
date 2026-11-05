@@ -14,25 +14,24 @@
 // lekin ochiq matn to'g'ridan-to'g'ri kalit bo'lib ham qilmaymiz.
 // MUHIM: GOOGLE_CLIENT_SECRET almashtirilsa, jadvaldagi eski shifrlar ochilmaydi
 // va o'sha Google hisoblar bilan qayta kirib bo'lmaydi — kalitni ayltirmang.
-import {
-  createCipheriv,
-  createDecipheriv,
-  createHash,
-  hkdfSync,
-  randomBytes,
-} from "node:crypto";
+import { createHash, hkdfSync, randomBytes } from "node:crypto";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 
 import { ownerSql } from "./db";
+import {
+  base64url,
+  decryptSecret,
+  encryptSecret,
+  machinePassword,
+  normalizeEmail,
+  safeNext,
+} from "./external-login.server";
 
 const AUTHORIZE_URL = "https://accounts.google.com/o/oauth2/v2/auth";
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const JWKS_URL = "https://www.googleapis.com/oauth2/v3/certs";
 const STATE_COOKIE = "keta_google_oauth";
 const STATE_MAX_AGE = 10 * 60;
-const IV_LENGTH = 12;
-const TAG_LENGTH = 16;
-const FALLBACK_NEXT = "/dashboard";
 
 export type GoogleNotice = "failed" | "state" | "email_taken";
 
@@ -56,38 +55,9 @@ export function googleSecrets(): GoogleSecrets | null {
   return { clientId, clientSecret, linkKey: deriveLinkKey(clientId, clientSecret) };
 }
 
-function base64url(bytes: Buffer): string {
-  return bytes.toString("base64url");
-}
-
 /** RFC 7636: `code_challenge = BASE64URL(SHA256(code_verifier))`. */
 export function pkceChallenge(verifier: string): string {
   return createHash("sha256").update(verifier, "ascii").digest("base64url");
-}
-
-export function encryptSecret(linkKey: Buffer, plain: string): string {
-  const iv = randomBytes(IV_LENGTH);
-  const cipher = createCipheriv("aes-256-gcm", linkKey, iv);
-  const encrypted = Buffer.concat([cipher.update(plain, "utf8"), cipher.final()]);
-  return base64url(Buffer.concat([iv, cipher.getAuthTag(), encrypted]));
-}
-
-/** Kalit yoki matn buzilgan bo'lsa `null` — GCM tegi tekshiriladi. */
-export function decryptSecret(linkKey: Buffer, sealed: string): string | null {
-  try {
-    const raw = Buffer.from(sealed, "base64url");
-    if (raw.length <= IV_LENGTH + TAG_LENGTH) return null;
-    const decipher = createDecipheriv("aes-256-gcm", linkKey, raw.subarray(0, IV_LENGTH), {
-      authTagLength: TAG_LENGTH,
-    });
-    decipher.setAuthTag(raw.subarray(IV_LENGTH, IV_LENGTH + TAG_LENGTH));
-    return Buffer.concat([
-      decipher.update(raw.subarray(IV_LENGTH + TAG_LENGTH)),
-      decipher.final(),
-    ]).toString("utf8");
-  } catch {
-    return null;
-  }
 }
 
 export type GoogleFlow = {
@@ -230,23 +200,6 @@ export async function verifyIdToken(
   }
 }
 
-export function normalizeEmail(email: string): string {
-  return email.trim().toLowerCase();
-}
-
-/** `?next=` faqat shu sayt ichidagi nisbiy manzil bo'lishi mumkin (open redirect emas). */
-export function safeNext(value: string | null | undefined): string {
-  if (!value) return FALLBACK_NEXT;
-  const trimmed = value.trim();
-  if (!trimmed.startsWith("/")) return FALLBACK_NEXT;
-  if (trimmed.startsWith("//") || trimmed.startsWith("/\\") || trimmed.includes("://"))
-    return FALLBACK_NEXT;
-  // Boshqa belgi (backslash) yoki boshqaruv belgisi — manzilni buzishi mumkin.
-  if (trimmed.includes("\\") || [...trimmed].some((char) => (char.codePointAt(0) ?? 0) < 0x20))
-    return FALLBACK_NEXT;
-  return trimmed;
-}
-
 type StoredIdentity = { userId: string; email: string; secret: string };
 
 async function findIdentityBySub(sub: string): Promise<StoredIdentity | null> {
@@ -316,7 +269,7 @@ export async function completeGoogleSignIn(
   }
 
   // Mashina paroli hech qachon hech kimga ko'rsatilmaydi va qayta ishlatilmaydi.
-  const password = base64url(randomBytes(32));
+  const password = machinePassword();
   let created: { userId: string; cookie: string };
   try {
     created = await createSessionBySignUp({

@@ -66,6 +66,8 @@ import { Route as AuthenticatedSuperAdminOrganizationsIndexRouteImport } from '.
 import { Route as AuthenticatedSuperAdminOrganizationsIdRouteImport } from './routes/_authenticated/super-admin.organizations.$id'
 import { Route as ApiAuthGoogleCallbackRouteImport } from './routes/api/auth/google/callback'
 import { Route as ApiAuthGoogleStartRouteImport } from './routes/api/auth/google/start'
+import { Route as ApiAuthTelegramSignupRouteImport } from './routes/api/auth/telegram/signup'
+import { Route as ApiAuthTelegramVerifyRouteImport } from './routes/api/auth/telegram/verify'
 import { Route as ApiPublicClickActionRouteImport } from './routes/api/public/click.$action'
 import { Route as ApiPublicInstagramWebhookRouteImport } from './routes/api/public/instagram/webhook'
 import { Route as ApiPublicTelegramDailyReportRouteImport } from './routes/api/public/telegram/daily-report'
@@ -398,6 +400,16 @@ const ApiAuthGoogleStartRoute = ApiAuthGoogleStartRouteImport.update({
   path: '/api/auth/google/start',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAuthTelegramSignupRoute = ApiAuthTelegramSignupRouteImport.update({
+  id: '/api/auth/telegram/signup',
+  path: '/api/auth/telegram/signup',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAuthTelegramVerifyRoute = ApiAuthTelegramVerifyRouteImport.update({
+  id: '/api/auth/telegram/verify',
+  path: '/api/auth/telegram/verify',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicClickActionRoute = ApiPublicClickActionRouteImport.update({
   id: '/api/public/click/$action',
   path: '/api/public/click/$action',
@@ -477,6 +489,8 @@ export interface FileRoutesByFullPath {
   '/super-admin/organizations/$id': typeof AuthenticatedSuperAdminOrganizationsIdRoute
   '/api/auth/google/callback': typeof ApiAuthGoogleCallbackRoute
   '/api/auth/google/start': typeof ApiAuthGoogleStartRoute
+  '/api/auth/telegram/signup': typeof ApiAuthTelegramSignupRoute
+  '/api/auth/telegram/verify': typeof ApiAuthTelegramVerifyRoute
   '/api/public/click/$action': typeof ApiPublicClickActionRoute
   '/api/public/instagram/webhook': typeof ApiPublicInstagramWebhookRoute
   '/api/public/telegram/daily-report': typeof ApiPublicTelegramDailyReportRoute
@@ -536,6 +550,8 @@ export interface FileRoutesByTo {
   '/super-admin/organizations/$id': typeof AuthenticatedSuperAdminOrganizationsIdRoute
   '/api/auth/google/callback': typeof ApiAuthGoogleCallbackRoute
   '/api/auth/google/start': typeof ApiAuthGoogleStartRoute
+  '/api/auth/telegram/signup': typeof ApiAuthTelegramSignupRoute
+  '/api/auth/telegram/verify': typeof ApiAuthTelegramVerifyRoute
   '/api/public/click/$action': typeof ApiPublicClickActionRoute
   '/api/public/instagram/webhook': typeof ApiPublicInstagramWebhookRoute
   '/api/public/telegram/daily-report': typeof ApiPublicTelegramDailyReportRoute
@@ -600,6 +616,8 @@ export interface FileRoutesById {
   '/_authenticated/super-admin/organizations/$id': typeof AuthenticatedSuperAdminOrganizationsIdRoute
   '/api/auth/google/callback': typeof ApiAuthGoogleCallbackRoute
   '/api/auth/google/start': typeof ApiAuthGoogleStartRoute
+  '/api/auth/telegram/signup': typeof ApiAuthTelegramSignupRoute
+  '/api/auth/telegram/verify': typeof ApiAuthTelegramVerifyRoute
   '/api/public/click/$action': typeof ApiPublicClickActionRoute
   '/api/public/instagram/webhook': typeof ApiPublicInstagramWebhookRoute
   '/api/public/telegram/daily-report': typeof ApiPublicTelegramDailyReportRoute
@@ -664,6 +682,8 @@ export interface FileRouteTypes {
     | '/super-admin/organizations/$id'
     | '/api/auth/google/callback'
     | '/api/auth/google/start'
+    | '/api/auth/telegram/signup'
+    | '/api/auth/telegram/verify'
     | '/api/public/click/$action'
     | '/api/public/instagram/webhook'
     | '/api/public/telegram/daily-report'
@@ -723,6 +743,8 @@ export interface FileRouteTypes {
     | '/super-admin/organizations/$id'
     | '/api/auth/google/callback'
     | '/api/auth/google/start'
+    | '/api/auth/telegram/signup'
+    | '/api/auth/telegram/verify'
     | '/api/public/click/$action'
     | '/api/public/instagram/webhook'
     | '/api/public/telegram/daily-report'
@@ -786,6 +808,8 @@ export interface FileRouteTypes {
     | '/_authenticated/super-admin/organizations/$id'
     | '/api/auth/google/callback'
     | '/api/auth/google/start'
+    | '/api/auth/telegram/signup'
+    | '/api/auth/telegram/verify'
     | '/api/public/click/$action'
     | '/api/public/instagram/webhook'
     | '/api/public/telegram/daily-report'
@@ -806,6 +830,8 @@ export interface RootRouteChildren {
   ApiStorageUploadRoute: typeof ApiStorageUploadRoute
   ApiAuthGoogleCallbackRoute: typeof ApiAuthGoogleCallbackRoute
   ApiAuthGoogleStartRoute: typeof ApiAuthGoogleStartRoute
+  ApiAuthTelegramSignupRoute: typeof ApiAuthTelegramSignupRoute
+  ApiAuthTelegramVerifyRoute: typeof ApiAuthTelegramVerifyRoute
   ApiPublicClickActionRoute: typeof ApiPublicClickActionRoute
   ApiPublicInstagramWebhookRoute: typeof ApiPublicInstagramWebhookRoute
   ApiPublicTelegramDailyReportRoute: typeof ApiPublicTelegramDailyReportRoute
@@ -1213,6 +1239,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthGoogleStartRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/auth/telegram/signup': {
+      id: '/api/auth/telegram/signup'
+      path: '/api/auth/telegram/signup'
+      fullPath: '/api/auth/telegram/signup'
+      preLoaderRoute: typeof ApiAuthTelegramSignupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/auth/telegram/verify': {
+      id: '/api/auth/telegram/verify'
+      path: '/api/auth/telegram/verify'
+      fullPath: '/api/auth/telegram/verify'
+      preLoaderRoute: typeof ApiAuthTelegramVerifyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/click/$action': {
       id: '/api/public/click/$action'
       path: '/api/public/click/$action'
@@ -1405,6 +1445,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiStorageUploadRoute: ApiStorageUploadRoute,
   ApiAuthGoogleCallbackRoute: ApiAuthGoogleCallbackRoute,
   ApiAuthGoogleStartRoute: ApiAuthGoogleStartRoute,
+  ApiAuthTelegramSignupRoute: ApiAuthTelegramSignupRoute,
+  ApiAuthTelegramVerifyRoute: ApiAuthTelegramVerifyRoute,
   ApiPublicClickActionRoute: ApiPublicClickActionRoute,
   ApiPublicInstagramWebhookRoute: ApiPublicInstagramWebhookRoute,
   ApiPublicTelegramDailyReportRoute: ApiPublicTelegramDailyReportRoute,

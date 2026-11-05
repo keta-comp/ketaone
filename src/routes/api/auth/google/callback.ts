@@ -57,7 +57,8 @@ export const Route = createFileRoute("/api/auth/google/callback")({
         if (!result.ok) return backToLogin(result.notice);
 
         const { sessionCookieHeader } = await import("@/lib/auth.server");
-        return redirect(google.safeNext(flow.next), [
+        const { safeNext } = await import("@/lib/external-login.server");
+        return redirect(safeNext(flow.next), [
           google.clearStateCookieHeader(secure),
           sessionCookieHeader(result.cookie, secure),
         ]);

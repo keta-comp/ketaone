@@ -3756,6 +3756,22 @@ ALTER TABLE public.google_identities ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.google_identities FROM PUBLIC;
 GRANT ALL ON public.google_identities TO app_service;
 
+-- 20261105170000_telegram_identities.sql
+CREATE TABLE IF NOT EXISTS public.telegram_identities (
+  telegram_id text NOT NULL PRIMARY KEY CHECK (telegram_id ~ '^[0-9]{1,20}$'),
+  user_id uuid NOT NULL REFERENCES neon_auth."user"(id) ON DELETE CASCADE,
+  email text NOT NULL,
+  auth_secret text NOT NULL,
+  telegram_username text,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  last_login_at timestamptz
+);
+CREATE UNIQUE INDEX IF NOT EXISTS telegram_identities_user_idx ON public.telegram_identities(user_id);
+CREATE UNIQUE INDEX IF NOT EXISTS telegram_identities_email_idx ON public.telegram_identities(lower(email));
+ALTER TABLE public.telegram_identities ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.telegram_identities FROM PUBLIC;
+GRANT ALL ON public.telegram_identities TO app_service;
+
 -- ============ epilogue ============
 -- Migratsiyalar yaratgan barcha ketma-ketliklarga huquq (default privileges
 -- faqat keyingi obyektlarga ta'sir qiladi). Jadval huquqlari har migratsiyada

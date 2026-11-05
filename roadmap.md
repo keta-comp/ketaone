@@ -92,3 +92,20 @@
 - [ ] Vercel: `GOOGLE_CLIENT_SECRET` (Secret, Production) + redeploy (`GOOGLE_CLIENT_ID` allaqachon qo'yilgan)
 - [ ] Neon SQL: `supabase/migrations/20261105150000_google_identities.sql` (idempotent — jadval bo'lsa «skipping» deydi)
 - [ ] Cheklov (keyingi ish): faqat Google bilan ochilgan hisobda inson biladigan parol yo'q — Telegram bot ichidagi kirish (`authenticateWithoutSession`) email+parol so'raydi; «parol o'rnatish» qadami qo'shilmaguncha bunday akkaunt botga kira olmaydi
+
+## 2026-11-05 — Telegram akkaunt bilan kirish (rasmiy «Login Widget»)
+- [x] Arxitektura: brauzerda Telegram tugmasi → widget `authData`ni `onTelegramAuth`ga beradi → biz hech qanday o'zgartirishsiz `/api/auth/telegram/verify`ga POST qilamiz → server tekshiradi → sessiya `keta.one` domenida o'zimiz qo'yiladigan `keta_session` cookie orqali ochiladi. Google oqimi bilan bir xil sabab: sessiya cookie'sini faqat bizning serverimiz o'z domenida yaza oladi.
+- [x] Tekshiruv (https://core.telegram.org/api/widgets): `hash = HEX(HMAC_SHA256(SHA256(bot_token), data_check_string))`, bunda `data_check_string` — `hash`/`next`/`return_url`dan tashqari barcha maydonlar alifbo tartibida `key=value`, `\n` bilan ulangan; `auth_date` 15 daqiqa yangi (+60s buron); solishtirish doimiy vaqtda; `photo_url` ham ro'yxatda qoladi (tushirib qolsak hash yonadi).
+- [x] Hisob mavjud parol oqimi orqali: yangi akkaunt `/sign-up/email` — `machinePassword()` bilan ochiladi, so'ng `resolveSessionByPassword` sessiya cookie'sini qaytaradi. Eski foydalanuvchilarning parol yo'liga tegilmaydi.
+- [x] Sirlar: ALOHIDA ENV YO'Q — mavjud `TELEGRAM_BOT_TOKEN`ning o'zi yetadi. `telegram_identities.auth_secret` AES-256-GCM kaliti token'dan HKDF bilan (`info: "telegram.machine-password"`, salt `ketaone.telegram`) chiqadi, shuning uchun Google kalitidan ajraladi. DIQQAT: token almashtirilsa Telegram orqali ochilgan hisoblarning mashina parollari ochilmaydi.
+- [x] Email Telegram javobida KELMAYDI: bir marta so'raladi (`/auth?mode=telegram` qadami). Tekshirilgan javob `keta_telegram_pending` cookie'sida — AES-256-GCM bilan shifrlangan, HttpOnly, SameSite=Lax, 10 daqiqa.
+- [x] Dublikat yo'q: email bazada bo'lsa (`neon_auth."user"`) ikkinchi hisob OCHILMAYDI — mijoz parol bilan kirishga qaytadi (`?notice=email_taken`); `user_id` va `lower(email)` unique + `ON CONFLICT` poyga qayta o'qish bilan qoplanadi.
+- [x] Tenant ma'lumoti emas: RLS yoqilgan, `app_user`ga birorta huquq/siyosat yo'q, faqat `app_service`; `user_id → neon_auth."user"(id) ON DELETE CASCADE`.
+- [x] Open redirect yo'q: `?next=` faqat sayt ichidagi nisbiy manzil (`safeNext` — Google bilan endi bitta umumiy modul `external-login.server.ts`dan olinadi).
+- [x] Kalit sozlanmagan / `getMe` yonilgan bo'lsa tugma ko'rinmaydi (`getAuthProviders` → `telegramUsername: null`), parol sahifasi o'zgarmaydi. Bot nomi env'da saqlanmaydi — `getMe`dan olinadi va 10 daqiqaga keraklanadi.
+- [x] i18n: 4 ta yangi qator en/ru/kaa (+uz asli) — tasdiqlash sarlavhasi, email qadami, tugma va xato xabari (`telegram_failed`).
+- [x] Tekshiruv: 483 test / 43 fayl o'tdi, `tsc --noEmit` toza, `vite build` muvaffaqiyatli
+- [ ] BotFather: `/setdomain` → `www.keta.one` (widget shu domen uchun ruxat beradi; lokal sinov uchun `localhost:8080` ishlamaydi — Telegram HTTPS saytni so'raydi)
+- [ ] Neon SQL: `supabase/migrations/20261105170000_telegram_identities.sql` (idempotent — jadval bo'lsa «skipping» deydi)
+- [ ] Jonli sinov: egasi `/auth`da Telegram tugmasi bilan kiritadi — birinchi bo'lib email qadami, keyingi kirish to'g'ridan-to'g'ri sessiyaga
+- [ ] Cheklov: Telegram bilan ochilgan hisobda ham inson biladigan parol yo'q — bot ichidagi kirish (`authenticateWithoutSession`) email+parol so'raydi; «parol o'rnatish» qadami ikkala ijtimoiy oqim uchun ham keyingi ish
