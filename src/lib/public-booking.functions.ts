@@ -17,6 +17,7 @@ import {
   isWithinTimeOff,
   isoWeekdayOf,
   overlaps,
+  pickRelevantAppointment,
   slotInstant,
   timeToMinutes,
   type AppointmentStatus,
@@ -438,6 +439,108 @@ export const createPublicBooking = createServerFn({ method: "POST" })
       ends_at: endsAt,
       employee_name: chosen?.full_name ?? "",
       deposit_amount: depositAmount,
+    };
+  });
+
+export type PublicBookingStatus =
+  | { found: false }
+  | {
+      found: true;
+      service_name: string;
+      starts_at: string;
+      ends_at: string;
+      status: string;
+      employee_name: string;
+      deposit_amount: number;
+      is_upcoming: boolean;
+    };
+
+/**
+ * Holat so'rovi bron emas: `booking_requests` spam-byudjetiga tegmaydi, shuning
+ * uchun mijoz holatini qayta-qayta ko'rib chiqib hozirgi bronlarini yo'qotmaydi.
+ * Bron kiritishda ishlatiladigan 5/soat limiti shu yerda qasddan ishlatilmaydi.
+ */
+const STATUS_WINDOW_MS = 10 * 60_000;
+const STATUS_LIMIT = 10;
+const statusHits = new Map<string, number[]>();
+
+function statusLookupAllowed(key: string): boolean {
+  const now = Date.now();
+  const hits = (statusHits.get(key) ?? []).filter((at) => now - at < STATUS_WINDOW_MS);
+  if (hits.length >= STATUS_LIMIT) return false;
+  hits.push(now);
+  statusHits.set(key, hits);
+  if (statusHits.size > 5000) {
+    for (const [entryKey, entryHits] of statusHits) {
+      const alive = entryHits.filter((at) => now - at < STATUS_WINDOW_MS);
+      if (alive.length === 0) statusHits.delete(entryKey);
+      else statusHits.set(entryKey, alive);
+    }
+  }
+  return true;
+}
+
+export const getPublicBookingStatus = createServerFn({ method: "GET" })
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        slug: z.string().min(3).max(40),
+        phone: z
+          .string()
+          .trim()
+          .regex(/^[+\d][\d\s()-]{6,19}$/, "Telefon raqami noto'g'ri."),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data }): Promise<PublicBookingStatus> => {
+    const business = await resolveBusiness(data.slug);
+    if (!statusLookupAllowed(`${business.id}:${phoneCore(data.phone)}`)) {
+      throw new Error("Juda ko'p so'rov — birozdan so'ng qayta urinib ko'ring.");
+    }
+
+    // Mijoz bitta raqamni turli ko'rinishda terigan bo'lishi mumkin — bron
+    // yozuvlari customer_id orqali bog'langani uchun barcha variantlarni olamiz.
+    const { data: customerRows } = await supabaseAdmin
+      .from("customers")
+      .select("id")
+      .eq("business_id", business.id)
+      .in("phone", phoneVariants(data.phone))
+      .limit(20);
+    const customerIds = (customerRows ?? []).map((row) => row.id);
+    if (customerIds.length === 0) return { found: false };
+
+    const { data: appointmentRows } = await supabaseAdmin
+      .from("appointments")
+      .select("starts_at, ends_at, service_name, employee_id, status, deposit_amount")
+      .eq("business_id", business.id)
+      .in("customer_id", customerIds)
+      .order("starts_at", { ascending: false })
+      .limit(50);
+    const booking = pickRelevantAppointment(appointmentRows ?? [], Date.now());
+    if (!booking) return { found: false };
+
+    let employeeName = "";
+    if (booking.employee_id) {
+      const { data: employee } = await supabaseAdmin
+        .from("employees")
+        .select("full_name")
+        .eq("business_id", business.id)
+        .eq("id", booking.employee_id)
+        .maybeSingle();
+      employeeName = employee?.full_name ?? "";
+    }
+
+    // Ism, manzil va to'lov ma'lumoti qaytarilmaydi: faqat shu mijozning o'ziga
+    // kerakli bo'lgan qabul ma'lumoti.
+    return {
+      found: true,
+      service_name: booking.service_name ?? "",
+      starts_at: booking.starts_at,
+      ends_at: booking.ends_at,
+      status: String(booking.status),
+      employee_name: employeeName,
+      deposit_amount: Number(booking.deposit_amount ?? 0),
+      is_upcoming: Date.parse(booking.starts_at) >= Date.now(),
     };
   });
 

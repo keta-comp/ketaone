@@ -38,6 +38,28 @@ export function overlaps(aStart: string, aEnd: string, bStart: string, bEnd: str
   return new Date(aStart) < new Date(bEnd) && new Date(bStart) < new Date(aEnd);
 }
 
+/**
+ * Mijozga akkauntsiz ko'rsatiladigan bitta bron: avval kelgusi (band holatdagi)
+ * eng yaqin qabul, bo'lmasa — oxirgi yozilgan qabul. Telefon bo'yicha qidiruv
+ * bir necha mijoz kartasiga tegishi mumkin, shuning uchun ro'yxatdan bittasi tanlanadi.
+ */
+export function pickRelevantAppointment<T extends { starts_at: string; status: string }>(
+  rows: T[],
+  nowMs: number,
+): T | null {
+  let upcoming: T | null = null;
+  let latest: T | null = null;
+  for (const row of rows) {
+    const at = Date.parse(row.starts_at);
+    if (Number.isNaN(at)) continue;
+    if (latest === null || at > Date.parse(latest.starts_at)) latest = row;
+    if (at >= nowMs && BOOKED_STATUSES.has(row.status as AppointmentStatus)) {
+      if (upcoming === null || at < Date.parse(upcoming.starts_at)) upcoming = row;
+    }
+  }
+  return upcoming ?? latest;
+}
+
 export type AppointmentLike = {
   id: string;
   employee_id: string | null;

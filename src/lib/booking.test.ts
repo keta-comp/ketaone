@@ -13,6 +13,7 @@ import {
   fromLocalInputValue,
   isWithinTimeOff,
   overlaps,
+  pickRelevantAppointment,
   timeToMinutes,
   toLocalInputValue,
   zonedParts,
@@ -137,6 +138,49 @@ describe("appointment statuses", () => {
     expect(BOOKED_STATUSES.has("completed")).toBe(false);
     expect(BOOKED_STATUSES.has("cancelled")).toBe(false);
     expect(BOOKED_STATUSES.has("no_show")).toBe(false);
+  });
+});
+
+describe("Holatim: mijozga ko'rsatiladigan bitta bron", () => {
+  const NOW = Date.parse("2026-10-26T10:00:00Z");
+  const row = (startsAt: string, status: string) => ({ starts_at: startsAt, status });
+
+  test("kelgusi band bron o'tgan bronlardan ustun", () => {
+    const picked = pickRelevantAppointment(
+      [row("2026-12-10T05:00:00Z", "new"), row("2026-10-20T05:00:00Z", "completed")],
+      NOW,
+    );
+    expect(picked?.starts_at).toBe("2026-12-10T05:00:00Z");
+  });
+
+  test("eng yaqin kelgusi bron tanlanadi", () => {
+    const picked = pickRelevantAppointment(
+      [row("2026-11-30T05:00:00Z", "confirmed"), row("2026-10-27T05:00:00Z", "new"), row("2026-10-28T05:00:00Z", "confirmed")],
+      NOW,
+    );
+    expect(picked?.starts_at).toBe("2026-10-27T05:00:00Z");
+  });
+
+  test("kelgusi bron bo'lmasa oxirgi yozuv qaytadi", () => {
+    const picked = pickRelevantAppointment(
+      [row("2026-10-24T05:00:00Z", "cancelled"), row("2026-10-25T05:00:00Z", "completed"), row("2026-10-19T05:00:00Z", "no_show")],
+      NOW,
+    );
+    expect(picked?.starts_at).toBe("2026-10-25T05:00:00Z");
+  });
+
+  test("tugagan va bekor qilingan bronlar kelgusi hisoblanmaydi", () => {
+    const picked = pickRelevantAppointment(
+      [row("2026-10-27T05:00:00Z", "cancelled"), row("2026-10-28T05:00:00Z", "completed"), row("2026-10-26T09:00:00Z", "confirmed")],
+      NOW,
+    );
+    // 09:00Z o'tgan — kelgusi band bron yo'q, shuning uchun eng yangi yozuv.
+    expect(picked?.starts_at).toBe("2026-10-28T05:00:00Z");
+  });
+
+  test("bo'sh ro'yxat va buzilgan sana bo'yicha holat topilmaydi", () => {
+    expect(pickRelevantAppointment([], NOW)).toBeNull();
+    expect(pickRelevantAppointment([row("not-a-date", "new")], NOW)).toBeNull();
   });
 });
 

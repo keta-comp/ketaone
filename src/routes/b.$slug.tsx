@@ -11,7 +11,14 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { depositFor } from "@/lib/deposit";
-import { createPublicBooking, getPublicBookingPage, getPublicSlots } from "@/lib/public-booking.functions";
+import { APPOINTMENT_STATUS_LABELS, type AppointmentStatus } from "@/lib/booking";
+import {
+  createPublicBooking,
+  getPublicBookingPage,
+  getPublicBookingStatus,
+  getPublicSlots,
+  type PublicBookingStatus,
+} from "@/lib/public-booking.functions";
 import { intlLocale, t } from "@/lib/i18n";
 import { serviceTermsForPreset } from "@/lib/presets";
 import { formatMoney } from "@/lib/types";
@@ -56,6 +63,9 @@ function PublicBookingPage() {
   const [slot, setSlot] = useState<{ starts_at: string; employee_id: string } | null>(null);
   const [form, setForm] = useState({ full_name: "", phone: "", note: "" });
   const [done, setDone] = useState<{ starts_at: string; ends_at: string; employee_name: string; deposit_amount: number } | null>(null);
+  // «Holatim» — bron oqimidan alohida: mijoz akkauntsiz tasdiqlanganmi-yo'qmi ko'radi.
+  const [view, setView] = useState<"book" | "status">("book");
+  const [statusPhone, setStatusPhone] = useState("");
 
   const page = useQuery({
     queryKey: ["public-booking", slug],
@@ -77,7 +87,7 @@ function PublicBookingPage() {
           ...(employeeId !== "any" ? { employeeId } : {}),
         },
       }),
-    enabled: !!activeServiceId && !done,
+    enabled: !!activeServiceId && !done && view === "book",
   });
 
   const bookMutation = useMutation({
@@ -168,6 +178,16 @@ function PublicBookingPage() {
           ) : null}
           <Button
             className="mt-6 w-full"
+            onClick={() => {
+              setStatusPhone(form.phone);
+              setView("status");
+              setDone(null);
+            }}
+          >
+            {t("Holatimni ko'rish")}
+          </Button>
+          <Button
+            className="mt-2 w-full"
             variant="outline"
             onClick={() => {
               setDone(null);
@@ -215,164 +235,324 @@ function PublicBookingPage() {
         ) : null}
       </header>
 
-      <div className="clay-panel grid gap-3 p-4">
-        <div>
-          <Label htmlFor="pb-service">{serviceTerm.one}</Label>
-          <Select value={activeServiceId} onValueChange={(value) => { setServiceId(value); setSlot(null); }}>
-            <SelectTrigger id="pb-service">
-              <SelectValue placeholder={t("{term}ni tanlang", { term: serviceTerm.one })} />
-            </SelectTrigger>
-            <SelectContent>
-              {services.map((service) => (
-                <SelectItem key={service.id} value={service.id}>
-                  {service.name} · {service.duration_minutes} {t("min")} · {formatMoney(Number(service.price))}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        {employees.length > 0 ? (
-          <div>
-            <Label htmlFor="pb-employee">{t("Xodim")}</Label>
-            <Select
-              value={employeeId}
-              onValueChange={(value) => {
-                setEmployeeId(value);
-                setSlot(null);
-              }}
-            >
-              <SelectTrigger id="pb-employee">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="any">{t("Birinchi bo'sh xodim")}</SelectItem>
-                {employees.map((employee) => (
-                  <SelectItem key={employee.id} value={employee.id}>
-                    {employee.full_name}
-                    {employee.position ? ` · ${employee.position}` : ""}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        ) : null}
-
-        <div>
-          <Label htmlFor="pb-date">{t("Sana")}</Label>
-          <Input
-            id="pb-date"
-            type="date"
-            min={todayIso()}
-            max={maxDateIso()}
-            value={date}
-            onChange={(event) => {
-              setDate(event.target.value || todayIso());
-              setSlot(null);
-            }}
-          />
-        </div>
-      </div>
-
-      <div className="clay-panel p-4">
-        <p className="text-sm font-medium">{t("Bo'sh vaqtlar")}</p>
-        {slots.isPending ? (
-          <p className="mt-2 text-sm text-muted-foreground">{t("Vaqtlar yuklanmoqda…")}</p>
-        ) : slots.error ? (
-          <p className="mt-2 text-sm text-destructive">
-            {friendlyError(slots.error, t("Vaqtlarni yuklab bo'lmadi"))}
-          </p>
-        ) : (slots.data?.slots.length ?? 0) === 0 ? (
-          <p className="mt-2 text-sm text-muted-foreground">{t("Bu kunga bo'sh vaqt yo'q — boshqa kunni tanlang.")}</p>
-        ) : (
-          <div className="mt-3 grid grid-cols-4 gap-2 sm:grid-cols-5">
-            {slots.data?.slots.map((option) => {
-              const label = new Date(option.starts_at).toLocaleTimeString(intlLocale(), {
-                hour: "2-digit",
-                minute: "2-digit",
-              });
-              const showEmployee = employeeId === "any" && option.employee_name;
-              const selected = slot?.starts_at === option.starts_at && slot?.employee_id === option.employee_id;
-              return (
-                <button
-                  key={`${option.starts_at}-${option.employee_id}`}
-                  type="button"
-                  onClick={() => setSlot({ starts_at: option.starts_at, employee_id: option.employee_id })}
-                  className={
-                    selected
-                      ? "rounded-xl bg-primary px-2 py-2 text-center text-sm font-medium text-primary-foreground"
-                      : "rounded-xl bg-muted px-2 py-2 text-center text-sm hover:bg-muted/70"
-                  }
-                >
-                  {label}
-                  {showEmployee ? (
-                    <span className="block truncate text-[10px] font-normal opacity-70">{option.employee_name}</span>
-                  ) : null}
-                </button>
-              );
-            })}
-          </div>
-        )}
-      </div>
-
-      <form
-        className="clay-panel grid gap-3 p-4"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (!slot) {
-            toast.error(t("Avval vaqt tanlang"));
-            return;
+      <div className="clay-panel grid grid-cols-2 gap-1 p-1">
+        <button
+          type="button"
+          onClick={() => setView("book")}
+          className={
+            view === "book"
+              ? "rounded-xl bg-primary px-3 py-2 text-sm font-medium text-primary-foreground"
+              : "rounded-xl px-3 py-2 text-sm text-muted-foreground hover:bg-muted"
           }
-          bookMutation.mutate();
-        }}      >
-        <div>
-          <Label htmlFor="pb-name">{t("Ismingiz")}</Label>
-          <Input
-            id="pb-name"
-            required
-            minLength={2}
-            value={form.full_name}
-            onChange={(event) => setForm({ ...form, full_name: event.target.value })}
-          />
-        </div>
-        <div>
-          <Label htmlFor="pb-phone">{t("Telefon")}</Label>
-          <Input
-            id="pb-phone"
-            type="tel"
-            required
-            placeholder="+998 90 123 45 67"
-            value={form.phone}
-            onChange={(event) => setForm({ ...form, phone: event.target.value })}
-          />
-        </div>
-        <div>
-          <Label htmlFor="pb-note">{t("Izoh")}</Label>
-          <Textarea
-            id="pb-note"
-            rows={2}
-            value={form.note}
-            onChange={(event) => setForm({ ...form, note: event.target.value })}
-          />
-        </div>
-        <Button type="submit" size="lg" disabled={bookMutation.isPending || !slot || !activeService}>
-          {bookMutation.isPending ? t("Yuborilmoqda…") : t("Yozilish")}
-        </Button>
-        <p className="text-center text-xs text-muted-foreground">
-          {activeService
-            ? `${activeService.name} · ${activeService.duration_minutes} ${t("min")} · ${formatMoney(Number(activeService.price))}`
-            : ""}
-        </p>
-        {activeDeposit > 0 ? (
-          <p className="rounded-xl bg-amber-500/10 px-3 py-2 text-center text-sm text-amber-700">
-            {t("Bron uchun depozit: {sum}", { sum: formatMoney(activeDeposit) })}
-          </p>
-        ) : null}
-      </form>
+        >
+          {t("Bron qilish")}
+        </button>
+        <button
+          type="button"
+          onClick={() => setView("status")}
+          className={
+            view === "status"
+              ? "rounded-xl bg-primary px-3 py-2 text-sm font-medium text-primary-foreground"
+              : "rounded-xl px-3 py-2 text-sm text-muted-foreground hover:bg-muted"
+          }
+        >
+          {t("Holatim")}
+        </button>
+      </div>
+
+      {view === "book" ? (
+        <>
+          <div className="clay-panel grid gap-3 p-4">
+            <div>
+              <Label htmlFor="pb-service">{serviceTerm.one}</Label>
+              <Select value={activeServiceId} onValueChange={(value) => { setServiceId(value); setSlot(null); }}>
+                <SelectTrigger id="pb-service">
+                  <SelectValue placeholder={t("{term}ni tanlang", { term: serviceTerm.one })} />
+                </SelectTrigger>
+                <SelectContent>
+                  {services.map((service) => (
+                    <SelectItem key={service.id} value={service.id}>
+                      {service.name} · {service.duration_minutes} {t("min")} · {formatMoney(Number(service.price))}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {employees.length > 0 ? (
+              <div>
+                <Label htmlFor="pb-employee">{t("Xodim")}</Label>
+                <Select
+                  value={employeeId}
+                  onValueChange={(value) => {
+                    setEmployeeId(value);
+                    setSlot(null);
+                  }}
+                >
+                  <SelectTrigger id="pb-employee">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="any">{t("Birinchi bo'sh xodim")}</SelectItem>
+                    {employees.map((employee) => (
+                      <SelectItem key={employee.id} value={employee.id}>
+                        {employee.full_name}
+                        {employee.position ? ` · ${employee.position}` : ""}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            ) : null}
+
+            <div>
+              <Label htmlFor="pb-date">{t("Sana")}</Label>
+              <Input
+                id="pb-date"
+                type="date"
+                min={todayIso()}
+                max={maxDateIso()}
+                value={date}
+                onChange={(event) => {
+                  setDate(event.target.value || todayIso());
+                  setSlot(null);
+                }}
+              />
+            </div>
+          </div>
+
+          <div className="clay-panel p-4">
+            <p className="text-sm font-medium">{t("Bo'sh vaqtlar")}</p>
+            {slots.isPending ? (
+              <p className="mt-2 text-sm text-muted-foreground">{t("Vaqtlar yuklanmoqda…")}</p>
+            ) : slots.error ? (
+              <p className="mt-2 text-sm text-destructive">
+                {friendlyError(slots.error, t("Vaqtlarni yuklab bo'lmadi"))}
+              </p>
+            ) : (slots.data?.slots.length ?? 0) === 0 ? (
+              <p className="mt-2 text-sm text-muted-foreground">{t("Bu kunga bo'sh vaqt yo'q — boshqa kunni tanlang.")}</p>
+            ) : (
+              <div className="mt-3 grid grid-cols-4 gap-2 sm:grid-cols-5">
+                {slots.data?.slots.map((option) => {
+                  const label = new Date(option.starts_at).toLocaleTimeString(intlLocale(), {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  });
+                  const showEmployee = employeeId === "any" && option.employee_name;
+                  const selected = slot?.starts_at === option.starts_at && slot?.employee_id === option.employee_id;
+                  return (
+                    <button
+                      key={`${option.starts_at}-${option.employee_id}`}
+                      type="button"
+                      onClick={() => setSlot({ starts_at: option.starts_at, employee_id: option.employee_id })}
+                      className={
+                        selected
+                          ? "rounded-xl bg-primary px-2 py-2 text-center text-sm font-medium text-primary-foreground"
+                          : "rounded-xl bg-muted px-2 py-2 text-center text-sm hover:bg-muted/70"
+                      }
+                    >
+                      {label}
+                      {showEmployee ? (
+                        <span className="block truncate text-[10px] font-normal opacity-70">{option.employee_name}</span>
+                      ) : null}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          <form
+            className="clay-panel grid gap-3 p-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!slot) {
+                toast.error(t("Avval vaqt tanlang"));
+                return;
+              }
+              bookMutation.mutate();
+            }}      >
+            <div>
+              <Label htmlFor="pb-name">{t("Ismingiz")}</Label>
+              <Input
+                id="pb-name"
+                required
+                minLength={2}
+                value={form.full_name}
+                onChange={(event) => setForm({ ...form, full_name: event.target.value })}
+              />
+            </div>
+            <div>
+              <Label htmlFor="pb-phone">{t("Telefon")}</Label>
+              <Input
+                id="pb-phone"
+                type="tel"
+                required
+                placeholder="+998 90 123 45 67"
+                value={form.phone}
+                onChange={(event) => setForm({ ...form, phone: event.target.value })}
+              />
+            </div>
+            <div>
+              <Label htmlFor="pb-note">{t("Izoh")}</Label>
+              <Textarea
+                id="pb-note"
+                rows={2}
+                value={form.note}
+                onChange={(event) => setForm({ ...form, note: event.target.value })}
+              />
+            </div>
+            <Button type="submit" size="lg" disabled={bookMutation.isPending || !slot || !activeService}>
+              {bookMutation.isPending ? t("Yuborilmoqda…") : t("Yozilish")}
+            </Button>
+            <p className="text-center text-xs text-muted-foreground">
+              {activeService
+                ? `${activeService.name} · ${activeService.duration_minutes} ${t("min")} · ${formatMoney(Number(activeService.price))}`
+                : ""}
+            </p>
+            {activeDeposit > 0 ? (
+              <p className="rounded-xl bg-amber-500/10 px-3 py-2 text-center text-sm text-amber-700">
+                {t("Bron uchun depozit: {sum}", { sum: formatMoney(activeDeposit) })}
+              </p>
+            ) : null}
+          </form>
+        </>
+      ) : (
+        <StatusPanel slug={slug} initialPhone={statusPhone} />
+      )}
 
       <footer className="pb-6 text-center text-xs text-muted-foreground">
         {t("KetaOne orqali onlayn qabul")}
       </footer>
+    </div>
+  );
+}
+
+/** Status badge tone — tasdiqlangan yashil, kutilayotgan sariq, bekor qilingan qizil. */
+const STATUS_TONE: Record<AppointmentStatus, string> = {
+  new: "bg-amber-500/10 text-amber-700",
+  confirmed: "bg-emerald-500/10 text-emerald-600",
+  arrived: "bg-emerald-500/10 text-emerald-600",
+  completed: "bg-primary/10 text-primary",
+  cancelled: "bg-destructive/10 text-destructive",
+  no_show: "bg-destructive/10 text-destructive",
+};
+
+function statusTone(status: string): string {
+  return STATUS_TONE[status as AppointmentStatus] ?? "bg-muted text-muted-foreground";
+}
+
+/** Mijozga holatning o'zi yetmaydi — keyingi qadam shu yerda aytiladi. */
+function statusHint(booking: Extract<PublicBookingStatus, { found: true }>): string {
+  switch (booking.status) {
+    case "new":
+      return t("Administrator bronni hali tasdiqlamagan — tez orada siz bilan bog'lanadi.");
+    case "confirmed":
+      return t("Broningiz tasdiqlangan. Sizni kutamiz!");
+    case "arrived":
+      return t("Qabulga kelganingiz qayd etilgan.");
+    case "completed":
+      return t("Xizmat ko'rsatildi. Bizni tanlaganingiz uchun rahmat!");
+    case "cancelled":
+      return t("Bron bekor qilingan — boshqa vaqtni tanlab qayta yozilishingiz mumkin.");
+    case "no_show":
+      return t("Bronga kelmadingiz deb qayd etilgan.");
+    default:
+      return t("Holat bo'yicha administratorga bog'laning.");
+  }
+}
+
+function StatusPanel({ slug, initialPhone }: { slug: string; initialPhone: string }) {
+  const lookup = useServerFn(getPublicBookingStatus);
+  const [phoneValue, setPhoneValue] = useState(initialPhone);
+  const [result, setResult] = useState<PublicBookingStatus | null>(null);
+
+  const check = useMutation({
+    mutationFn: () => lookup({ data: { slug, phone: phoneValue.trim() } }),
+    onSuccess: (data) => setResult(data),
+    onError: (error: unknown) => {
+      setResult(null);
+      toast.error(friendlyError(error, t("Holatni tekshirib bo'lmadi")));
+    },
+  });
+
+  const booking = result?.found ? result : null;
+
+  return (
+    <div className="grid gap-4">
+      <form
+        className="clay-panel grid gap-3 p-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (phoneValue.replace(/\D/g, "").length < 9) {
+            toast.error(t("Telefon raqamini to'liq kiriting"));
+            return;
+          }
+          check.mutate();
+        }}
+      >
+        <div>
+          <Label htmlFor="pb-status-phone">{t("Telefon")}</Label>
+          <Input
+            id="pb-status-phone"
+            type="tel"
+            required
+            placeholder="+998 90 123 45 67"
+            value={phoneValue}
+            onChange={(event) => setPhoneValue(event.target.value)}
+          />
+        </div>
+        <Button type="submit" size="lg" disabled={check.isPending}>
+          {check.isPending ? t("Tekshirilmoqda…") : t("Holatimni ko'rish")}
+        </Button>
+        <p className="text-center text-xs text-muted-foreground">
+          {t("Bron qilgan telefon raqamingizni kiriting — akkaunt kerak emas.")}
+        </p>
+      </form>
+
+      {booking ? (
+        <div className="clay-panel p-4">
+          <div className="flex items-start justify-between gap-3">
+            <p className="text-sm font-medium">{booking.service_name}</p>
+            <span
+              className={`shrink-0 rounded-xl px-3 py-1 text-xs font-medium ${statusTone(booking.status)}`}
+            >
+              {t(APPOINTMENT_STATUS_LABELS[booking.status as AppointmentStatus] ?? booking.status)}
+            </span>
+          </div>
+          <p className="mt-2 flex items-center gap-1.5 text-sm text-muted-foreground">
+            <CalendarClock className="size-4" />
+            {new Date(booking.starts_at).toLocaleString(intlLocale(), {
+              weekday: "short",
+              day: "numeric",
+              month: "long",
+              hour: "2-digit",
+              minute: "2-digit",
+            })}
+          </p>
+          {booking.employee_name ? (
+            <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
+              <Scissors className="size-4" />
+              {booking.employee_name}
+            </p>
+          ) : null}
+          <p className="mt-3 text-sm">{statusHint(booking)}</p>
+          {booking.is_upcoming && booking.deposit_amount > 0 ? (
+            <p className="mt-3 rounded-xl bg-amber-500/10 px-3 py-2 text-sm text-amber-700">
+              {t("Bron uchun depozit: {sum}", { sum: formatMoney(booking.deposit_amount) })}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
+      {result && !result.found ? (
+        <div className="clay-panel p-4 text-center">
+          <p className="text-sm font-medium">{t("Bu raqam bilan bron topilmadi.")}</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {t("Raqamni bron qilganingizda kiritgan ko'rinishda yozib ko'ring.")}
+          </p>
+        </div>
+      ) : null}
     </div>
   );
 }

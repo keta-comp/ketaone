@@ -48,3 +48,13 @@
 - [x] `/auth` va `/b/$slug` `noindex,follow`; `robots.txt` ga `/dashboard`, `/super-admin`, `/onboarding`, `/api/` taqiqlandi
 - [x] `sitemap.xml` dan noto'g'ri `/auth?mode=signup` manzili olib tashlandi (bunda rejim yo'q — sahifa `login` ga tushadi)
 - [ ] Eslatma: qidiruv sarlavhasidagi «Kabinaga kirish» xatosi atayin tuzatilmadi — foydalanuvchi tasdiqlamadi
+
+## 2026-11-05 — «Holatim»: bron holati akkauntsiz ko‘rinadi
+- [x] `/b/$slug` sahifasiga ikki tab: «Bron qilish» va «Holatim» — bron oqimi kodi o‘zgarishsiz qoldi
+- [x] `getPublicBookingStatus` (GET): telefon bo‘yicha bitta biznes ichidagi eng kerakli qabul (xizmat, vaqt, xodim, holat, depozit)
+- [x] Holat so‘rovi `booking_requests` spam-byudjetini olmaydi — mijoz holatini istalgancha qayta qarab chiqishi broniga zarar bermaydi; limit xotirada (10/10 daqiqa)
+- [x] Faqat shu mijozning qabul ma‘lumoti qaytadi: ism, to‘lov yoki boshqa mijoz ko‘rsatilmaydi
+- [x] 6 ta holat yorlig‘i (`Yangi…Kelmadi`) to‘rt tilda, 17 ta yangi matn en/ru/kaa lug‘atlarida
+- [x] Bron tayyor bo‘lgandan keyingi ekranda «Holatimni ko‘rish» tugmasi (telefon raqami avtomatik to‘lib kiradi)
+- [x] Testlar: `pickRelevantAppointment` 5 holat + server-fn ochiq o‘qish ro‘yxatida; 431 test o‘tdi
+- [ ] Jonli sinov: real bron havolasi bo‘yicha «Holatim» tabida tasdiqlangan va bekor qilingan bron tekshiriladi

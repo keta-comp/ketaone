@@ -44,6 +44,8 @@ const PUBLIC_READ_FNS = new Set([
   "auth.functions.ts:getAuthSession",
   "public-booking.functions.ts:getPublicBookingPage",
   "public-booking.functions.ts:getPublicSlots",
+  // Mijoz akkauntsiz bron holatini qaraydi — faqat o'qish, bitta biznes chegarasida.
+  "public-booking.functions.ts:getPublicBookingStatus",
 ]);
 
 const AUTHZ_MARKERS = [
