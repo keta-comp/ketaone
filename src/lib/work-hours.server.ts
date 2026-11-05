@@ -1,6 +1,6 @@
 import type { DbClient } from "./pg-rest.server";
 import { SHIPPED_WORKING_HOURS } from "./crm-config.functions";
-import { parseWorkingHours, timeToMinutes, type WorkWindow } from "./booking";
+import { isoWeekdayOf, parseWorkingHours, slotInstant, staffDayWindows, timeToMinutes, type WorkWindow } from "./booking";
 import { PRESETS, resolvePresetId } from "./presets";
 
 /**
@@ -42,4 +42,48 @@ export async function businessWorkWindows(
   const start = timeToMinutes(preset?.defaults.workStart ?? "09:00");
   const end = timeToMinutes(preset?.defaults.workEnd ?? "18:00");
   return end > start ? [{ start, end }] : [{ start: 9 * 60, end: 18 * 60 }];
+}
+
+/**
+ * Ommaviy bron sahifasi birinchi bo'yalganda ham ish vaqtini to'g'ri ko'rsatishi
+ * uchun: oynalar slotlar bilan bir xil qoidadan (`staffDayWindows`) chiqadi,
+ * shuning uchun raqam ma'lumot kelganda o'zgarmaydi — avval «00:00-00:00» bo'lib
+ * bir soniyaga chetlanib turardi.
+ */
+export async function bookingDayWindows(
+  supabase: DbClient,
+  businessId: string,
+  dateIso: string,
+): Promise<WorkWindow[]> {
+  const dayStart = slotInstant(dateIso, 0);
+  const dayEnd = slotInstant(dateIso, 24 * 60);
+  const [{ data: employees }, { data: scheduleRows }, { data: timeOffRows }, businessWindows] =
+    await Promise.all([
+      supabase
+        .from("employees")
+        .select("id")
+        .eq("business_id", businessId)
+        .eq("is_active", true),
+      supabase
+        .from("work_schedules")
+        .select("employee_id, start_time, end_time, break_start, break_end")
+        .eq("business_id", businessId)
+        .eq("weekday", isoWeekdayOf(dateIso)),
+      supabase
+        .from("time_off")
+        .select("employee_id, starts_at, ends_at")
+        .eq("business_id", businessId)
+        .lt("starts_at", dayEnd)
+        .gt("ends_at", dayStart),
+      businessWorkWindows(supabase, businessId),
+    ]);
+
+  return staffDayWindows(
+    (employees ?? []) as Array<{ id: string }>,
+    (scheduleRows ?? []) as Parameters<typeof staffDayWindows>[1],
+    (timeOffRows ?? []) as Parameters<typeof staffDayWindows>[2],
+    businessWindows,
+    dayStart,
+    dayEnd,
+  );
 }

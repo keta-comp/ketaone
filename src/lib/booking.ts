@@ -188,16 +188,37 @@ export function windowRangeLabel(windows: WorkWindow[]): string {
 }
 
 /**
- * Sozlamadagi ish vaqti — erkin matn ("8:00 18:00"). Ikki soat topilsa
- * "08:00–18:00" ko'rinishiga keltiramiz, topilmasa matn o'zgarishsiz qoladi.
+ * Xodimlar bo'yicha shu kunning ish oynalari yig'indisi — bron sahifasidagi
+ * «ish vaqti» shundan chiqadi va slotlar ham shu oynalardan hisoblanadi.
+ *
+ * Qoida bir xil bo'lishi shart: aks holda sahifa birinchi bo'yalganda bitta
+ * soniya boshqa raqam ko'rsatadi (sozlamadagi «00:00-00:00» kabi xom matn
+ * o'qilganda). Jadvali bor xodim — jadvali; yo'q xodim — biznes oynasi; butun
+ * kun bo'sh xodim hisobga olinmaydi; xodim bo'lmasa — biznes oynasi.
  */
-export function normalizeWorkingHours(value: string): string {
-  const times = value.match(/\d{1,2}:\d{2}/g) ?? [];
-  if (times.length !== 2) return value.trim();
-  const label = windowRangeLabel([
-    { start: timeToMinutes(times[0]!), end: timeToMinutes(times[1]!) },
-  ]);
-  return label || value.trim();
+export function staffDayWindows(
+  staff: Array<{ id: string }>,
+  scheduleRows: Array<{
+    employee_id: string;
+    start_time: string;
+    end_time: string;
+    break_start: string | null;
+    break_end: string | null;
+  }>,
+  timeOffRows: Array<{ employee_id: string; starts_at: string; ends_at: string }>,
+  businessWindows: WorkWindow[],
+  dayStartIso: string,
+  dayEndIso: string,
+): WorkWindow[] {
+  if (staff.length === 0) return businessWindows;
+  const windows: WorkWindow[] = [];
+  for (const employee of staff) {
+    const offs = timeOffRows.filter((row) => row.employee_id === employee.id);
+    if (offs.length > 0 && isWithinTimeOff(dayStartIso, dayEndIso, offs)) continue;
+    const rows = scheduleRows.filter((row) => row.employee_id === employee.id);
+    windows.push(...(rows.length > 0 ? dayWindows(rows) : businessWindows));
+  }
+  return windows;
 }
 
 /**

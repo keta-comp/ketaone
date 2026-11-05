@@ -8,7 +8,7 @@ import { resolvePresetId } from "./presets";
 import { can, type MemberRole } from "./roles";
 import { requireBusinessId } from "./tenant.server";
 import { canonicalPhone, phoneCore, phoneVariants } from "./phone";
-import { businessWorkWindows } from "./work-hours.server";
+import { bookingDayWindows, businessWorkWindows } from "./work-hours.server";
 import {
   BOOKED_STATUSES,
   BUSINESS_TZ_OFFSET_MINUTES,
@@ -20,9 +20,9 @@ import {
   overlaps,
   pickRelevantAppointment,
   slotInstant,
+  staffDayWindows,
   windowRangeLabel,
   type AppointmentStatus,
-  type WorkWindow,
 } from "./booking";
 
 /**
@@ -47,6 +47,14 @@ async function resolveBusiness(slug: string): Promise<{ id: string; name: string
 /** Slot arithmetic lives in booking.ts — the dashboard form must offer the same instants. */
 const isoWeekday = isoWeekdayOf;
 const localSlotIso = slotInstant;
+
+/**
+ * Biznes soati bo'yicha bugun (Toshkent, UTC+5): ommaviy sahifa birinchi
+ * bo'yalganda kunlik ish oynasini shu kundan oladi.
+ */
+function businessTodayIso(): string {
+  return new Date(Date.now() - BUSINESS_TZ_OFFSET_MINUTES * 60_000).toISOString().slice(0, 10);
+}
 
 type PublicEmployee = { id: string; full_name: string; position: string };
 
@@ -143,7 +151,7 @@ export const getPublicBookingPage = createServerFn({ method: "GET" })
           .order("full_name", { ascending: true }),
         supabaseAdmin
           .from("business_settings")
-          .select("phone, logo_path, working_hours")
+          .select("phone, logo_path")
           .eq("business_id", business.id)
           .maybeSingle(),
         // Klubda xizmat katalogi «Qurilma va stollar» — ommaviy sahifa shu nomni ko'rsatishi uchun soha kerak.
@@ -162,7 +170,9 @@ export const getPublicBookingPage = createServerFn({ method: "GET" })
           (crmConfig?.config as { presetId?: string } | null)?.presetId,
         ),
         phone: settings?.phone ?? "",
-        workingHours: settings?.working_hours ?? "",
+        // Ish vaqti xom sozlama matni emas, slotlar bilan bir xil qoidadan
+        // chiqqan oyna: sahifa yuklanishi davomida raqam o'zgarmaydi.
+        workWindow: windowRangeLabel(await bookingDayWindows(supabaseAdmin, business.id, businessTodayIso())),
         logoUrl: settings?.logo_path ? await signedDownloadUrl("branding", settings.logo_path, 3600) : "",
         services: services ?? [],
         employees: ((employees ?? []) as Array<{ id: string; full_name: string; position: string | null }>).map(
@@ -224,10 +234,18 @@ export const getPublicSlots = createServerFn({ method: "GET" })
     const slots: Array<{ starts_at: string; ends_at: string; employee_id: string; employee_name: string }> = [];
     // Sahifadagi ish vaqti shu oynalardan chiqadi: slotlar hisoblanmaydigan
     // vaqtni yozib qo'ymaslik uchun (mijoz 18:00 deyilgan joyda 19:30 ko'radi).
-    const usedWindows: WorkWindow[] = [];
+    // Bitta qoida (staffDayWindows) sahifaning birinchi bo'yalishida ham
+    // ishlatiladi — shuning uchun raqam keyin o'zgarmaydi.
+    const usedWindows = staffDayWindows(
+      scoped,
+      (scheduleRows ?? []) as Parameters<typeof staffDayWindows>[1],
+      (timeOffRows ?? []) as Parameters<typeof staffDayWindows>[2],
+      workWindows,
+      localSlotIso(data.date, 0),
+      dayEndIso,
+    );
     if (scoped.length === 0) {
       // Business without staff (or none capable): offer default-window slots, unassigned.
-      usedWindows.push(...workWindows);
       const bookedUnassigned = (appointmentRows ?? []).filter(
         (row) =>
           !row.employee_id &&
@@ -258,7 +276,6 @@ export const getPublicSlots = createServerFn({ method: "GET" })
       const employeeSchedule = (scheduleRows ?? []).filter((row) => row.employee_id === employee.id);
       // Jadval sozlanmagan xodim — biznesning ish vaqti (sozlama yoki preset).
       const windows = employeeSchedule.length > 0 ? dayWindows(employeeSchedule) : workWindows;
-      usedWindows.push(...windows);
 
       for (const win of windows) {
         for (let minutes = win.start; minutes + service.duration_minutes <= win.end; minutes += 30) {

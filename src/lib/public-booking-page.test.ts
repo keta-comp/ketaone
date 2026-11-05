@@ -38,8 +38,20 @@ describe("ommaviy qabul sahifasi (mobil screenshot audit)", () => {
 
   test("ish vaqti slot oynasidan, ogohlantirish esa faol xodimlar sonidan", () => {
     const route = source(ROUTE);
-    expect(route).toContain("slots.data?.workWindow || normalizeWorkingHours(workingHours)");
+    expect(route).toContain("slots.data?.workWindow || workWindow");
+    // Birinchi bo'yalishda xom sozlama matni ko'rsatilmaydi: «00:00-00:00»
+    // kabi yozuv bir soniyaga chetlanib, keyin to'g'ri raqamga qaytardi.
+    expect(route).not.toContain("normalizeWorkingHours");
     expect(source(LINK_CARD)).toContain("link.data.activeStaff === 0");
+  });
+
+  test("sahifa ish vaqti slotlar bilan bir xil qoidadan chiqadi", () => {
+    const fns = source("src/lib/public-booking.functions.ts");
+    // Ikkalasi ham staffDayWindows'ga borib taqaladi: sahifa ochilgandagi raqam
+    // bilan slotlar hisoblangan oyna zid qolmaydi.
+    expect(fns).toContain("bookingDayWindows(supabaseAdmin, business.id, businessTodayIso())");
+    expect(fns).toContain("staffDayWindows(");
+    expect(source("src/lib/work-hours.server.ts")).toContain("staffDayWindows(");
   });
 
   test("sozlamadagi ish vaqti slot manbasiga ulangan", () => {

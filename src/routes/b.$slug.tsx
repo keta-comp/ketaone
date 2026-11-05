@@ -12,7 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { LanguageSwitcher } from "@/components/app/LanguageSwitcher";
 import { depositFor } from "@/lib/deposit";
-import { APPOINTMENT_STATUS_LABELS, normalizeWorkingHours, type AppointmentStatus } from "@/lib/booking";
+import { APPOINTMENT_STATUS_LABELS, type AppointmentStatus } from "@/lib/booking";
 import {
   createPublicBooking,
   getPublicBookingMeta,
@@ -150,12 +150,13 @@ function PublicBookingPage() {
     );
   }
 
-  const { businessName, services, employees, phone, logoUrl, workingHours, presetId } = page.data;
+  const { businessName, services, employees, phone, logoUrl, workWindow, presetId } = page.data;
   // Klubning katalogi — qurilma va stollar; ommaviy sahifa ham shu nom bilan yuritadi.
   const serviceTerm = serviceTermsForPreset(presetId);
-  // Ish vaqti slotlar hisoblangan oynadan olinadi: sozlamadagi matn erkin yozilgan
-  // va haqiqiy bandlik bilan zid keladi. Jadval bo'lmasa eski matn qoladi.
-  const hoursLabel = slots.data?.workWindow || normalizeWorkingHours(workingHours);
+  // Ish vaqti slotlar hisoblangan oynadan olinadi. Tanlangan kun bo'yicha aniq
+  // oyna kelguncha server ham shu qoidadan yozgan `workWindow` turadi — shuning
+  // uchun sahifa ochilishida raqam bir soniyaga boshqasiga o'zgarmaydi.
+  const hoursLabel = slots.data?.workWindow || workWindow;
   // Telefon sozlamada "901234567" deb yozilgan bo'lsa ham raqam to'liq teriladi.
   const dialHref = phone ? `tel:${canonicalPhone(phone).replace(/[^\d+]/g, "")}` : "";
 

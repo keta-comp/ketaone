@@ -158,3 +158,12 @@
 - [x] Tekshiruv: 512 test / 44 fayl, `tsc --noEmit` toza, `vite build` muvaffaqiyatli; lokal brauzerda uz/ru/kaa ko'rinishi, forma ochilishi, animatsiya klasslari va gorizontal oqmaslik tekshirildi.
 - [ ] Neon'ga `platform_feedback` DDL'ini qo'llash (egasining ruxsati kutilmoqda): `node scripts/neon-apply.mjs --file=supabase/migrations/20261105200000_platform_feedback.sql`
 - [ ] Deploy + jonli tekshiruv: landing ko'rinishi, murojaat yuborish va u `/super-admin/feedback`da ko'rinishi
+
+## 2026-11-06 — Bron sahifasi ish vaqtini bir soniyaga «00:00-00:00» qilib tashlamasin
+- [x] Sabab: sahifa ochilganda ish vaqti `business_settings.working_hours` xom matnidan olinardi (`normalizeWorkingHours`), slotlar esa boshqa qoidadan — xodim jadvali/biznes oynasidan. «00:00-00:00» yozuvi ikki soat teng bo'lgani uchun yorliqqa aylana olmas edi va o'zi chiqib qolardi; ma'lumot kelgach raqam «09:00–18:00»ga (yoki «00:00–24:00»ga) o'zgardi.
+- [x] Yechim: qoida bitta faylga — `booking.ts::staffDayWindows(staff, scheduleRows, timeOffRows, businessWindows, dayStart, dayEnd)`. Uni endi ikki joy chaqiradi: `getPublicSlots` (`usedWindows`) va yangi `work-hours.server.ts::bookingDayWindows()` — ommaviy sahifaning GET javobiga `workWindow` yozuvi shundan qo'shildi.
+- [x] Sahifa (`b.$slug.tsx`) yorlig'i: `slots.data?.workWindow || workWindow` — zaxira ham slotlar bilan bir xil manbadan, xom matn yo'q. `normalizeWorkingHours` butunlay o'chirildi (hech qayerda chaqirilmaydi), `getPublicBookingPage` endi `working_hours` maydonini ham o'qimaydi.
+- [x] «Bu o'zgargani yo'q»ning sababi: xodimning o'z `work_schedules` qatori sozlamadan ustun (shu qoida oldin ham yozilgan). Egasi «Ish vaqti»ni 00:00-00:00 qilsa-da, ustasi jadvali 09:00–18:00 bo'lsa — sahifada 09:00–18:00 qoladi; o'zgarishi uchun Xodimlar → ish grafigi tozalanishi kerak.
+- [x] Testlar: `booking.test.ts`da `staffDayWindows` uchun 3 ta sinov (jadval/biznes oynasi ustunligi, butun kun bo'sh xodim hisobga olinmasligi, xodim bo'lmasa biznes oynasi), `public-booking-page.test.ts`da ikki manba bir qoidaga borib taqalishi va xom matn qaytmasligi qattiq bog'landi.
+- [x] Tekshiruv: 515 test / 44 fayl, `tsc --noEmit` toza, `vite build` muvaffaqiyatli.
+- [ ] Jonli tekshiruv: `/b/b58f9b67663e419d` (sozlamasi 00:00-00:00) va Qurilish biznesida sahifani bir necha marta refresh qilib, yorliq biror lahzada «00:00-00:00» bo'lib ko'rinmasligi

@@ -13,10 +13,10 @@ import {
   fromLocalInputValue,
   isWithinTimeOff,
   minutesToClock,
-  normalizeWorkingHours,
   overlaps,
   parseWorkingHours,
   pickRelevantAppointment,
+  staffDayWindows,
   timeToMinutes,
   toLocalInputValue,
   windowRangeLabel,
@@ -253,6 +253,17 @@ describe("working-hours helpers", () => {
 });
 
 describe("ish vaqti yozuvi (audit #1)", () => {
+  // 2026-11-06 kunining Toshkentdagi chegarasi (UTC+5).
+  const DAY_START = "2026-11-05T19:00:00Z";
+  const DAY_END = "2026-11-06T19:00:00Z";
+  const schedule = (id: string, start: string, end: string) => ({
+    employee_id: id,
+    start_time: start,
+    end_time: end,
+    break_start: null,
+    break_end: null,
+  });
+
   test("minutesToClock pads the hour and clamps to one day", () => {
     expect(minutesToClock(0)).toBe("00:00");
     expect(minutesToClock(8 * 60 + 5)).toBe("08:05");
@@ -271,12 +282,40 @@ describe("ish vaqti yozuvi (audit #1)", () => {
     expect(windowRangeLabel([{ start: 600, end: 600 }])).toBe("");
   });
 
-  test("normalizeWorkingHours keeps free text it cannot read", () => {
-    expect(normalizeWorkingHours("8:00 18:00")).toBe("08:00–18:00");
-    expect(normalizeWorkingHours("Du 9:00 — Pt 18:30")).toBe("09:00–18:30");
-    expect(normalizeWorkingHours("  ertalabdan kechgacha  ")).toBe("ertalabdan kechgacha");
-    expect(normalizeWorkingHours("9:00 va 13:00 va 18:00")).toBe("9:00 va 13:00 va 18:00");
-    expect(normalizeWorkingHours("18:00 09:00")).toBe("18:00 09:00");
+  test("staffDayWindows: jadvali bor xodim — jadvali, yo'q xodim — biznes oynasi", () => {
+    const windows = staffDayWindows(
+      [{ id: "a" }, { id: "b" }],
+      [schedule("a", "10:00", "14:00")],
+      [],
+      [{ start: 540, end: 1080 }],
+      DAY_START,
+      DAY_END,
+    );
+    expect(windows).toEqual([
+      { start: 600, end: 840 },
+      { start: 540, end: 1080 },
+    ]);
+    expect(windowRangeLabel(windows)).toBe("09:00–18:00");
+  });
+
+  test("staffDayWindows: butun kun bo'sh xodim oynaga kirmaydi", () => {
+    const windows = staffDayWindows(
+      [{ id: "a" }, { id: "b" }],
+      [schedule("a", "10:00", "14:00")],
+      [{ employee_id: "b", starts_at: "2026-11-05T20:00:00Z", ends_at: "2026-11-06T18:00:00Z" }],
+      [{ start: 540, end: 1080 }],
+      DAY_START,
+      DAY_END,
+    );
+    expect(windows).toEqual([{ start: 600, end: 840 }]);
+  });
+
+  test("staffDayWindows: xodim bo'lmasa — biznes oynasi", () => {
+    // Sozlamadagi «00:00-00:00» sutka boyi ochiq degani: sahifa xom matnni emas,
+    // shu oynadan chiqqan yozuvni ko'rsatadi.
+    const allDay = parseWorkingHours("00:00-00:00");
+    expect(staffDayWindows([], [], [], allDay, DAY_START, DAY_END)).toEqual(allDay);
+    expect(windowRangeLabel(staffDayWindows([], [], [], allDay, DAY_START, DAY_END))).toBe("00:00–24:00");
   });
 
   test("parseWorkingHours: sozlanadagi matn ish oynasiga aylanadi", () => {
