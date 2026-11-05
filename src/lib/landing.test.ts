@@ -1,5 +1,5 @@
 // @ts-nocheck
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 
 import { describe, expect, test } from "bun:test";
 
@@ -127,10 +127,40 @@ describe("landing animatsiyalari — qora/oq/metall va hormatli harakat", () => 
     expect(css).toContain("prefers-reduced-motion");
   });
 
-  test("demo ekranda haqiqiy mijoz ma'lumoti yo'q", () => {
+  test("hero'dagi haqiqiy skrinshot: fayl joyida va proporsiya saqlanadi", () => {
     const preview = source(DASHBOARD_PREVIEW);
-    expect(preview).toContain("Demo — KetaOne ish ekrani");
-    expect(preview).not.toMatch(/nursultansayyora|@gmail|@mail\.ru/i);
+    expect(preview).toContain('src="/Dashboard.png"');
+    expect(existsSync("public/Dashboard.png")).toBe(true);
+    // Cho'zilishning yagona oldini olish yo'li: rasm faqat kenglik bilan o'lchanadi.
+    expect(preview).toContain("width={1672}");
+    expect(preview).toContain("height={941}");
+    expect(preview).toContain("h-auto w-full");
+    expect(preview).not.toMatch(/className="[^"]*\bh-\d+/);
+    expect(preview).not.toContain("object-fill");
+    // Ramka va perspektiva CSS'da tariflangan — JSX'da soya yo'q.
+    const css = source("src/styles.css");
+    for (const name of ["landing-frame", "landing-tilt", "landing-tilted"]) {
+      expect(css).toContain(`@utility ${name}`);
+    }
+    expect(css).toContain("perspective: 1200px");
+  });
+
+  test("demo ekranda haqiqiy mijoz ma'lumoti yo'q va soxta maket qaytmaydi", () => {
+    const preview = source(DASHBOARD_PREVIEW);
+    expect(preview).not.toMatch(/nursultansayyora|@gmail|@mail\.ru|\+998/i);
+    expect(preview).not.toContain("KPIS");
+    expect(preview).not.toContain("DONUT_CIRCUMFERENCE");
+  });
+
+  test("skrinshotdagi hisob manzili qoplanadi — fayl emas, qatlam yashiradi", () => {
+    const preview = source(DASHBOARD_PREVIEW);
+    // Dashboard.png'ning o'ng ustida eganing emaili turadi; fayl o'zgarmaydi,
+    // landing'da esa fon rangidagi qatlam uni berkitadi.
+    expect(preview).toContain('aria-hidden');
+    expect(preview).toContain("bg-[#f8f8f9]");
+    expect(preview).toContain('left: "76.7%"');
+    expect(preview).toContain('width: "13.4%"');
+    expect(preview).toContain('height: "2.76%"');
   });
 });
 

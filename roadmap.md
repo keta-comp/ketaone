@@ -169,3 +169,11 @@
 - [x] Testlar: `booking.test.ts`da `staffDayWindows` uchun 3 ta sinov (jadval/biznes oynasi ustunligi, butun kun bo'sh xodim hisobga olinmasligi, xodim bo'lmasa biznes oynasi), `public-booking-page.test.ts`da ikki manba bir qoidaga borib taqalishi va xom matn qaytmasligi qattiq bog'landi.
 - [x] Tekshiruv: 515 test / 44 fayl, `tsc --noEmit` toza, `vite build` muvaffaqiyatli.
 - [x] Jonli tekshiruv (`/b/b58f9b67663e419d`, sozlamasi 00:00-00:00): MutationObserver yorliqqa o'rnatilib sana 2026-11-20 ga o'zgartirildi (slotlar qayta so'raladi) — o'zgarishlar ro'yxati bo'sh, yorliq bo'yi «00:00–24:00», slotlar 00:00 dan boshlandi. Eski kodda ayni shu paytda «00:00-00:00» ko'rinardi.
+
+## 2026-11-06 — Hero'dagi ish ekrani endi haqiqiy skrinshot (email qoplangan)
+- [x] Talab: qiyshaytirilgan kod bilan qurilgan maket o'rniga `public/Dashboard.png` — o'ng tomonda, biroz 3D perspektivada, ichki interfeys/matn/raqam o'zgarmagan, proporsiya saqlangan, metallik chegara + yumshoq soya, mobilga moslashuvchan.
+- [x] `dashboard-preview.tsx` maketi (menyu, KPI, sparkline, donut) o'chirildi; rasm `width={1672} height={941}` + `h-auto w-full` — lokal o'lchovda nisbat 1.7775 vs 1.7768, ya'ni cho'zilish yo'q.
+- [x] `src/styles.css`: `landing-frame` (1px oklch(0.72 0 0 / 55%) chegara + 4 qatlam yumshoq soya), `landing-tilt` (`perspective: 1200px`), `landing-tilted` (`rotateY(-9deg) rotateX(2deg)`, hover'da tekislanadi, ≤640px da −4deg, `prefers-reduced-motion`da transition o'chadi).
+- [x] Xafsizlik: skrinshotning o'ng ustida eganing haqiqiy email manzili bor — ommaviy landing'da qolmasligi uchun rasm ustiga fon rangidagi (#f8f8f9) qatlam qoplandi. Qatlam rasmning 76.7%/2.55%, 13.4%×2.76% qismiga to'g'ri keladi (piksel tahlili: matn chegarasi x 1289..1500, y 29..44), faylning o'ziga tegilmadi.
+- [x] Hajm: PNG lossless qayta siqildi — 1 524 122 → 1 226 798 bayt (−19,5%); dekodlangan xom pikselleri asl fayl bilan bir xil ekanligi dastur bilan solishtirib tekshirildi.
+- [x] Testlar: `landing.test.ts` endi rasm faylining mavjudligi, proporsiya berilishi, ramka/perspektiva klasslari CSS'da borligi, maket qaytmasligi va email qatlamining geometriyasini tekshiradi. 517 test / 44 fayl, `tsc --noEmit` toza, `vite build` muvaffaqiyatli.

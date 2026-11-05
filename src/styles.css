@@ -273,6 +273,45 @@
 }
 
 /*
+ * Hero'dagi haqiqiy ish ekrani ramkasi — nozik metallik chegara va yumshoq soya.
+ * Skrinshotning ichiga tegilmaydi: bu faqat tashqi ramka.
+ */
+@utility landing-frame {
+  border: 1px solid oklch(0.72 0 0 / 55%);
+  border-radius: var(--radius-2xl);
+  background-image: linear-gradient(145deg, oklch(0.99 0 0), oklch(0.9 0 0) 45%, oklch(0.97 0 0));
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 85%),
+    0 2px 6px oklch(0.2 0 0 / 8%),
+    0 24px 50px -24px oklch(0.2 0 0 / 40%),
+    0 50px 90px -50px oklch(0.2 0 0 / 30%);
+}
+
+/*
+ * Yengil 3D perspektiva. Mobil ekranda burilish kamayadi — kichik engada rasm
+ * to'liq ko'rinishi kerak, qiyshayish esa uni chekkadan chiqaradi.
+ */
+@utility landing-tilt {
+  perspective: 1200px;
+}
+
+@utility landing-tilted {
+  transform: rotateY(-9deg) rotateX(2deg);
+  transform-origin: 60% 40%;
+  transition: transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
+  &:hover {
+    transform: rotateY(-3deg) rotateX(1deg);
+  }
+}
+
+@media (max-width: 640px) {
+  .landing-tilted,
+  .landing-tilted:hover {
+    transform: rotateY(-4deg) rotateX(1deg);
+  }
+}
+
+/*
  * Landing animatsiyalari — qora/oq/metall palitra uchun silliq kirish.
  * Hammasi `prefers-reduced-motion` bilan o'chiriladi: harakatni so'ramagan
  * foydalanuvchiga kontent darhol ko'rinadi.
@@ -339,5 +378,9 @@
   .landing-draw,
   .landing-sheen::after {
     animation: none;
+  }
+
+  .landing-tilted {
+    transition: none;
   }
 }

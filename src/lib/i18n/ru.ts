@@ -394,6 +394,7 @@ const table: Record<string, string> = {
   "Keldi": "Прибыл",
   "Kelishildi": "Согласовано",
   "Kelmadi": "Не пришел",
+  "KetaOne ish ekrani — umumiy ko‘rinish": "Рабочий стол KetaOne — экран общего обзора",
   "Keyingi qadam": "Следующий шаг",
   "Keyingi qadamni yozib qo‘ying — hech narsa esdan chiqmaydi.": "Запишите следующий шаг — ничего не забудется.",
   "Keyinroq AI bilan CRMni moslash": "Позже адаптировать CRM с AI",
