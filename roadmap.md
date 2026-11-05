@@ -78,17 +78,17 @@
 - [x] Tarif qulfi to‘siq emas: `VITE_BILLING_ENFORCED` production’da yo‘q ⇒ `hasFeature(…, "ai_assistant")` hamma ish joyida `true`
 - [ ] Jonli sinov: «AI yordamchi» savolga ma‘lumotli javob beradi va «AI CRM sozlash» chati ishlashi egasi tomonidan tekshiriladi
 
-## 2026-11-05 — Google akkaunt bilan kirish (Neon Auth'ning o'z ijtimoiy oqimi)
-- [x] Arxitektura: brauzer Google Identity Services'dan ID token oladi, uni server funksiyamizga beradi, tekshiruvni NEON AUTH'NING O'ZI qiladi (`/sign-in/social` + `idToken`: JWKS imzosi, issuvchi, `aud` = Neon konsolidagi Client ID, nonce). Code+PKCE oqimi ataylab tanlanmadi — Better Auth `redirect_uri`'ni auth xizmatining domenida quradi va sessiya cookie'si ham o'sha domenda qoladi, bizning server esa faqat `keta.one` cookie'sini ko'radi
-- [x] Sirlar: bizning muhitimizda faqat OMMAVIY `GOOGLE_CLIENT_ID` bor; Client Secret faqat Neon Auth konsolida — kodda, bazada va logda umuman uchramaydi
-- [x] Tenant avtomatik ochiladi: yangi email uchun foydalanuvchini Neon Auth yaratadi, `neon_auth."user"` INSERT triggeri (`handle_new_user`) biznesni — tenant — aynan parol oqimidagidek ochadi
-- [x] Dublikat biznes yo'q: tasdiqlangan mavjud email Better Auth'ning `link-account` qatoriga tushadi (Google `email_verified: true` — ishonchli manba), ya'ni hisob bog'lanadi, yangisi ochilmaydi
-- [x] Sessiya/redirect mexanizmi yangilanmadi: qaytgan cookie avvalgi `persist()` orqali `keta_session` bo'ladi, sahifa esa `?redirect=` yoki `/dashboard` ga o'tadi
-- [x] Eski parol yo'liga tegilmadi: `/sign-up/email`, `/sign-in/email`, `upstreamMessage` matnlari o'zgarmadi — Google xabalari alohida `googleErrorMessage` ichida
-- [x] Kalitsiz holatda yo'q: `GOOGLE_CLIENT_ID` bo'lmasa `getAuthProviders` → `google: false`, `/auth` sahifasida tugma ko'rinmaydi; parol bilan kirish avvalgidek ishlaydi
-- [x] Birinchi variant (o'z PKCE oqimimiz + `public.google_identities` jadvali + `/api/auth/google/*`) to'liq o'chirildi: kod, migratsiya, sxema va route'lardan qoldiq yo'q
-- [x] Tekshiruv: 455 test / 42 fayl o'tdi (`src/lib/google-auth.test.ts` — 12 ta), `tsc --noEmit` toza, `vite build` muvaffaqiyatli
-- [ ] Google Cloud Console: «Authorized JavaScript origins» ro'yxatiga `https://www.keta.one` (va lokal sinov uchun `http://localhost:8080`) qo'shiladi — redirect URI'lar kerak emas
-- [ ] Neon Auth: shu Client ID/Secret bilan Google provider sozlangan, `keta.one` trusted domain'lar ro'yxatida
-- [ ] Vercel: bitta env — `GOOGLE_CLIENT_ID` (Secret, Production) + redeploy
-- [ ] Cheklov (keyingi ish): faqat Google bilan ochilgan hisobda parol yo'q — Telegram bot ichidagi kirish (`authenticateWithoutSession`) email+parol so'raydi; «parol o'rnatish» qadami qo'shilmaguncha bunday akkaunt botga kira olmaydi
+## 2026-11-05 — Google akkaunt bilan kirish: o'z code+PKCE oqimimizga qaytildi
+- [x] Sabab: Neon Auth (hosted Better Auth) ID token'ni umuman qabul qilmaydi — production logida `/sign-in/social` javobi `status 200`, `keys: ['url','redirect']`, ya'ni server bizga token'ni tekshirmasdan authorize URL qaytardi. Uning Google oqimi faqat brauzer sakraydigan redirect; `redirect_uri` va sessiya cookie'si esa Better Auth'ning `baseURL`'ida — ya'ni Neon'ning o'z domenida — quriladi (kod darili: `better-auth/dist/utils/url.mjs`, `context/helpers.mjs`; `x-forwarded-host` faqat `advanced.trustedProxyHeaders: true` bo'lsa o'qiladi, bizda unga kirish yo'q). Demak proxy orqali ham `keta.one` domenida birinchi tomonlama sessiya cookie'si olinmaydi.
+- [x] Arxitektura (qaytarildi): brauzer `/api/auth/google/start` → Google (code + PKCE + state + nonce) → `/api/auth/google/callback`. ID token'ni o'zimiz tekshiramiz (JWKS, `iss`, `aud`, `nonce`, `email_verified: true`), hisobni esa MAVJUD parol oqimi orqali ochamiz: `/sign-up/email` — mashina paroli bilan, so'ng `/sign-in/email` orqali `keta_session`.
+- [x] Sirlar: `GOOGLE_CLIENT_ID` + `GOOGLE_CLIENT_SECRET` (Vercel Secret). Uchinchi env talab qilinmaydi — `google_identities.auth_secret` AES-256-GCM kaliti client secret'dan HKDF bilan chiqariladi. DIQQAT: client secret almashtirilsa eski mashina parollari ochilmaydi, ya'ni o'sha Google hisoblar bilan qayta kirib bo'lmaydi.
+- [x] Tenant avtomatik ochiladi: `neon_auth."user"` INSERT triggeri (`handle_new_user`) biznesni aynan parol orqali ro'yxatdan o'tgandek ochadi.
+- [x] Dublikat yo'q: `public.google_identities` (`google_sub` PK, `user_id` va `lower(email)` unique) + band email tekshiruvi — email bazada bo'lsa ikkinchi hisob OCHILMAYDI, mijozga «parolingiz bilan kiring» deyiladi.
+- [x] Eski foydalanuvchilarga ta'siri nol: `/sign-up/email`, `/sign-in/email`, `upstreamMessage` va parol orqali kirish o'zgarmadi; Google tugmasi kalitlar sozlanmagan holatda umuman ko'rinmaydi (`getAuthProviders` → `google: false`).
+- [x] ID-token qatlami o'chirildi: `google-gsi.ts`, `GoogleSignInButton.tsx`, `google-auth.test.ts`, `signInWithGoogleIdToken`, `googleClientId`.
+- [x] Tekshiruv: 459 test / 42 fayl o'tdi, `tsc --noEmit` toza, `vite build` muvaffaqiyatli
+- [ ] Google Cloud Console: «Authorized redirect URI» → `https://www.keta.one/api/auth/google/callback` (lokal sinov uchun `http://localhost:8080/api/auth/google/callback`); JavaScript origin'lari esa GSI uchun kerak edi — endi shart emas
+- [ ] Google Cloud Console: OAuth client secret yaratiladi yoki ko'chiriladi
+- [ ] Vercel: `GOOGLE_CLIENT_SECRET` (Secret, Production) + redeploy (`GOOGLE_CLIENT_ID` allaqachon qo'yilgan)
+- [ ] Neon SQL: `supabase/migrations/20261105150000_google_identities.sql` (idempotent — jadval bo'lsa «skipping» deydi)
+- [ ] Cheklov (keyingi ish): faqat Google bilan ochilgan hisobda inson biladigan parol yo'q — Telegram bot ichidagi kirish (`authenticateWithoutSession`) email+parol so'raydi; «parol o'rnatish» qadami qo'shilmaguncha bunday akkaunt botga kira olmaydi

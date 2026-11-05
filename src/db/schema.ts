@@ -1630,3 +1630,22 @@ export const user = neonAuth.table("user", {
   banExpires: timestamp("banExpires", { withTimezone: true, mode: "string" }),
 });
 export const userInNeonAuth = user;
+
+export const googleIdentities = pgTable("google_identities", {
+	googleSub: text("google_sub").primaryKey().notNull(),
+	userId: uuid("user_id").notNull(),
+	email: text().notNull(),
+	authSecret: text("auth_secret").notNull(),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	lastLoginAt: timestamp("last_login_at", { withTimezone: true, mode: 'string' }),
+}, (table) => [
+	primaryKey({ columns: [table.googleSub], name: "google_identities_pkey"}),
+	foreignKey({
+			columns: [table.userId],
+			foreignColumns: [user.id],
+			name: "google_identities_user_id_fkey"
+		}),
+	uniqueIndex("google_identities_email_idx").using("btree", sql`lower(email)`),
+	uniqueIndex("google_identities_user_idx").using("btree", table.userId.asc().nullsLast()),
+	check("google_identities_google_sub_check", sql`char_length(google_sub) >= 1 AND char_length(google_sub) <= 255`),
+]);

@@ -118,6 +118,15 @@ function upstreamMessage(body: unknown, fallback: string): string {
 }
 
 export async function signUpWithPassword(input: { email: string; password: string; name: string }) {
+  const { userId, cookie } = await createSessionBySignUp(input);
+  persist(cookie);
+  return { userId };
+}
+
+/** Ro'yxatdan o'tish + sessiya cookie qiymati (saqlamasdan). */
+export async function createSessionBySignUp(
+  input: { email: string; password: string; name: string },
+): Promise<{ userId: string; cookie: string }> {
   const response = await authFetch("/sign-up/email", {
     method: "POST",
     body: { email: input.email, password: input.password, name: input.name },
@@ -125,8 +134,7 @@ export async function signUpWithPassword(input: { email: string; password: strin
   if (response.status >= 400 || !response.cookie) {
     throw new Error(upstreamMessage(response.body, "Ro'yxatdan o'tish amalga oshmadi."));
   }
-  persist(response.cookie);
-  return { userId: upstreamUserId(response.body) };
+  return { userId: upstreamUserId(response.body), cookie: response.cookie };
 }
 
 async function verifyPassword(input: { email: string; password: string }): Promise<{ userId: string; cookie: string }> {
@@ -148,84 +156,25 @@ export async function signInWithPassword(input: { email: string; password: strin
 }
 
 /**
- * Google bilan kirish — Neon Auth'ning (Better Auth) o'z ijtimoiy oqimi.
+ * Sessiya cookie'sini qiymat bilan qaytaradi, saqlamaydi.
  *
- * Brauzer Google Identity Services orqali ID token oladi va uni bizga beradi;
- * token'ni tekshirishni NEON AUTH'NING O'ZI qiladi (JWKS imzosi, issuvchi,
- * `aud` = Neon sozlamasidagi Client ID va nonce). Shuning uchun client secret
- * bizning muhitimizda umuman saqlanmaydi — bu fayldagi yagona Google qiymati
- * ommaviy Client ID.
- *
- * Hisob ochish/bog'lash ham Neon Auth'da: yangi email uchun foydalanuvchi
- * yaratiladi (`neon_auth."user"` triggeri biznesni — tenant — avtomatik ochadi),
- * tasdiqlangan mavjud email esa o'zining MAVJUD hisobiga bog'lanadi, ya'ni
- * ikkinchi biznes paydo bo'lmaydi. Sessiya cookie'si esa parol oqimidagi bilan
- * bir xil funksiya (`persist`) orqali yoziladi — yangi mexanizm yo'q.
+ * Brauzer sakraydigan oqimlarda (Google) javobni biz o'z Response'imizda
+ * yig'amiz: `setCookie` h3 event kontekstiga tayanadi, route handler qaytargan
+ * Response esa uni avtomatik olib qolishiga kafolat yo'q. Shuning uchun bu
+ * funksiya faqat qiymatni beradi — yozish mas'uliyati chaqiruvchida.
  */
-export function googleClientId(): string | null {
-  const value = (process.env["GOOGLE_CLIENT_ID"] ?? "").trim();
-  return value ? value : null;
+export async function resolveSessionByPassword(input: {
+  email: string;
+  password: string;
+}): Promise<{ userId: string; cookie: string }> {
+  return verifyPassword(input);
 }
 
-/** Ijtimoiy oqim xatolari: parol yo'lining xabarlari bilan adashmaslik uchun alohida. */
-function googleErrorMessage(body: unknown): string {
-  const message = (body as { message?: unknown } | null)?.message;
-  const raw = typeof message === "string" ? message : "";
-  if (/invalid origin/i.test(raw)) return upstreamMessage(body, "");
-  if (/provider not found|not supported/i.test(raw))
-    return "Google bilan kirish server tomonida sozlanmagan — keta.comp.dev@gmail.com manziliga yozing.";
-  // Bog'lash kiliti: eski (parol bilan ochilgan) hisobda email tasdiqlanmagan bo'lsa,
-  // Neon Auth Google'ni unga bog'lashdan rad etadi. Bu — holat, xato emas.
-  // Matnda «different emails» ham bor, shuning uchun bu tarmoq `/email/`dan oldin keladi.
-  if (/not linked|already linked|linking not allowed|unable to create account/i.test(raw))
-    return "Bu email KetaOne'da parol bilan ochilgan va Google hisobiga bog'lanmagan — parolingiz bilan kiring. Google tugmasi yangi akkauntlar uchun.";
-  if (/invalid|expired/i.test(raw))
-    return "Google tokeni qabul qilinmadi — sahifani yangilab, qayta urinib ko'ring.";
-  if (/user info/i.test(raw))
-    return "Google profilingizdan ma'lumot olinmadi — qayta urinib ko'ring.";
-  if (/email/i.test(raw)) return "Google hisobingizdagi email qabul qilinmadi — parol bilan kiring.";
-  return "Google bilan kirish tugamadi — qayta urinib ko'ring yoki parol bilan kiring.";
-}
+/** Sessiya cookie'sining nomi va to'liq `Set-Cookie` qatori. */
+export const SESSION_COOKIE_NAME = COOKIE;
 
-/**
- * Authorize URL'dan faqat `redirect_uri` ni oladi — ya'ni Neon Auth qaysi
- * manzilga qaytishni kutmoqda. `state` va boshqa parametrlar logga chiqmaydi.
- */
-function upstreamRedirectUri(url: unknown): string | null {
-  if (typeof url !== "string") return null;
-  try {
-    return new URL(url).searchParams.get("redirect_uri");
-  } catch {
-    return null;
-  }
-}
-
-export async function signInWithGoogleIdToken(input: { token: string; nonce: string }) {
-  const response = await authFetch("/sign-in/social", {
-    method: "POST",
-    body: {
-      provider: "google",
-      idToken: { token: input.token, nonce: input.nonce },
-    },
-  });
-  const userId = upstreamUserId(response.body);
-  // Cookie kelmasa oqim tugamagan (masalan server id_token tarmog'ini yoqmagan:
-  // Better Auth shunchaki authorize URL qaytaradi) — xato haqida xabar beramiz.
-  if (response.status >= 400 || !response.cookie || !userId) {
-    // Sababni topish uchun xizmat javobining sirli bo'lmagan qismi logga yoziladi.
-    // Token, nonce va sessiya cookie'si MATN KO'RINISHIDA yozilmaydi.
-    const body = (response.body ?? {}) as Record<string, unknown>;
-    console.error("[google] /sign-in/social rad etdi", {
-      status: response.status,
-      message: typeof body["message"] === "string" ? body["message"] : null,
-      code: typeof body["code"] === "string" ? body["code"] : null,
-      keys: Object.keys(body),
-      redirectUri: upstreamRedirectUri(body["url"]),
-    });
-    throw new Error(googleErrorMessage(response.body));
-  }
-  persist(response.cookie);
-  return { userId };
+export function sessionCookieHeader(value: string, secure: boolean): string {
+  return `${COOKIE}=${value}; Path=/; Max-Age=${MAX_AGE}; HttpOnly; SameSite=Lax${secure ? "; Secure" : ""}`;
 }
 
 /**
