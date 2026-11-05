@@ -70,3 +70,4 @@
 - [x] Testlar: `minutesToClock`/`windowRangeLabel`/`normalizeWorkingHours` + `booking-lead-time.test.ts`; 438 test o‘tdi
 - [ ] Neon SQL: `booking_lead_minutes` ustunini egasi qo‘lda qo‘yadi (default 0 — hech bir biznesning oynasi o‘zgarmaydi)
 - [ ] Jonli sinov: real havola bo‘yicha mobil ekran (iPhone/Instagram ichida) qayta tekshiriladi
+- [ ] Yangi topilgan (bu to‘plamga kirmaydi): yopiq yoki noto‘g‘ri havolada sahifa «Yuklanmoqda…» da qolib ketadi — `getPublicBookingPage` xatosi mijozga ko‘rsatilmaydi (deploy oldin ham shunday edi, regressiya emas)
