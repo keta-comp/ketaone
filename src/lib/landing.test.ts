@@ -212,5 +212,10 @@ describe("yangi matnlar 3 lüğatda ham bor", () => {
     // Ega tuzatgani: «shashtarashxana» emas, «shashtarezxana».
     expect(kaa["Go'zallik salonlari va sartaroshxonalar"]).toBe("Gózzallıq salonları hám shashtarezxanalar");
     expect(JSON.stringify(kaa)).not.toContain("shashtarashxana");
+    // Ega tuzatgani: «alıwshılar» emas, «klientler».
+    expect(JSON.stringify(kaa)).not.toMatch(/alıwsh|Alıwsh/i);
+    expect(kaa["Mijozlar, savdo, qabul, ombor, xodimlar, moliya va hisobotlar — barchasi KetaOne'da. Har qanday xizmat ko'rsatish biznesi uchun zamonaviy CRM."]).toContain(
+      "Klientler, sawda",
+    );
   });
 });
