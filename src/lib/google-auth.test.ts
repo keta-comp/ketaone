@@ -104,6 +104,26 @@ describe("Email va parol oqimi buzilmagan", () => {
   });
 });
 
+describe("Google rad javoblari holatga mos aytiladi", () => {
+  const start = authServer.indexOf("function googleErrorMessage");
+  const block = authServer.slice(start, authServer.indexOf("\n}", start));
+
+  test("bog'lash kiliti `/email/` tarmog'idan oldin tekshiriladi", () => {
+    // «Account not linked - different emails not allowed» matnida «email» ham bor;
+    // teskari tartibda bo'lsa eski hisob «email qabul qilinmagan»ga yonaltiriladi.
+    expect(block).toContain("not linked");
+    expect(block.indexOf("not linked")).toBeLessThan(block.indexOf("/email/i"));
+  });
+
+  test("eski hisobga sabab va keyingi qadam aytiladi", () => {
+    expect(block).toContain("Google tugmasi yangi akkauntlar uchun.");
+  });
+
+  test("«Invalid id token» konfiguratsiya xatosi deb aytilmaydi", () => {
+    expect(block).not.toContain("|id token");
+  });
+});
+
 describe("Tugma faqat sozlanganda va kirish/ro'yxatdan o'tishda ko'rinadi", () => {
   test("server funksiyalari sessiyasiz ochiq, Client ID'dan boshqa sir chiqmaydi", () => {
     expect(authFunctions).toContain(

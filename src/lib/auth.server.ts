@@ -172,10 +172,17 @@ function googleErrorMessage(body: unknown): string {
   const message = (body as { message?: unknown } | null)?.message;
   const raw = typeof message === "string" ? message : "";
   if (/invalid origin/i.test(raw)) return upstreamMessage(body, "");
-  if (/provider not found|not supported|id token/i.test(raw))
+  if (/provider not found|not supported/i.test(raw))
     return "Google bilan kirish server tomonida sozlanmagan — keta.comp.dev@gmail.com manziliga yozing.";
+  // Bog'lash kiliti: eski (parol bilan ochilgan) hisobda email tasdiqlanmagan bo'lsa,
+  // Neon Auth Google'ni unga bog'lashdan rad etadi. Bu — holat, xato emas.
+  // Matnda «different emails» ham bor, shuning uchun bu tarmoq `/email/`dan oldin keladi.
+  if (/not linked|already linked|linking not allowed|unable to create account/i.test(raw))
+    return "Bu email KetaOne'da parol bilan ochilgan va Google hisobiga bog'lanmagan — parolingiz bilan kiring. Google tugmasi yangi akkauntlar uchun.";
   if (/invalid|expired/i.test(raw))
     return "Google tokeni qabul qilinmadi — sahifani yangilab, qayta urinib ko'ring.";
+  if (/user info/i.test(raw))
+    return "Google profilingizdan ma'lumot olinmadi — qayta urinib ko'ring.";
   if (/email/i.test(raw)) return "Google hisobingizdagi email qabul qilinmadi — parol bilan kiring.";
   return "Google bilan kirish tugamadi — qayta urinib ko'ring yoki parol bilan kiring.";
 }
