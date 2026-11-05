@@ -71,3 +71,9 @@
 - [ ] Neon SQL: `booking_lead_minutes` ustunini egasi qo‘lda qo‘yadi (default 0 — hech bir biznesning oynasi o‘zgarmaydi)
 - [ ] Jonli sinov: real havola bo‘yicha mobil ekran (iPhone/Instagram ichida) qayta tekshiriladi
 - [ ] Yangi topilgan (bu to‘plamga kirmaydi): yopiq yoki noto‘g‘ri havolada sahifa «Yuklanmoqda…» da qolib ketadi — `getPublicBookingPage` xatosi mijozga ko‘rsatilmaydi (deploy oldin ham shunday edi, regressiya emas)
+
+## 2026-11-05 — AI yoqildi: GEMINI_API_KEY production’ga qo‘yildi
+- [x] Tekshirildi: production muhitida `OPENROUTER_API_KEY`/`GEMINI_API_KEY`/`LOVABLE_API_KEY` yo‘q edi — shu sababli «AI yordamchi» va «AI CRM sozlash» chati har doim «sozlanmagan» deb qaytardi, Instagram DM agenti jim turardi
+- [x] Egasi Google AI Studio’dan bepul kalit oldi va Vercel’ga `GEMINI_API_KEY` (Secret, production) qilib qo‘ydi — kod o‘zgarmadi: gateway to‘g‘ridan-to‘g‘ri Gemini’ning OpenAI-mos API’sini chaqiradi, model `gemini-2.5-flash`
+- [x] Tarif qulfi to‘siq emas: `VITE_BILLING_ENFORCED` production’da yo‘q ⇒ `hasFeature(…, "ai_assistant")` hamma ish joyida `true`
+- [ ] Jonli sinov: «AI yordamchi» savolga ma‘lumotli javob beradi va «AI CRM sozlash» chati ishlashi egasi tomonidan tekshiriladi
