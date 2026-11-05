@@ -1,5 +1,7 @@
 // Auto-generated UI translations. Keys are the Uzbek source strings.
 const table: Record<string, string> = {
+  "Har qanday qurilmada ishlaydi": "Works on any device",
+  "Tez va oson ishga tushadi": "Quick and easy to set up",
   "Vazifa qo‘shildi": "Task added",
   "Vazifani saqlab bo‘lmadi": "Could not save task",
   "Masalan: qo‘ng‘iroq qilish, narx yuborish…": "E.g. call back, send price…",

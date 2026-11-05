@@ -174,9 +174,40 @@ describe("yangi matnlar 3 lüğatda ham bor", () => {
     expect(missing).toEqual([]);
   });
 
+  test("hero'dagi belgi qatorlari ham uch luğatda — fallback o'zbekcha qolmaydi", () => {
+    // Bu uchtaligi index.tsx'da massiv literalida turadi, t("…") emas, shuning
+    // uchun yuqoridagi avtomatik kalit yig'uvchi ularni ko'rmaydi.
+    for (const key of ["Tez va oson ishga tushadi", "Karta talab qilinmaydi", "Har qanday qurilmada ishlaydi"]) {
+      expect([en[key], ru[key], kaa[key]].every(Boolean)).toBe(true);
+    }
+  });
+
   test("kaa lug'ati o'zbekcha nusxa emas", () => {
-    expect(kaa["Taklif va e'tirozlar"]).toBe("Usınıs ha'm shaǵımlar");
+    expect(kaa["Taklif va e'tirozlar"]).toBe("Usınıs hám shaǵımlar");
     expect(kaa["Anonim"]).not.toBe("Usınıs");
     expect(kaa["Demo ko'rish"]).toBe("Demo kóriw");
+  });
+
+  test("landing kaa matnlari lotin yozuvida, kirill yoki o'zbekcha qoldiq emas", () => {
+    const landingKeys = [
+      "Kabinaga kirish",
+      "Qabul va bron",
+      "Mijozlar (CRM)",
+      "Xodimlar",
+      "Ombor",
+      "Moliya va buxgalteriya",
+      "Nazorat va tartib",
+      "Savdoni oshiradi",
+      "Sohangiz yo'qmi?",
+      "Tez va oson ishga tushadi",
+      "Har qanday qurilmada ishlaydi",
+    ];
+    for (const key of landingKeys) {
+      expect(kaa[key]).toMatch(/^[^А-Яа-яЁё]+$/);
+    }
+    expect(kaa["Qabul va bron"]).toBe("Qabıllaw hám bron");
+    expect(kaa["Xodimlar"]).toBe("Xızmetkerler");
+    expect(kaa["Nazorat va tartib"]).toBe("Qadaǵalaw hám tártip");
+    expect(kaa["Har qanday qurilmada ishlaydi"]).toBe("Hár qanday qurılmada isleydi");
   });
 });

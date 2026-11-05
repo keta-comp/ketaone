@@ -177,3 +177,12 @@
 - [x] Xafsizlik: skrinshotning o'ng ustida eganing haqiqiy email manzili bor — ommaviy landing'da qolmasligi uchun rasm ustiga fon rangidagi (#f8f8f9) qatlam qoplandi. Qatlam rasmning 76.7%/2.55%, 13.4%×2.76% qismiga to'g'ri keladi (piksel tahlili: matn chegarasi x 1289..1500, y 29..44), faylning o'ziga tegilmadi.
 - [x] Hajm: PNG lossless qayta siqildi — 1 524 122 → 1 226 798 bayt (−19,5%); dekodlangan xom pikselleri asl fayl bilan bir xil ekanligi dastur bilan solishtirib tekshirildi.
 - [x] Testlar: `landing.test.ts` endi rasm faylining mavjudligi, proporsiya berilishi, ramka/perspektiva klasslari CSS'da borligi, maket qaytmasligi va email qatlamining geometriyasini tekshiradi. 517 test / 44 fayl, `tsc --noEmit` toza, `vite build` muvaffaqiyatli.
+
+## 2026-11-06 — Landing'ning qoraqalpoqsha matni eganing yozib bergan matniga keltirildi
+- [x] Talab: ega butun landing matnini qoraqalpoqsha yozib berdi — `src/lib/i18n/kaa.ts`'da 33 ta qator shu boyicha qayta yozildi. Kalitlar (o'zbekcha manba matnlar) va en/ru luğatlari tegilmadi, shuning uchun boshqa tillar o'zgarmadi.
+- [x] Kirill yozuvida qolib ketgan ikki landing kaliti lotinga o'tkazildi: «Қабыллаў ҳәм бронь» → «Qabıllaw hám bron», «Хызметкерлер» → «Xızmetkerler». Yangi test endi landing qatorlarida kirill hartiga yo'l qo'ymaydi.
+- [x] Imlo: landing'dagi «ha'm» → «hám» (luğatning asl uslubı — faylda 164 ta «hám»ga qarshi 7 ta «ha'm» qolgan edi, qolganlari kabinet matnlari).
+- [x] So'zni ma'nosi ham aniqlashtirildi: «Mijozlar (CRM)» → «Klientler (CRM)», «Ombor» → «Qoymaxana», «Moliya va buxgalteriya» → «Finans hám buxgalteriya», «Sohangiz yo'qmi?» → «Tarawıńız joq pa?», «Nazorat va tartib» → «Qadaǵalaw hám tártip», footer shiori → «Sizdiń biznesińiz. Bir platforma.»
+- [x] topilmagan 2 kalit: hero'dagi «Tez va oson ishga tushadi» va «Har qanday qurilmada ishlaydi» massiv literalida turgani uchun `t("…")` tekshiruviga tushmas edi — uch luğatda ham yo'q edi va qoraqalpoqsha (ruscha/inglizcha ham) sahifada o'zbekcha ko'rinardi. Endi en/ru/kaa'da bor va testda qattiq bog'landi.
+- [x] Tekshiruv: 519 test / 44 fayl, `tsc --noEmit` toza, `vite build` muvaffaqiyatli.
+- [ ] Jonli tekshiruv: deploy'dan keyin www.keta.one'da tilni KAA'ga o'girib sahifa matni solishtiriladi.
