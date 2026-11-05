@@ -37,6 +37,9 @@ const PUBLIC_WRITE_FNS = new Set([
   // va bog'langan ID'lar saveTask'ning o'zida tekshiriladi.
   "tasks.functions.ts:setTaskStatus",
   "tasks.functions.ts:deleteTask",
+  // Landing'dagi «Taklif va e'tirozlar»: sessiyasiz, platforma jadvliga yozadi.
+  // Tenant ma'lumotlariga tegmaydi, honeypot + 24 soatlik dedup + uzunlik chegarasi bor.
+  "feedback.functions.ts:submitPlatformFeedback",
 ]);
 
 /** Sessiyasiz o'qiy oladigan funksiylar: ochiq sahifa va kirish holati. */

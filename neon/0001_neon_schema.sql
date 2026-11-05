@@ -3772,6 +3772,21 @@ ALTER TABLE public.telegram_identities ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.telegram_identities FROM PUBLIC;
 GRANT ALL ON public.telegram_identities TO app_service;
 
+-- 20261105200000_platform_feedback.sql
+CREATE TABLE IF NOT EXISTS public.platform_feedback (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  kind text NOT NULL DEFAULT 'suggestion' CHECK (kind IN ('suggestion', 'complaint')),
+  message text NOT NULL CHECK (char_length(message) BETWEEN 5 AND 4000),
+  author_name text CHECK (author_name IS NULL OR char_length(btrim(author_name)) BETWEEN 1 AND 120),
+  status text NOT NULL DEFAULT 'new' CHECK (status IN ('new', 'reviewed', 'resolved')),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS platform_feedback_created_idx ON public.platform_feedback(created_at DESC);
+CREATE INDEX IF NOT EXISTS platform_feedback_status_idx ON public.platform_feedback(status);
+ALTER TABLE public.platform_feedback ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.platform_feedback FROM PUBLIC;
+GRANT ALL ON public.platform_feedback TO app_service;
+
 -- ============ epilogue ============
 -- Migratsiyalar yaratgan barcha ketma-ketliklarga huquq (default privileges
 -- faqat keyingi obyektlarga ta'sir qiladi). Jadval huquqlari har migratsiyada

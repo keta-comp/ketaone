@@ -796,3 +796,58 @@ export const clearErrorEventsFn = createServerFn({ method: "POST" })
     });
     return result;
   });
+
+const FEEDBACK_STATUSES = ["new", "reviewed", "resolved"] as const;
+
+/** Landing'dan kelgan taklif va e'tirozlar — faqat platforma administratori ko'radi. */
+export const listPlatformFeedback = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        status: z.enum(["all", ...FEEDBACK_STATUSES]).default("all"),
+        limit: z.number().int().min(10).max(200).default(100),
+      })
+      .parse(input ?? {}),
+  )
+  .handler(async ({ data, context }) => {
+    await requireSuperAdmin(context);
+    const { supabaseAdmin } = await import("@/lib/platform.server");
+    const query = supabaseAdmin
+      .from("platform_feedback")
+      .select("id, kind, message, author_name, status, created_at");
+    const filtered = data.status === "all" ? query : query.eq("status", data.status);
+    const { data: rows, error } = await filtered
+      .order("created_at", { ascending: false })
+      .limit(data.limit);
+    if (error) throw new Error(error.message);
+    return rows ?? [];
+  });
+
+export const setPlatformFeedbackStatus = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({ id: z.string().uuid(), status: z.enum(FEEDBACK_STATUSES) })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const actor = await requireSuperAdmin(context);
+    const { supabaseAdmin } = await import("@/lib/platform.server");
+    const { error } = await supabaseAdmin
+      .from("platform_feedback")
+      .update({ status: data.status })
+      .eq("id", data.id);
+    if (error) throw new Error(error.message);
+    const { logAudit } = await import("./audit.server");
+    await logAudit({
+      actorUserId: context.userId,
+      actorEmail: actor.email,
+      actorKind: "super_admin",
+      action: "feedback_status_updated",
+      targetType: "platform_feedback",
+      targetId: data.id,
+      metadata: { status: data.status },
+    });
+    return { ok: true as const };
+  });

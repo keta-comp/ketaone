@@ -271,3 +271,73 @@
   border-radius: var(--radius-2xl);
   box-shadow: var(--shadow-clay);
 }
+
+/*
+ * Landing animatsiyalari — qora/oq/metall palitra uchun silliq kirish.
+ * Hammasi `prefers-reduced-motion` bilan o'chiriladi: harakatni so'ramagan
+ * foydalanuvchiga kontent darhol ko'rinadi.
+ */
+@keyframes landing-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes landing-draw {
+  from {
+    stroke-dashoffset: var(--draw-length, 340);
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes landing-sheen {
+  0% {
+    transform: translateX(-130%) skewX(-12deg);
+  }
+  55%,
+  100% {
+    transform: translateX(140%) skewX(-12deg);
+  }
+}
+
+@utility landing-rise {
+  animation: landing-rise 700ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@utility landing-draw {
+  stroke-dasharray: var(--draw-length, 340);
+  animation: landing-draw 2.2s ease-out 0.3s both;
+}
+
+/* Metall yuzada sekin yaltirash — hero maketi va qorong'i CTA bloki uchun. */
+@utility landing-sheen {
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(
+      100deg,
+      transparent 38%,
+      oklch(1 0 0 / 45%) 50%,
+      transparent 62%
+    );
+    transform: translateX(-130%) skewX(-12deg);
+    animation: landing-sheen 7s ease-in-out infinite;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-rise,
+  .landing-draw,
+  .landing-sheen::after {
+    animation: none;
+  }
+}

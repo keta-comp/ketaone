@@ -1669,3 +1669,20 @@ export const telegramIdentities = pgTable("telegram_identities", {
 	uniqueIndex("telegram_identities_user_idx").using("btree", table.userId.asc().nullsLast()),
 	check("telegram_identities_telegram_id_check", sql`telegram_id ~ '^[0-9]{1,20}$'`),
 ]);
+
+export const platformFeedback = pgTable("platform_feedback", {
+	id: uuid().defaultRandom().primaryKey().notNull(),
+	kind: text().default('suggestion').notNull(),
+	message: text().notNull(),
+	authorName: text("author_name"),
+	status: text().default('new').notNull(),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	primaryKey({ columns: [table.id], name: "platform_feedback_pkey"}),
+	index("platform_feedback_created_idx").on(table.createdAt.desc()),
+	index("platform_feedback_status_idx").on(table.status),
+	check("platform_feedback_kind_check", sql`kind IN ('suggestion', 'complaint')`),
+	check("platform_feedback_message_check", sql`char_length(message) BETWEEN 5 AND 4000`),
+	check("platform_feedback_author_name_check", sql`author_name IS NULL OR char_length(btrim(author_name)) BETWEEN 1 AND 120`),
+	check("platform_feedback_status_check", sql`status IN ('new', 'reviewed', 'resolved')`),
+]);

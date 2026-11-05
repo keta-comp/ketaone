@@ -49,6 +49,7 @@ import { Route as AuthenticatedSuperAdminAiUsageRouteImport } from './routes/_au
 import { Route as AuthenticatedSuperAdminAnalyticsRouteImport } from './routes/_authenticated/super-admin.analytics'
 import { Route as AuthenticatedSuperAdminAuditRouteImport } from './routes/_authenticated/super-admin.audit'
 import { Route as AuthenticatedSuperAdminErrorsRouteImport } from './routes/_authenticated/super-admin.errors'
+import { Route as AuthenticatedSuperAdminFeedbackRouteImport } from './routes/_authenticated/super-admin.feedback'
 import { Route as AuthenticatedSuperAdminFlagsRouteImport } from './routes/_authenticated/super-admin.flags'
 import { Route as AuthenticatedSuperAdminIndustriesRouteImport } from './routes/_authenticated/super-admin.industries'
 import { Route as AuthenticatedSuperAdminNotificationsRouteImport } from './routes/_authenticated/super-admin.notifications'
@@ -304,6 +305,12 @@ const AuthenticatedSuperAdminErrorsRoute =
     path: '/errors',
     getParentRoute: () => AuthenticatedSuperAdminRoute,
   } as any)
+const AuthenticatedSuperAdminFeedbackRoute =
+  AuthenticatedSuperAdminFeedbackRouteImport.update({
+    id: '/feedback',
+    path: '/feedback',
+    getParentRoute: () => AuthenticatedSuperAdminRoute,
+  } as any)
 const AuthenticatedSuperAdminFlagsRoute =
   AuthenticatedSuperAdminFlagsRouteImport.update({
     id: '/flags',
@@ -472,6 +479,7 @@ export interface FileRoutesByFullPath {
   '/super-admin/analytics': typeof AuthenticatedSuperAdminAnalyticsRoute
   '/super-admin/audit': typeof AuthenticatedSuperAdminAuditRoute
   '/super-admin/errors': typeof AuthenticatedSuperAdminErrorsRoute
+  '/super-admin/feedback': typeof AuthenticatedSuperAdminFeedbackRoute
   '/super-admin/flags': typeof AuthenticatedSuperAdminFlagsRoute
   '/super-admin/industries': typeof AuthenticatedSuperAdminIndustriesRoute
   '/super-admin/notifications': typeof AuthenticatedSuperAdminNotificationsRoute
@@ -533,6 +541,7 @@ export interface FileRoutesByTo {
   '/super-admin/analytics': typeof AuthenticatedSuperAdminAnalyticsRoute
   '/super-admin/audit': typeof AuthenticatedSuperAdminAuditRoute
   '/super-admin/errors': typeof AuthenticatedSuperAdminErrorsRoute
+  '/super-admin/feedback': typeof AuthenticatedSuperAdminFeedbackRoute
   '/super-admin/flags': typeof AuthenticatedSuperAdminFlagsRoute
   '/super-admin/industries': typeof AuthenticatedSuperAdminIndustriesRoute
   '/super-admin/notifications': typeof AuthenticatedSuperAdminNotificationsRoute
@@ -599,6 +608,7 @@ export interface FileRoutesById {
   '/_authenticated/super-admin/analytics': typeof AuthenticatedSuperAdminAnalyticsRoute
   '/_authenticated/super-admin/audit': typeof AuthenticatedSuperAdminAuditRoute
   '/_authenticated/super-admin/errors': typeof AuthenticatedSuperAdminErrorsRoute
+  '/_authenticated/super-admin/feedback': typeof AuthenticatedSuperAdminFeedbackRoute
   '/_authenticated/super-admin/flags': typeof AuthenticatedSuperAdminFlagsRoute
   '/_authenticated/super-admin/industries': typeof AuthenticatedSuperAdminIndustriesRoute
   '/_authenticated/super-admin/notifications': typeof AuthenticatedSuperAdminNotificationsRoute
@@ -665,6 +675,7 @@ export interface FileRouteTypes {
     | '/super-admin/analytics'
     | '/super-admin/audit'
     | '/super-admin/errors'
+    | '/super-admin/feedback'
     | '/super-admin/flags'
     | '/super-admin/industries'
     | '/super-admin/notifications'
@@ -726,6 +737,7 @@ export interface FileRouteTypes {
     | '/super-admin/analytics'
     | '/super-admin/audit'
     | '/super-admin/errors'
+    | '/super-admin/feedback'
     | '/super-admin/flags'
     | '/super-admin/industries'
     | '/super-admin/notifications'
@@ -791,6 +803,7 @@ export interface FileRouteTypes {
     | '/_authenticated/super-admin/analytics'
     | '/_authenticated/super-admin/audit'
     | '/_authenticated/super-admin/errors'
+    | '/_authenticated/super-admin/feedback'
     | '/_authenticated/super-admin/flags'
     | '/_authenticated/super-admin/industries'
     | '/_authenticated/super-admin/notifications'
@@ -1120,6 +1133,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSuperAdminErrorsRouteImport
       parentRoute: typeof AuthenticatedSuperAdminRoute
     }
+    '/_authenticated/super-admin/feedback': {
+      id: '/_authenticated/super-admin/feedback'
+      path: '/feedback'
+      fullPath: '/super-admin/feedback'
+      preLoaderRoute: typeof AuthenticatedSuperAdminFeedbackRouteImport
+      parentRoute: typeof AuthenticatedSuperAdminRoute
+    }
     '/_authenticated/super-admin/flags': {
       id: '/_authenticated/super-admin/flags'
       path: '/flags'
@@ -1380,6 +1400,7 @@ interface AuthenticatedSuperAdminRouteChildren {
   AuthenticatedSuperAdminAnalyticsRoute: typeof AuthenticatedSuperAdminAnalyticsRoute
   AuthenticatedSuperAdminAuditRoute: typeof AuthenticatedSuperAdminAuditRoute
   AuthenticatedSuperAdminErrorsRoute: typeof AuthenticatedSuperAdminErrorsRoute
+  AuthenticatedSuperAdminFeedbackRoute: typeof AuthenticatedSuperAdminFeedbackRoute
   AuthenticatedSuperAdminFlagsRoute: typeof AuthenticatedSuperAdminFlagsRoute
   AuthenticatedSuperAdminIndustriesRoute: typeof AuthenticatedSuperAdminIndustriesRoute
   AuthenticatedSuperAdminNotificationsRoute: typeof AuthenticatedSuperAdminNotificationsRoute
@@ -1398,6 +1419,7 @@ const AuthenticatedSuperAdminRouteChildren: AuthenticatedSuperAdminRouteChildren
       AuthenticatedSuperAdminAnalyticsRoute,
     AuthenticatedSuperAdminAuditRoute: AuthenticatedSuperAdminAuditRoute,
     AuthenticatedSuperAdminErrorsRoute: AuthenticatedSuperAdminErrorsRoute,
+    AuthenticatedSuperAdminFeedbackRoute: AuthenticatedSuperAdminFeedbackRoute,
     AuthenticatedSuperAdminFlagsRoute: AuthenticatedSuperAdminFlagsRoute,
     AuthenticatedSuperAdminIndustriesRoute:
       AuthenticatedSuperAdminIndustriesRoute,
