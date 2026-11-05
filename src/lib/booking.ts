@@ -172,6 +172,35 @@ export function fitsInWindows(startMinutes: number, durationMinutes: number, win
   return windows.some((w) => startMinutes >= w.start && end <= w.end);
 }
 
+/** Daqiqadan soat ko'rinishi: 480 → "08:00". */
+export function minutesToClock(minutes: number): string {
+  const clamped = Math.max(0, Math.min(24 * 60 - 1, Math.round(minutes)));
+  return `${String(Math.floor(clamped / 60)).padStart(2, "0")}:${String(clamped % 60).padStart(2, "0")}`;
+}
+
+/** Oynalar bo'yicha umumiy chegara: "08:00–20:00". Bo'sh ro'yxat — bo'sh satr. */
+export function windowRangeLabel(windows: WorkWindow[]): string {
+  if (windows.length === 0) return "";
+  const start = Math.min(...windows.map((window) => window.start));
+  const end = Math.max(...windows.map((window) => window.end));
+  return end > start ? `${minutesToClock(start)}–${minutesToClock(end)}` : "";
+}
+
+/**
+ * Sozlamadagi ish vaqti — erkin matn ("8:00 18:00"). Aynan shu sahifada
+ * ko'rinadigan raqamlar slotlar hisoblanadigan jadvaldan mustaqil, shuning
+ * uchun kamida formatni bitta ko'rinishga keltiramiz: ikki soat topilsa
+ * "08:00–18:00", topilmasa matn o'zgarishsiz qoladi.
+ */
+export function normalizeWorkingHours(value: string): string {
+  const times = value.match(/\d{1,2}:\d{2}/g) ?? [];
+  if (times.length !== 2) return value.trim();
+  const label = windowRangeLabel([
+    { start: timeToMinutes(times[0]!), end: timeToMinutes(times[1]!) },
+  ]);
+  return label || value.trim();
+}
+
 export function isWithinTimeOff(
   startsAtIso: string,
   endsAtIso: string,

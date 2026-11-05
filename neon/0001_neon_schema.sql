@@ -3737,6 +3737,10 @@ ALTER TABLE public.payroll_statements
 -- 20261102210000_teacher_role.sql
 ALTER TYPE public.app_role ADD VALUE IF NOT EXISTS 'teacher';
 
+-- 20261105120000_businesses_booking_lead_minutes.sql
+ALTER TABLE IF EXISTS public.businesses
+  ADD COLUMN IF NOT EXISTS booking_lead_minutes smallint NOT NULL DEFAULT 0;
+
 -- ============ epilogue ============
 -- Migratsiyalar yaratgan barcha ketma-ketliklarga huquq (default privileges
 -- faqat keyingi obyektlarga ta'sir qiladi). Jadval huquqlari har migratsiyada

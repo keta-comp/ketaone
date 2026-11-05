@@ -6,12 +6,13 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import { useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { getMyBookingLink, setMyBookingEnabled } from "@/lib/public-booking.functions";
+import { getMyBookingLink, setBookingLeadMinutes, setMyBookingEnabled } from "@/lib/public-booking.functions";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/friendly-error";
 
@@ -19,6 +20,8 @@ export function BookingLinkCard() {
   const queryClient = useQueryClient();
   const fetchLink = useServerFn(getMyBookingLink);
   const setEnabled = useServerFn(setMyBookingEnabled);
+  const setLead = useServerFn(setBookingLeadMinutes);
+  const [leadValue, setLeadValue] = useState<string | null>(null);
 
   const link = useQuery({ queryKey: ["booking-link"], queryFn: () => fetchLink() });
 
@@ -26,6 +29,17 @@ export function BookingLinkCard() {
     mutationFn: (enabled: boolean) => setEnabled({ data: { enabled } }),
     onSuccess: () => {
       toast.success(t("Saqlandi"));
+      void queryClient.invalidateQueries({ queryKey: ["booking-link"] });
+    },
+    onError: (error: unknown) =>
+      toast.error(friendlyError(error, t("Saqlash amalga oshmadi"))),
+  });
+
+  const leadMutation = useMutation({
+    mutationFn: (minutes: number) => setLead({ data: { minutes } }),
+    onSuccess: () => {
+      toast.success(t("Saqlandi"));
+      setLeadValue(null);
       void queryClient.invalidateQueries({ queryKey: ["booking-link"] });
     },
     onError: (error: unknown) =>
@@ -66,6 +80,34 @@ export function BookingLinkCard() {
         />
         <span>{t("Onlayn qabul yoqilgan")}</span>
       </label>
+      {link.data.enabled && link.data.activeStaff === 0 ? (
+        <p className="rounded-xl bg-amber-500/10 px-3 py-2 text-sm text-amber-700">
+          {t("Hozircha birorta faol usta yo'q: mijoz usta tanlay olmaydi va bron hech qaysi ustaga bog'lanmaydi. Xodimlar bo'limidan ustani qo'shing.")}
+        </p>
+      ) : null}
+      {link.data.leadMinutes !== null ? (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <span className="text-muted-foreground">{t("Eng yaqin bron (daqiqa)")}</span>
+          <Input
+            type="number"
+            min={0}
+            max={1440}
+            value={leadValue ?? String(link.data.leadMinutes)}
+            onChange={(event) => setLeadValue(event.target.value)}
+            className="w-28"
+          />
+          <Button
+            variant="outline"
+            disabled={leadMutation.isPending || leadValue === null}
+            onClick={() => leadMutation.mutate(Math.max(0, Math.min(1440, Number(leadValue) || 0)))}
+          >
+            {t("Saqlash")}
+          </Button>
+          <p className="w-full text-xs text-muted-foreground">
+            {t("Mijoz bu vaqtdan yaqin bron qila olmaydi. 0 bo'lsa cheklangan vaqt yo'q.")}
+          </p>
+        </div>
+      ) : null}
     </section>
   );
 }

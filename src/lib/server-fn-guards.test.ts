@@ -46,6 +46,8 @@ const PUBLIC_READ_FNS = new Set([
   "public-booking.functions.ts:getPublicSlots",
   // Mijoz akkauntsiz bron holatini qaraydi — faqat o'qish, bitta biznes chegarasida.
   "public-booking.functions.ts:getPublicBookingStatus",
+  // SSR sarlavhasi (og:title) uchun: faqat biznes nomi, havola yoqilgan bo'lsa.
+  "public-booking.functions.ts:getPublicBookingMeta",
 ]);
 
 const AUTHZ_MARKERS = [

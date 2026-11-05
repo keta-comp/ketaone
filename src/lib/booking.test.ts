@@ -12,10 +12,13 @@ import {
   fitsInWindows,
   fromLocalInputValue,
   isWithinTimeOff,
+  minutesToClock,
+  normalizeWorkingHours,
   overlaps,
   pickRelevantAppointment,
   timeToMinutes,
   toLocalInputValue,
+  windowRangeLabel,
   zonedParts,
 } from "./booking";
 
@@ -245,5 +248,33 @@ describe("working-hours helpers", () => {
     expect(isWithinTimeOff("2026-11-04T22:00:00Z", "2026-11-05T01:00:00Z", timeOff)).toBe(true);
     expect(isWithinTimeOff("2026-11-05T00:00:00Z", "2026-11-05T01:00:00Z", timeOff)).toBe(false);
     expect(isWithinTimeOff("2026-11-01T00:00:00Z", "2026-11-02T00:00:00Z", timeOff)).toBe(false);
+  });
+});
+
+describe("ish vaqti yozuvi (audit #1)", () => {
+  test("minutesToClock pads the hour and clamps to one day", () => {
+    expect(minutesToClock(0)).toBe("00:00");
+    expect(minutesToClock(8 * 60 + 5)).toBe("08:05");
+    expect(minutesToClock(24 * 60)).toBe("23:59");
+    expect(minutesToClock(-10)).toBe("00:00");
+  });
+
+  test("windowRangeLabel spans every window of the day", () => {
+    expect(
+      windowRangeLabel([
+        { start: 9 * 60, end: 13 * 60 },
+        { start: 14 * 60, end: 20 * 60 },
+      ]),
+    ).toBe("09:00–20:00");
+    expect(windowRangeLabel([])).toBe("");
+    expect(windowRangeLabel([{ start: 600, end: 600 }])).toBe("");
+  });
+
+  test("normalizeWorkingHours keeps free text it cannot read", () => {
+    expect(normalizeWorkingHours("8:00 18:00")).toBe("08:00–18:00");
+    expect(normalizeWorkingHours("Du 9:00 — Pt 18:30")).toBe("09:00–18:30");
+    expect(normalizeWorkingHours("  ertalabdan kechgacha  ")).toBe("ertalabdan kechgacha");
+    expect(normalizeWorkingHours("9:00 va 13:00 va 18:00")).toBe("9:00 va 13:00 va 18:00");
+    expect(normalizeWorkingHours("18:00 09:00")).toBe("18:00 09:00");
   });
 });

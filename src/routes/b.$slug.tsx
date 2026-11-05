@@ -10,31 +10,46 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { LanguageSwitcher } from "@/components/app/LanguageSwitcher";
 import { depositFor } from "@/lib/deposit";
-import { APPOINTMENT_STATUS_LABELS, type AppointmentStatus } from "@/lib/booking";
+import { APPOINTMENT_STATUS_LABELS, normalizeWorkingHours, type AppointmentStatus } from "@/lib/booking";
 import {
   createPublicBooking,
+  getPublicBookingMeta,
   getPublicBookingPage,
   getPublicBookingStatus,
   getPublicSlots,
   type PublicBookingStatus,
 } from "@/lib/public-booking.functions";
 import { intlLocale, t } from "@/lib/i18n";
+import { canonicalPhone } from "@/lib/phone";
 import { serviceTermsForPreset } from "@/lib/presets";
 import { formatMoney } from "@/lib/types";
 import { friendlyError } from "@/lib/friendly-error";
 import { seoTags } from "@/lib/seo";
 
 export const Route = createFileRoute("/b/$slug")({
-  head: ({ params }) =>
-    seoTags({
-      title: t("Onlayn qabul — KetaOne"),
+  // Instagram bio/story'dan kelgan havola kartochkasida salon nomi ko'rinishi uchun
+  // sarlavha server tomondan tayyorlanadi; sahifaning o'zi ma'lumotni alohida oladi.
+  loader: async ({ params }) => {
+    try {
+      const meta = await getPublicBookingMeta({ data: { slug: params.slug ?? "" } });
+      return { businessName: meta.name };
+    } catch {
+      return { businessName: "" };
+    }
+  },
+  head: ({ params, loaderData }) => {
+    const name = loaderData?.businessName ?? "";
+    return seoTags({
+      title: name ? t("{business} — onlayn qabul", { business: name }) : t("Onlayn qabul — KetaOne"),
       description: t("Xizmatni, sanani va vaqtni tanlab onlayn yoziling."),
       path: `/b/${params.slug ?? ""}`,
       // Har bir biznesning sahifasi bir xil matn bilan takrorlanadi va biznes nomi
       // faqat brauzerda chiqadi — Google bularni "noqischa nusxalar" deb baholaydi.
       robots: "noindex,follow",
-    }),
+    });
+  },
   component: PublicBookingPage,
 });
 
@@ -138,6 +153,11 @@ function PublicBookingPage() {
   const { businessName, services, employees, phone, logoUrl, workingHours, presetId } = page.data;
   // Klubning katalogi — qurilma va stollar; ommaviy sahifa ham shu nom bilan yuritadi.
   const serviceTerm = serviceTermsForPreset(presetId);
+  // Ish vaqti slotlar hisoblangan oynadan olinadi: sozlamadagi matn erkin yozilgan
+  // va haqiqiy bandlik bilan zid keladi. Jadval bo'lmasa eski matn qoladi.
+  const hoursLabel = slots.data?.workWindow || normalizeWorkingHours(workingHours);
+  // Telefon sozlamada "901234567" deb yozilgan bo'lsa ham raqam to'liq teriladi.
+  const dialHref = phone ? `tel:${canonicalPhone(phone).replace(/[^\d+]/g, "")}` : "";
 
   if (done) {
     return (
@@ -169,7 +189,7 @@ function PublicBookingPage() {
           ) : null}
           {phone ? (
             <a
-              href={`tel:${phone.replace(/[^\d+]/g, "")}`}
+              href={dialHref}
               className="mt-1 inline-flex items-center gap-1.5 text-sm font-medium text-primary"
             >
               <Phone className="size-4" />
@@ -204,6 +224,10 @@ function PublicBookingPage() {
 
   return (
     <div className="mx-auto flex min-h-screen max-w-lg flex-col gap-4 p-4 sm:py-8">
+      {/* Mijoz akkaunt ochmaydi — tilni shu yerdan almashtiradi (landing sahifadagi bitta komponent). */}
+      <div className="flex justify-end">
+        <LanguageSwitcher variant="ghost" showLabel />
+      </div>
       <header className="text-center">
         {logoUrl ? (
           <img
@@ -220,17 +244,17 @@ function PublicBookingPage() {
         <p className="text-sm text-muted-foreground">{t("Onlayn qabul — vaqtingizni tanlang")}</p>
         {phone ? (
           <a
-            href={`tel:${phone.replace(/[^\d+]/g, "")}`}
+            href={dialHref}
             className="mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-primary"
           >
             <Phone className="size-4" />
             {phone}
           </a>
         ) : null}
-        {workingHours ? (
+        {hoursLabel ? (
           <p className="mt-1 flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
             <Clock className="size-3.5" />
-            {workingHours}
+            {hoursLabel}
           </p>
         ) : null}
       </header>
@@ -263,7 +287,7 @@ function PublicBookingPage() {
       {view === "book" ? (
         <>
           <div className="clay-panel grid gap-3 p-4">
-            <div>
+            <div className="min-w-0">
               <Label htmlFor="pb-service">{serviceTerm.one}</Label>
               <Select value={activeServiceId} onValueChange={(value) => { setServiceId(value); setSlot(null); }}>
                 <SelectTrigger id="pb-service">
@@ -280,7 +304,7 @@ function PublicBookingPage() {
             </div>
 
             {employees.length > 0 ? (
-              <div>
+              <div className="min-w-0">
                 <Label htmlFor="pb-employee">{t("Xodim")}</Label>
                 <Select
                   value={employeeId}
@@ -305,7 +329,7 @@ function PublicBookingPage() {
               </div>
             ) : null}
 
-            <div>
+            <div className="min-w-0">
               <Label htmlFor="pb-date">{t("Sana")}</Label>
               <Input
                 id="pb-date"

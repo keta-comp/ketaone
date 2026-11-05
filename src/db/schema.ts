@@ -1434,6 +1434,7 @@ export const businesses = pgTable("businesses", {
 	suspendReason: text("suspend_reason"),
 	bookingSlug: text("booking_slug"),
 	bookingEnabled: boolean("booking_enabled").default(true).notNull(),
+	bookingLeadMinutes: smallint("booking_lead_minutes").default(0).notNull(),
 	trialEndsAt: timestamp("trial_ends_at", { withTimezone: true, mode: 'string' }),
 	subscriptionEndsAt: timestamp("subscription_ends_at", { withTimezone: true, mode: 'string' }),
 }, (table) => [

@@ -58,3 +58,15 @@
 - [x] Bron tayyor bo‘lgandan keyingi ekranda «Holatimni ko‘rish» tugmasi (telefon raqami avtomatik to‘lib kiradi)
 - [x] Testlar: `pickRelevantAppointment` 5 holat + server-fn ochiq o‘qish ro‘yxatida; 431 test o‘tdi
 - [ ] Jonli sinov: real bron havolasi bo‘yicha «Holatim» tabida tasdiqlangan va bekor qilingan bron tekshiriladi
+
+## 2026-11-05 — Ommaviy qabul sahifasi: mobil screenshot’dan yetti kamchilik
+- [x] Ish vaqti endi slotlar hisoblangan oynadan chiqadi (`workWindow`), sozlamadagi erkin matn emas — mijoz 09:00–18:00 deb yozilgan joyda 19:30 slotini ko‘rmaydi
+- [x] «Onlayn qabul» kartochkasiga faol usta yo‘qligi ogohlantirishi qo‘shildi (xodim bo‘lmasa bron hech kimga bog‘lanmas edi)
+- [x] Telefon havolasi `tel:` +998 ko‘rinishida — `90…` deb yozilgan raqamdan terilmaydigan xato tuzatildi
+- [x] Mobil toshish: Xizmat/Xodim/Sana kataklari `min-w-0`, uzun xizmat nomi panelni kengaytirmaydi
+- [x] Sahifaga til almashtirgich qo‘shildi (mijoz akkaunt ochmaydi, til tanlash boshqa yo‘li yo‘q edi)
+- [x] SSR sarlavhasi: `getPublicBookingMeta` orqali `og:title`da biznes nomi — Instagram kartochkasi endi «Onlayn qabul — KetaOne» bo‘lib takrorlanmaydi
+- [x] Eng yaqin bron daqiqasi (`businesses.booking_lead_minutes`, default 0): slotlar ham, saqlash ham tekshiradi; migratsiya qo‘llanilmagan baza uchun funksiya `null` qaytaradi va sozlama maydoni ko‘rsatilmaydi
+- [x] Testlar: `minutesToClock`/`windowRangeLabel`/`normalizeWorkingHours` + `booking-lead-time.test.ts`; 438 test o‘tdi
+- [ ] Neon SQL: `booking_lead_minutes` ustunini egasi qo‘lda qo‘yadi (default 0 — hech bir biznesning oynasi o‘zgarmaydi)
+- [ ] Jonli sinov: real havola bo‘yicha mobil ekran (iPhone/Instagram ichida) qayta tekshiriladi

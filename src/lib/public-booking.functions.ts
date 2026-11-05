@@ -20,6 +20,7 @@ import {
   pickRelevantAppointment,
   slotInstant,
   timeToMinutes,
+  windowRangeLabel,
   type AppointmentStatus,
   type WorkWindow,
 } from "./booking";
@@ -72,6 +73,31 @@ async function presetWindows(businessId: string): Promise<WorkWindow[]> {
   return end > start ? [{ start, end }] : [{ start: 9 * 60, end: 18 * 60 }];
 }
 
+/**
+ * Eng yaqin brongacha bo'lgan daqiqa. Migratsiya hali qo'llanilmagan bazada
+ * `null` qaytadi — sozlama maydoni shunda ko'rsatilmaydi, bron esa eskichacha
+ * darhol ochiq qoladi (0).
+ */
+async function readLeadMinutes(businessId: string): Promise<number | null> {
+  try {
+    const { data, error } = await supabaseAdmin
+      .from("businesses")
+      .select("booking_lead_minutes")
+      .eq("id", businessId)
+      .maybeSingle();
+    if (error) return null;
+    const minutes = Number(data?.booking_lead_minutes ?? 0);
+    if (!Number.isFinite(minutes) || minutes < 0) return null;
+    return Math.min(24 * 60, Math.round(minutes));
+  } catch {
+    return null;
+  }
+}
+
+async function bookingLeadMinutes(businessId: string): Promise<number> {
+  return (await readLeadMinutes(businessId)) ?? 0;
+}
+
 async function loadBookingContext(businessId: string, serviceId: string) {
   const serviceQuery = supabaseAdmin
     .from("services")
@@ -102,6 +128,21 @@ async function loadBookingContext(businessId: string, serviceId: string) {
         );
   return { service, employees: eligible };
 }
+
+/**
+ * Sahifa sarlavhasi uchun minimal ma'lumot: brauzer va Instagram link kartochkasi
+ * biznes nomini ko'radi. To'liq sahifa ma'lumoti `getPublicBookingPage`da.
+ */
+export const getPublicBookingMeta = createServerFn({ method: "GET" })
+  .inputValidator((input: unknown) => z.object({ slug: z.string().min(3).max(40) }).parse(input))
+  .handler(async ({ data }) => {
+    try {
+      const business = await resolveBusiness(data.slug);
+      return { name: business.name };
+    } catch {
+      return { name: "" };
+    }
+  });
 
 export const getPublicBookingPage = createServerFn({ method: "GET" })
   .inputValidator((input: unknown) => z.object({ slug: z.string().min(3).max(40) }).parse(input))
@@ -175,7 +216,10 @@ export const getPublicSlots = createServerFn({ method: "GET" })
 
     const dayStart = `${data.date}T00:00:00Z`;
     const dayEndIso = localSlotIso(data.date, 24 * 60);
-    const nowIso = new Date().toISOString();
+    // Mijoz "hozir"dan 5 daqiqa keyiniga ham yozilmasligi uchun chegara sozlamadagi
+    // daqiqaga suriladi; sozlanmagan biznesda bu aynan hozirgi vaqt.
+    const leadMinutes = await bookingLeadMinutes(business.id);
+    const nowIso = new Date(Date.now() + leadMinutes * 60_000).toISOString();
     const weekday = isoWeekday(data.date);
 
     const [{ data: scheduleRows }, { data: timeOffRows }, { data: appointmentRows }, presetWorkWindows] =
@@ -201,8 +245,12 @@ export const getPublicSlots = createServerFn({ method: "GET" })
     ]);
 
     const slots: Array<{ starts_at: string; ends_at: string; employee_id: string; employee_name: string }> = [];
+    // Sahifadagi ish vaqti shu oynalardan chiqadi: sozlamadagi matn erkin yozilgan
+    // bo'lib, haqiqiy bandlik bilan zid keladi (mijoz 18:00 deyilgan joyda 19:30 ko'radi).
+    const usedWindows: WorkWindow[] = [];
     if (scoped.length === 0) {
       // Business without staff (or none capable): offer default-window slots, unassigned.
+      usedWindows.push(...presetWorkWindows);
       const bookedUnassigned = (appointmentRows ?? []).filter(
         (row) =>
           !row.employee_id &&
@@ -233,6 +281,7 @@ export const getPublicSlots = createServerFn({ method: "GET" })
       const employeeSchedule = (scheduleRows ?? []).filter((row) => row.employee_id === employee.id);
       // Jadval sozlanmagan xodim — biznesning ish tartibi (preset soatlari).
       const windows = employeeSchedule.length > 0 ? dayWindows(employeeSchedule) : presetWorkWindows;
+      usedWindows.push(...windows);
 
       for (const win of windows) {
         for (let minutes = win.start; minutes + service.duration_minutes <= win.end; minutes += 30) {
@@ -247,7 +296,11 @@ export const getPublicSlots = createServerFn({ method: "GET" })
     }
 
     slots.sort((a, b) => a.starts_at.localeCompare(b.starts_at));
-    return { slots: slots.slice(0, 60), durationMinutes: service.duration_minutes };
+    return {
+      slots: slots.slice(0, 60),
+      durationMinutes: service.duration_minutes,
+      workWindow: windowRangeLabel(usedWindows),
+    };
   });
 
 function overlapsAny(
@@ -293,6 +346,12 @@ export const createPublicBooking = createServerFn({ method: "POST" })
 
     const { service, employees } = await loadBookingContext(business.id, data.serviceId);
     const endsAt = appointmentEnd(data.starts_at, service.duration_minutes);
+    // Saytdagi chegara saqlashda ham tekshiriladi: ochiq qolgan eski sahifa orqali
+    // "hozirga" bron tushmasin.
+    const leadMinutes = await bookingLeadMinutes(business.id);
+    if (leadMinutes > 0 && Date.parse(data.starts_at) < Date.now() + leadMinutes * 60_000) {
+      throw new Error(`Bu vaqt juda yaqin — kamida ${leadMinutes} daqiqa oldin yozilish kerak.`);
+    }
     // Mijoz saytda ko'rgan summa qabulga snapshot bo'lib yoziladi — keyinchalik
     // xizmat qoidasi o'zgarsa ham undan so'raladigan depozit barqaror qoladi.
     const depositAmount = depositFor(service, Number(service.price));
@@ -583,7 +642,42 @@ export const getMyBookingLink = createServerFn({ method: "GET" })
         .eq("id", businessId);
       if (updateError) throw new Error(updateError.message);
     }
-    return { slug, enabled: business?.booking_enabled ?? false, businessName: business?.name ?? "" };
+    // Usta bo'lmasa mijoz tanlov qila olmaydi va bron hech kimga bog'lanmasdi —
+    // egaga buni shu sahifada aytamiz.
+    const { count: staffCount } = await context.supabase
+      .from("employees")
+      .select("id", { count: "exact", head: true })
+      .eq("business_id", businessId)
+      .eq("is_active", true);
+    const activeStaff = staffCount ?? 0;
+    return {
+      slug,
+      enabled: business?.booking_enabled ?? false,
+      businessName: business?.name ?? "",
+      activeStaff,
+      // `null` — migratsiya hali qo'llanilmagan: sozlama maydoni ko'rsatilmaydi.
+      leadMinutes: await readLeadMinutes(businessId),
+    };
+  });
+
+export const setBookingLeadMinutes = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z.object({ minutes: z.number().int().min(0).max(24 * 60) }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const businessId = await requireBusinessId(context.supabase);
+    const { data: role, error } = await context.supabase.rpc("business_role", { _business_id: businessId });
+    if (error) throw new Error(error.message);
+    if (!can(role as MemberRole | null, "members.manage")) {
+      throw new Error("Bron qoidalarini faqat egasi yoki admin o'zgartiradi.");
+    }
+    const { error: updateError } = await context.supabase
+      .from("businesses")
+      .update({ booking_lead_minutes: data.minutes })
+      .eq("id", businessId);
+    if (updateError) throw new Error(updateError.message);
+    return { ok: true };
   });
 
 export const setMyBookingEnabled = createServerFn({ method: "POST" })

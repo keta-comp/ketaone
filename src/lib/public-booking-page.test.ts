@@ -1,0 +1,44 @@
+// @ts-nocheck
+import { readFileSync } from "node:fs";
+
+import { describe, expect, test } from "bun:test";
+
+const ROUTE = "src/routes/b.$slug.tsx";
+const LINK_CARD = "src/components/app/booking-link-card.tsx";
+
+function source(path: string): string {
+  return readFileSync(path, "utf8");
+}
+
+describe("ommaviy qabul sahifasi (mobil screenshot audit)", () => {
+  test("telefon raqami to'liq ko'rinishda teriladi", () => {
+    const route = source(ROUTE);
+    expect(route).toContain("tel:${canonicalPhone(phone)");
+    expect(route).not.toContain("tel:${phone.replace(");
+    expect(route.match(/href=\{dialHref\}/g)?.length).toBe(2);
+  });
+
+  test("uzun xizmat nomi panelni ekrandan chiqarib yubormaydi", () => {
+    const route = source(ROUTE);
+    // Xizmat / Xodim / Sana kataklari — uchala ham `min-w-0` bilan.
+    expect(route.match(/<div className="min-w-0">/g)?.length).toBe(3);
+  });
+
+  test("mijoz akkauntsiz tilni o'zi almashtiradi", () => {
+    const route = source(ROUTE);
+    expect(route).toContain("<LanguageSwitcher");
+  });
+
+  test("sarlavha biznes nomini server tomonda oladi", () => {
+    const route = source(ROUTE);
+    expect(route).toContain("getPublicBookingMeta");
+    expect(route).toContain('t("{business} — onlayn qabul"');
+    expect(route).toContain('robots: "noindex,follow"');
+  });
+
+  test("ish vaqti slot oynasidan, ogohlantirish esa faol xodimlar sonidan", () => {
+    const route = source(ROUTE);
+    expect(route).toContain("slots.data?.workWindow || normalizeWorkingHours(workingHours)");
+    expect(source(LINK_CARD)).toContain("link.data.activeStaff === 0");
+  });
+});
