@@ -135,11 +135,11 @@
 - [ ] Cheklov: Telegram bilan ochilgan hisobda ham inson biladigan parol yo'q — bot ichidagi kirish (`authenticateWithoutSession`) email+parol so'raydi; «parol o'rnatish» qadami ikkala ijtimoiy oqim uchun ham keyingi ish
 
 ## 2026-11-05 — Ish vaqti sozlamasi bron slotlarini boshqarsin
-- [x] Sabab: «Ish vaqti» (`businesses.working_hours`) faqat yozuv uchun edi — slotlar esa `presetWindows`/`defaultWindows` ichida preset soatlaridan (`defaults.workStart/workEnd`) hisoblanardi, xodim jadvali bo'lmasa. Shuning uchun 00:00-00:00 deb yozish bron sahifasida o'zgarmadi.
+- [x] Sabab: «Ish vaqti» (`business_settings.working_hours`) faqat yozuv uchun edi — slotlar esa `presetWindows`/`defaultWindows` ichida preset soatlaridan (`defaults.workStart/workEnd`) hisoblanardi, xodim jadvali bo'lmasa. Shuning uchun 00:00-00:00 deb yozish bron sahifasida o'zgarmadi.
 - [x] Yechim: `src/lib/work-hours.server.ts` — `businessWorkWindows()` bitta manba; avval sozlamadagi matnni `parseWorkingHours()` bilan o'qiydi, o'qilmasa presetga qaytadi. Dashboard (`appointments.functions.ts`) va ommaviy bron (`public-booking.functions.ts`) endi shuni chaqiradi (ikki nusxadagi `defaults.workStart` o'chirildi).
 - [x] Xavfsizlik qoidasi: hech kimsining tuzatmagan standart yozuv (`SHIPPED_WORKING_HOURS = "09:00 - 20:00"`) hisobga olinmaydi — aks holda klub 12:00-23:00 o'rniga 09:00-20:00 ko'rsatib qo'yar edi. Xodimning o'z `work_schedules` qatori ustun bo'lib qoladi.
 - [x] «00:00-00:00» — sutka bo'yi ochiq deb olinadi (0-1440), yorliq "00:00–24:00"; teskari tartib (`18:00 09:00`) va o'qilmaydigan matn — `null`, ya'ni zaxira jadval ishlaydi.
 - [x] Sozlamalar sahifasida maydonga placeholder va izoh qo'shildi (4 til: uz/kaa/ru/en).
 - [x] Tekshiruv: 500 test / 43 fayl, `tsc --noEmit` toza, `vite build` muvaffaqiyatli.
-- [ ] Deploy + jonli tekshiruv: sozlamada 09:00-13:00 qilib, `/b/<slug>`da faqat shu oraliq slot chiqishini ko'rish
-- [x] Birinchi deploy'dan keyin jonli tekshiruv: `/b/b58f9b67663e419d` hali 09:00–18:00 ko'rsatdi. Sabab — `working_hours` `businesses`da emas, `business_settings`da (PostgREST nodto'g'ri jadvaldan jimina `null` qaytaradi). Manzil to'g'rilandi va testga qo'yildi: `work-hours.server.ts` `from("business_settings")` o'qishi shart.
+- [x] Deploy + jonli tekshiruv (`c6a148c`, `keta-sales-3f03dcs64` ● Ready, www.keta.one): `/b/b58f9b67663e419d` yorlig'i endi «00:00–24:00», ertaga (2026-11-06) uchun slotlar 00:00→22:00 — oxirgi boshlanish 22:00, chunki tanlangan xizmat 120 daqiqa va 24:00 dan oshmasligi kerak; bugun uchun o'tgan vaqtlar taklif qilinmaydi («Bul kúnge bosh waqıt joq»).
+- [x] Birinchi deploy (`6dee813`)dan keyin tekshiruvda `/b/b58f9b67663e419d` hali 09:00–18:00 ko'rsatdi. Sabab — `working_hours` `businesses`da emas, `business_settings`da (PostgREST nodto'g'ri jadvaldan jimina `null` qaytaradi). Manzil to'g'rilandi va testga qo'yildi: `work-hours.server.ts` `from("business_settings")` o'qishi shart.
