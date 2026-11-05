@@ -73,15 +73,18 @@ export const getAuthSession = createServerFn({ method: "GET" }).handler(async ()
  * Kirish sahifasi qaysi usullarni ko'rsatishi mumkin.
  *
  * Birorta kalitning o'zi brauzerga chiqmaydi: Google uchun faqat bayroq,
- * Telegram uchun esa botning ochiq foydalanuvchi nomi (widget shu nomni so'raydi)
- * qaytadi. Sozlanmagan holatda tugmalar ko'rinmaydi, parol oqimi o'zgarmaydi.
+ * Telegram uchun esa botning ochiq ma'lumotlari (foydalanuvchi nomi va raqamli
+ * ID'si — ruxat sahifasi shu ikkisini so'raydi) qaytadi. Sozlanmagan holatda
+ * tugmalar ko'rinmaydi, parol oqimi o'zgarmaydi.
  */
 export const getAuthProviders = createServerFn({ method: "GET" }).handler(async () => {
   const { googleSecrets } = await import("./google-oauth.server");
   const telegram = await import("./telegram-login.server");
+  const bot = await telegram.telegramLoginBot(telegram.telegramLoginSecrets());
   return {
     google: googleSecrets() !== null,
-    telegramUsername: await telegram.telegramLoginUsername(telegram.telegramLoginSecrets()),
+    telegramUsername: bot?.username ?? null,
+    telegramBotId: bot?.botId ?? null,
   };
 });
 

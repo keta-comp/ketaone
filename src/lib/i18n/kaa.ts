@@ -380,6 +380,8 @@ const table: Record<string, string> = {
   "Hisob Telegramga bog‘lanishi uchun email kiriting — bir marta so‘raladi.":
     "Akkaunttı Telegramǵa baylaw ushın email kiritiń — bir márte soraladı.",
   "Hisobni ochish": "Akkaunt ashıw",
+  "Telegram bilan kirish": "Telegram arqalı kiriw",
+  "Telegram bilan ro‘yxatdan o‘tish": "Telegram arqalı dizimnen ótiw",
   "Telegram bilan kirish tugadi — qaytadan urinib ko‘ring.": "Telegram arqalı kiriw juwmaklanbadı — qaytadan urınıp kóriń.",
   "Kalit kichik harf, raqam, nuqta yoki tire bilan yoziladi (masalan: ai_assistant).": "Ashle kishik hárip, sana, noqat yaki tire menen jazıladı (mısalı: ai_assistant).",
   "Kam / tugagan": "Az / tamamlanǵan",

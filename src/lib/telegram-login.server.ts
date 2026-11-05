@@ -1,4 +1,4 @@
-// Telegram akkaunt bilan kirish — rasmiy «Login Widget» tugmasi.
+// Telegram akkaunt bilan kirish — `oauth.telegram.org/auth` ruxat oqimi.
 //
 // Arxitektura Google oqimi bilan bir xil, chunki muammo bir xil: sessiya
 // cookie'sini faqat bizning serverimiz o'z domenida yaza oladi. Shuning uchun
@@ -62,24 +62,33 @@ export function telegramLoginSecrets(): TelegramSecrets | null {
   return { botToken, linkKey: deriveLinkKey(botToken) };
 }
 
-let usernameCache: { at: number; value: string | null } | null = null;
-const USERNAME_TTL_MS = 10 * 60_000;
+let botCache: { at: number; value: TelegramLoginBot | null } | null = null;
+const BOT_TTL_MS = 10 * 60_000;
+
+export type TelegramLoginBot = {
+  username: string;
+  /** `oauth.telegram.org/auth?bot_id=` — ruxat sahifasi raqamli ID bilan ishlaydi. */
+  botId: number;
+};
 
 /**
- * Widget `data-telegram-login` atributi bot foydalanuvchi nomini so'raydi.
- * U env'da saqlanmaydi — `getMe`dan olinadi va 10 daqiqaga kerak bo'lmasligi
- * uchun xatolikda ham javob saqlanadi (har sahifa ochishda Telegram urilmaydi).
+ * Tugma ikki narsani so'raydi: botning ochiq foydalanuvchi nomi va raqamli ID'si.
+ * Ikkalasi ham env'da saqlanmaydi — `getMe`dan olinadi va 10 daqiqaga kerak
+ * bo'lmasligi uchun xatolikda ham javob saqlanadi (har sahifa ochishda Telegram
+ * urilmaydi).
  */
-export async function telegramLoginUsername(secrets: TelegramSecrets | null): Promise<string | null> {
+export async function telegramLoginBot(secrets: TelegramSecrets | null): Promise<TelegramLoginBot | null> {
   if (!secrets) return null;
-  if (usernameCache && Date.now() - usernameCache.at < USERNAME_TTL_MS) return usernameCache.value;
+  if (botCache && Date.now() - botCache.at < BOT_TTL_MS) return botCache.value;
   try {
     const me = await getMe(secrets.botToken);
-    const value = typeof me.username === "string" && me.username ? me.username : null;
-    usernameCache = { at: Date.now(), value };
+    const username = typeof me.username === "string" && me.username ? me.username : null;
+    const botId = Number.isInteger(me.id) && me.id > 0 ? me.id : null;
+    const value = username && botId ? { username, botId } : null;
+    botCache = { at: Date.now(), value };
     return value;
   } catch {
-    usernameCache = { at: Date.now(), value: null };
+    botCache = { at: Date.now(), value: null };
     return null;
   }
 }

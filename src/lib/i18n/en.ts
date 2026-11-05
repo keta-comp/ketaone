@@ -380,6 +380,8 @@ const table: Record<string, string> = {
   "Hisob Telegramga bog‘lanishi uchun email kiriting — bir marta so‘raladi.":
     "Enter an email to link this account to Telegram — it is asked only once.",
   "Hisobni ochish": "Open the account",
+  "Telegram bilan kirish": "Sign in with Telegram",
+  "Telegram bilan ro‘yxatdan o‘tish": "Sign up with Telegram",
   "Telegram bilan kirish tugadi — qaytadan urinib ko‘ring.": "Telegram sign-in did not finish — please try again.",
   "Kalit kichik harf, raqam, nuqta yoki tire bilan yoziladi (masalan: ai_assistant).": "The key uses lowercase letters, digits, dots or dashes (for example: ai_assistant).",
   "Kam / tugagan": "Low / depleted",

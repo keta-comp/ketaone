@@ -248,16 +248,33 @@ describe("telegram_identities jadvali tenant ma'lumoti emas", () => {
 describe("/auth sahifasidagi Telegram tugmasi", () => {
   const page = readFileSync(fileURLToPath(new URL("../routes/auth.tsx", import.meta.url)), "utf8");
 
-  test("Telegram widget'i Google tugmasidan keyin va faqat bot nomi bo'lsa ko'rinadi", () => {
-    expect(page).toContain("https://telegram.org/js/telegram-widget.js");
-    expect(page).toContain('script.setAttribute("data-telegram-login", username)');
-    expect(page.indexOf("<GoogleMark />")).toBeLessThan(page.indexOf("<TelegramLoginWidget"));
-    expect(page).toContain("{telegramUsername && (");
+  test("tugma Google'dan keyin va faqat bot nomi + ID bo'lsa ko'rinadi", () => {
+    expect(page.indexOf("<GoogleMark />")).toBeLessThan(page.indexOf("<TelegramLoginButton"));
+    expect(page).toContain("{telegramBot && (");
+    // Ruxat sahifasi raqamli ID'ni so'raydi — u `getMe`dan keladi, env'dan emas.
+    expect(page).toContain("botId={telegramBot.botId}");
+    expect(page).toContain("const botId = providers.telegramBotId");
   });
 
-  test("widget javobi yashirin form orqali POST bo'ladi", () => {
+  test("bosilganda Telegram'ning o'z ruxat sahifasiga o'tamiz", () => {
+    expect(page).toContain("https://oauth.telegram.org/auth?bot_id=");
+    expect(page).toContain("&origin=");
+    expect(page).toContain("&return_to=");
+    // Ruxat sahifasi faqat Telegram tillarini biladi — qaraqalpaqcha o'zbekchaga qaytadi.
+    expect(page).toContain('lang=${TELEGRAM_LANG[lang]}');
+    expect(page).toContain('{ uz: "uz", kaa: "uz", ru: "ru", en: "en" }');
+  });
+
+  test("rasmiy iframe widget'iga qaytmaymiz — matnni o'zimiz beramiz", () => {
+    expect(page).not.toContain("telegram-widget.js");
+    expect(page).toContain("{label}");
+    expect(page).toContain('t("Telegram bilan kirish")');
+  });
+
+  test("ruxatdan qaytgan javob yashirin form orqali POST bo'ladi", () => {
     expect(page).toContain('form.action = "/api/auth/telegram/verify"');
-    expect(page).toContain('"data-onauth", "onTelegramAuth(user)"');
+    expect(page).toContain('form.enctype = "application/x-www-form-urlencoded"');
+    expect(page).toContain('addField("hash", String(user["hash"] ?? ""))');
     // Hash butun to'plam ustidan hisoblanadi — tashirib bo'lmaydigan maydonlar.
     for (const field of ["auth_date", "first_name", "id", "last_name", "photo_url", "username"]) {
       expect(page).toContain(`"${field}"`);
@@ -268,19 +285,16 @@ describe("/auth sahifasidagi Telegram tugmasi", () => {
     expect(page).toContain('action="/api/auth/telegram/signup"');
     expect(page).toContain('name="email"');
   });
+});
 
-  test("tugmaning matni sayt tili bilan bir xil tilga moslanadi", () => {
-    expect(page).toContain('script.setAttribute("data-lang", TELEGRAM_LANG[lang])');
-    expect(page).toContain('lang={lang}');
-    // Telegram'ning tarjima jadvalida qaraqalpaqcha yo'q — xuddi `intl` kabi
-    // o'zbekchaga qaytadi (`lang=uz` → «Telegram bilan kirish»).
-    expect(page).toContain('{ uz: "uz", kaa: "uz", ru: "ru", en: "en" }');
-  });
+describe("#tgAuthResult javobini o'qish", () => {
+  const page = readFileSync(fileURLToPath(new URL("../routes/auth.tsx", import.meta.url)), "utf8");
 
-  test("qorong'i Windows'da tugma atrofidagi qora to'rtburchak qolmaydi", () => {
-    // iframe ichidagi sahifa `color-scheme: light dark` — operatsion tizimga
-    // ergashadi. Biz yorug' rejimni majburlaymiz va burchaklarni qirqamiz.
-    expect(page).toContain('style={{ colorScheme: "light" }}');
-    expect(page).toContain("overflow-hidden rounded-[14px]");
+  test("hash Telegram'ning baz64url JSON javobi sifatida yechiladi", () => {
+    expect(page).toContain("tgAuthResult=([^&]*)");
+    expect(page).toContain('.replace(/-/g, "+").replace(/_/g, "/")');
+    expect(page).toContain("JSON.parse(json)");
+    // Javob hashda qoladi — ikkinchi bosishda takroriy POST bo'lmasligi kerak.
+    expect(page).toContain("postedRef.current = true");
   });
 });

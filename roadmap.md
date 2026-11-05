@@ -93,8 +93,8 @@
 - [ ] Neon SQL: `supabase/migrations/20261105150000_google_identities.sql` (idempotent — jadval bo'lsa «skipping» deydi)
 - [ ] Cheklov (keyingi ish): faqat Google bilan ochilgan hisobda inson biladigan parol yo'q — Telegram bot ichidagi kirish (`authenticateWithoutSession`) email+parol so'raydi; «parol o'rnatish» qadami qo'shilmaguncha bunday akkaunt botga kira olmaydi
 
-## 2026-11-05 — Telegram akkaunt bilan kirish (rasmiy «Login Widget»)
-- [x] Arxitektura: brauzerda Telegram tugmasi → widget `authData`ni `onTelegramAuth`ga beradi → biz hech qanday o'zgartirishsiz `/api/auth/telegram/verify`ga POST qilamiz → server tekshiradi → sessiya `keta.one` domenida o'zimiz qo'yiladigan `keta_session` cookie orqali ochiladi. Google oqimi bilan bir xil sabab: sessiya cookie'sini faqat bizning serverimiz o'z domenida yaza oladi.
+## 2026-11-05 — Telegram akkaunt bilan kirish (o'z tugmamiz + `oauth.telegram.org/auth`)
+- [x] Arxitektura: brauzerda Telegram tugmasi → ruxat sahifasidan qaytgan `authData`ni biz hech qanday o'zgartirishsiz `/api/auth/telegram/verify`ga POST qilamiz → server tekshiradi → sessiya `keta.one` domenida o'zimiz qo'yiladigan `keta_session` cookie orqali ochiladi. Google oqimi bilan bir xil sabab: sessiya cookie'sini faqat bizning serverimiz o'z domenida yaza oladi.
 - [x] Tekshiruv (https://core.telegram.org/api/widgets): `hash = HEX(HMAC_SHA256(SHA256(bot_token), data_check_string))`, bunda `data_check_string` — `hash`/`next`/`return_url`dan tashqari barcha maydonlar alifbo tartibida `key=value`, `\n` bilan ulangan; `auth_date` 15 daqiqa yangi (+60s buron); solishtirish doimiy vaqtda; `photo_url` ham ro'yxatda qoladi (tushirib qolsak hash yonadi).
 - [x] Hisob mavjud parol oqimi orqali: yangi akkaunt `/sign-up/email` — `machinePassword()` bilan ochiladi, so'ng `resolveSessionByPassword` sessiya cookie'sini qaytaradi. Eski foydalanuvchilarning parol yo'liga tegilmaydi.
 - [x] Sirlar: ALOHIDA ENV YO'Q — mavjud `TELEGRAM_BOT_TOKEN`ning o'zi yetadi. `telegram_identities.auth_secret` AES-256-GCM kaliti token'dan HKDF bilan (`info: "telegram.machine-password"`, salt `ketaone.telegram`) chiqadi, shuning uchun Google kalitidan ajraladi. DIQQAT: token almashtirilsa Telegram orqali ochilgan hisoblarning mashina parollari ochilmaydi.
@@ -102,7 +102,7 @@
 - [x] Dublikat yo'q: email bazada bo'lsa (`neon_auth."user"`) ikkinchi hisob OCHILMAYDI — mijoz parol bilan kirishga qaytadi (`?notice=email_taken`); `user_id` va `lower(email)` unique + `ON CONFLICT` poyga qayta o'qish bilan qoplanadi.
 - [x] Tenant ma'lumoti emas: RLS yoqilgan, `app_user`ga birorta huquq/siyosat yo'q, faqat `app_service`; `user_id → neon_auth."user"(id) ON DELETE CASCADE`.
 - [x] Open redirect yo'q: `?next=` faqat sayt ichidagi nisbiy manzil (`safeNext` — Google bilan endi bitta umumiy modul `external-login.server.ts`dan olinadi).
-- [x] Kalit sozlanmagan / `getMe` yonilgan bo'lsa tugma ko'rinmaydi (`getAuthProviders` → `telegramUsername: null`), parol sahifasi o'zgarmaydi. Bot nomi env'da saqlanmaydi — `getMe`dan olinadi va 10 daqiqaga keraklanadi.
+- [x] Kalit sozlanmagan / `getMe` yonilgan bo'lsa tugma ko'rinmaydi (`getAuthProviders` → `telegramUsername` va `telegramBotId`: `null`), parol sahifasi o'zgarmaydi. Bot nomi va raqamli ID env'da saqlanmaydi — `getMe`dan olinadi va 10 daqiqaga keraklanadi.
 - [x] i18n: 4 ta yangi qator en/ru/kaa (+uz asli) — tasdiqlash sarlavhasi, email qadami, tugma va xato xabari (`telegram_failed`).
 - [x] Tekshiruv: 483 test / 43 fayl o'tdi, `tsc --noEmit` toza, `vite build` muvaffaqiyatli
 - [x] BotFather: `/setdomain` → `www.keta.one` (egasi qo'ydi — iframe endi «Bot domain invalid» demaydi, tugma chiqadi)
@@ -110,5 +110,9 @@
 - [x] Jonli tekshiruvdan keyingi ikki tuzatish (egasi rasm ko'rsatdi):
   - [x] Tugma matni Inglizcha edi, sahifa esa Qaraqalpaqsha → `data-lang` qo'shildi. Telegram jadvalida `kaa` yo'q (tekshirildi: `lang=uz` → «Telegram bilan kirish», `lang=ru` → «Войти через Telegram», `kaa`/`kk`/`az` → Inglizcha), shuning uchun kaa → uz (xuddi `intl: "uz-UZ"` kabi).
   - [x] Tugma atrofi qora to'rtburchak: Telegram'ning `widget-frame.css` `:root { color-scheme: light dark }` — iframe ichki sahifasi operatsion tizim rejimiga ergashadi, qorong'i Windows'da canvas qora bo'ladi (bizning sayt doim yorug'). Host divga `color-scheme: light` va `overflow-hidden rounded-[14px]` qo'yildi — burchaklar endi biz tomonimizdan qirqiladi.
+  - [x] Ikkinchi qadam: «Telegram arqalı kiriw» matni uchun iframe'ni BUTUNLAY o'chirdik. `telegram-widget.js?22`da `allowedAttrs = size, userpic, init_auth, request_access, radius, min_width, max_width, lang` — matn atributi yo'q, `lang=kaa`/`kk` esa Inglizchaga qaytadi. Endi tugma bizniki (Google tugmasi bilan bir xil `clay-raised` ko'rinishi), matni sayt tilidan olinadi, qora kanvas ham qolmaydi.
+    - O'tish manzili — Telegram'ning o'zi ishlatadigan sahifa: `https://oauth.telegram.org/auth?bot_id=<getMe.id>&origin=<sayt origin>&lang=<uz|ru|en>&return_to=https://www.keta.one/auth?mode=login&redirect=<next>`.
+    - Ruxatdan keyin Telegram `#tgAuthResult=<base64url JSON>` bilan qaytadi (shu shartnomani `telegram-widget.js`dagi `haveTgAuthResult()` ham tasdiqlaydi): sahifa uni yechib, eski yashirin form orqali `/api/auth/telegram/verify`ga POST qiladi va javobni URL'dan tozalaydi. Server tekshiruvi umuman o'zgarmadi.
+    - Tekshiruv: 486 test / 43 fayl o'tdi, `tsc --noEmit` toza, `vite build` muvaffaqiyatli.
 - [ ] Jonli sinov: egasi `/auth`da Telegram tugmasi bilan kiritadi — birinchi bo'lib email qadami, keyingi kirish to'g'ridan-to'g'ri sessiyaga
 - [ ] Cheklov: Telegram bilan ochilgan hisobda ham inson biladigan parol yo'q — bot ichidagi kirish (`authenticateWithoutSession`) email+parol so'raydi; «parol o'rnatish» qadami ikkala ijtimoiy oqim uchun ham keyingi ish

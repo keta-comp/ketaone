@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 /**
- * Telegram widget'ning javobi (authData) shu yerga POST bo'ladi.
+ * Telegram ruxat javobi (authData) shu yerga POST bo'ladi.
  *
  * Xavfsizlik bo'g'inlari: `hash` bot tokenidan chiqarilgan maxfiy kalit bilan
  * tekshiriladi, `auth_date` endigina 15 daqiqa ichida bo'lishi kerak, email

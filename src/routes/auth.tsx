@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, Eye, EyeOff } from "lucide-react";
 import { toast } from "sonner";
@@ -97,12 +97,28 @@ function GoogleMark() {
 }
 
 /**
- * Telegram'ning o'z «Login Widget» tugmasi.
+ * Telegram'ning qog'oz samolyot belgisi.
  *
- * Tugmani biz chizmaymiz: `telegram-widget.js` iframe'ni shu bo'sh `div` ichiga
- * qo'yadi va foydalanuvchi tasdiqlagach `authData`ni `onTelegramAuth`ga beradi.
- * Bizning vazifamiz — o'sha javobni hech qanday o'zgartirishsiz serverga POST
- * qilish (hash maydonlarning to'liq to'plami ustidan hisoblanadi).
+ * Brend rangi (ko'k) CSS'dan olinmaydi — tugma qorong'i rejimda ham taniladigan
+ * bir xil ko'rinishi kerak.
+ */
+function TelegramMark() {
+  return (
+    <svg
+      aria-hidden="true"
+      focusable="false"
+      viewBox="0 0 24 24"
+      className="h-[18px] w-[18px] shrink-0"
+      fill="#2AABEE"
+    >
+      <path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm5.56 7.28l-1.86 8.77c-.14.62-.51.77-1.03.48l-2.85-2.1-1.37 1.32c-.15.15-.28.28-.57.28l.2-2.9 5.27-4.76c.23-.2-.05-.32-.35-.12l-6.52 4.11-2.81-.88c-.61-.19-.62-.61.13-.9l10.98-4.23c.51-.19.96.12.78 1.03z" />
+    </svg>
+  );
+}
+
+/**
+ * Ruxat javobidagi maydonlar — server ularning to'liq to'plami ustidan hisoblangan
+ * hashni tekshiradi, bitta maydonni tushirib qolsak tekshiruv yonadi.
  */
 const TELEGRAM_DATA_FIELDS = [
   "auth_date",
@@ -113,27 +129,62 @@ const TELEGRAM_DATA_FIELDS = [
   "username",
 ] as const;
 
-/**
- * Telegram tugmasi matnini Telegram'ning o'z tarjima jadvalidan oladi
- * (`data-lang`) — biz ichidagi matnni bera olmaymiz: iframe butunlay
- * Telegramniki. Qaraqalpaqsha unda yo'q, shuning uchun xuddi `intl` tanlanmasi
- * kabi o'zbekchaga qaytadi (Telegram `lang=uz` → «Telegram bilan kirish»).
- */
+/** Ruxat sahifasi faqat Telegram'ning tillarini biladi; Qaraqalpaqsha yo'q — o'zbekchaga qaytadi. */
 const TELEGRAM_LANG: Record<Lang, string> = { uz: "uz", kaa: "uz", ru: "ru", en: "en" };
 
-function TelegramLoginWidget({ username, next, lang }: { username: string; next: string; lang: Lang }) {
+/**
+ * `#tgAuthResult=<base64url JSON>` — Telegram qaytish manziliga yopishtiradigan
+ * javob. B64url ni o'zimiz yechamiz (`atob` padding talab qiladi).
+ */
+function parseTgAuthResult(hash: string): Record<string, unknown> | null {
+  const match = /(?:^|&)tgAuthResult=([^&]*)/.exec(hash.replace(/^#/, ""));
+  if (!match) return null;
+  try {
+    const encoded = (match[1] ?? "").replace(/-/g, "+").replace(/_/g, "/");
+    const json = atob(encoded.padEnd(Math.ceil(encoded.length / 4) * 4, "="));
+    const parsed = JSON.parse(json) as unknown;
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Telegram ruxat sahifasiga olib boruvchi o'z tugmamiz.
+ *
+ * Telegram'ning rasmiy «Login Widget» iframe'ida matnni biz bera olmaymiz — u
+ * faqat Telegram'ning o'z tarjima jadvalidan oladi, Qaraqalpaqsha esa unda yo'q.
+ * Shuning uchun tugmani o'zimiz chizamiz (matn sayt tili bilan bir xil) va
+ * bosilganda Telegram'ning o'zi ishlatadigan `oauth.telegram.org/auth` sahifasiga
+ * top-level o'tamiz. Ruxatdan qaytish Telegram'ning hujjatidagi `#tgAuthResult`
+ * orqali bo'ladi; javobni bizning eski yo'lga — `/api/auth/telegram/verify`ga —
+ * `application/x-www-form-urlencoded` POST qilamiz, server tekshiruvi o'zgarmaydi.
+ */
+function TelegramLoginButton({
+  botId,
+  next,
+  lang,
+  label,
+}: {
+  botId: number;
+  next: string;
+  lang: Lang;
+  label: string;
+}) {
   const hostRef = useRef<HTMLDivElement>(null);
+  // Bir marta yuborilgan bo'lsa ikkinchi POST bo'lmaydi.
+  const postedRef = useRef(false);
 
-  useEffect(() => {
-    const host = hostRef.current;
-    if (!host) return;
-    const telegramWindow = window as unknown as {
-      onTelegramAuth?: (user: Record<string, unknown>) => void;
-    };
-
-    telegramWindow.onTelegramAuth = (user) => {
+  const postAuthResult = useCallback(
+    (user: Record<string, unknown>) => {
+      const host = hostRef.current;
+      if (!host) return;
+      postedRef.current = true;
       const form = document.createElement("form");
       form.method = "post";
+      form.enctype = "application/x-www-form-urlencoded";
       form.action = "/api/auth/telegram/verify";
       const addField = (name: string, value: string) => {
         const input = document.createElement("input");
@@ -146,44 +197,46 @@ function TelegramLoginWidget({ username, next, lang }: { username: string; next:
         const value = user[field];
         if (typeof value === "string" || typeof value === "number") addField(field, String(value));
       }
+      addField("hash", String(user["hash"] ?? ""));
       addField("next", next);
       host.append(form);
       form.submit();
-    };
+    },
+    [next],
+  );
 
-    const script = document.createElement("script");
-    script.src = "https://telegram.org/js/telegram-widget.js?22";
-    script.async = true;
-    script.setAttribute("data-telegram-login", username);
-    script.setAttribute("data-size", "large");
-    script.setAttribute("data-radius", "14");
-    script.setAttribute("data-lang", TELEGRAM_LANG[lang]);
-    script.setAttribute("data-userpic", "false");
-    script.setAttribute("data-onauth", "onTelegramAuth(user)");
-    host.append(script);
+  useEffect(() => {
+    if (postedRef.current) return;
+    const user = parseTgAuthResult(window.location.hash);
+    if (!user) return;
+    // Imzolangan javob URL'da qolib ketmasin — Telegram'ning o'zi ham shunday qiladi.
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    postAuthResult(user);
+  }, [postAuthResult]);
 
-    return () => {
-      delete telegramWindow.onTelegramAuth;
-      host.replaceChildren();
-    };
-  }, [username, next, lang]);
+  const { origin } = window.location;
+  // Qaytish manzili to'liq yoziladi: Telegram uni faqat `/setdomain` qo'yilgan
+  // domenning ichida deb qabul qiladi.
+  const returnTo = `${origin}/auth?mode=login&redirect=${encodeURIComponent(next)}`;
+  const consentUrl = `https://oauth.telegram.org/auth?bot_id=${botId}&origin=${encodeURIComponent(origin)}&lang=${TELEGRAM_LANG[lang]}&return_to=${encodeURIComponent(returnTo)}`;
 
-  // iframe'ning ichki sahifasi operatsion tizim rang rejimiga ergashadi: qorong'i
-  // Windows'da tugmaning atrofi qora to'rtburchak bo'lib qoladi. Shu sababli biz
-  // yorug' rejimni majburlaymiz va burchaklarni o'zimiz qirqib tashlaymiz.
   return (
-    <div
-      ref={hostRef}
-      className="mx-auto min-h-10 w-fit overflow-hidden rounded-[14px]"
-      style={{ colorScheme: "light" }}
-    />
+    <div ref={hostRef}>
+      <a
+        href={consentUrl}
+        className="clay-raised flex w-full items-center justify-center gap-2.5 bg-card py-2.5 text-sm font-medium text-foreground"
+      >
+        <TelegramMark />
+        {label}
+      </a>
+    </div>
   );
 }
 
 /**
  * Telegram uchun bir martalik email qadami.
  *
- * Widget javobi tekshirilib shifrlangan HttpOnly cookie'da qoldi — bu ekran faqat
+ * Ruxat javobi tekshirilib shifrlangan HttpOnly cookie'da qoldi — bu ekran faqat
  * manzilni so'raydi va uni o'sha cookie bilan birga `/api/auth/telegram/signup`ga
  * POST qiladi. Email parol bilan ochilgan bo'lsa ikkinchi hisob ochilmaydi.
  */
@@ -263,13 +316,15 @@ function AuthPage() {
   const [busy, setBusy] = useState(false);
   // Kalitlar sozlanmagan bo'lsa tugmalar ko'rinmaydi — eski kirish oqimi o'zgarmaydi.
   const [googleEnabled, setGoogleEnabled] = useState(false);
-  const [telegramUsername, setTelegramUsername] = useState<string | null>(null);
+  const [telegramBot, setTelegramBot] = useState<{ username: string; botId: number } | null>(null);
 
   useEffect(() => {
     void getAuthProviders()
       .then((providers) => {
         setGoogleEnabled(providers.google);
-        setTelegramUsername(providers.telegramUsername);
+        const username = providers.telegramUsername;
+        const botId = providers.telegramBotId;
+        setTelegramBot(username && botId ? { username, botId } : null);
       })
       .catch(() => undefined);
   }, []);
@@ -398,7 +453,7 @@ function AuthPage() {
           </p>
         )}
 
-        {!adminOnly && mode !== "recover" && (googleEnabled || telegramUsername) && (
+        {!adminOnly && mode !== "recover" && (googleEnabled || telegramBot) && (
           <div className="mt-6 space-y-4">
             {googleEnabled && (
               <a
@@ -409,11 +464,14 @@ function AuthPage() {
                 {mode === "register" ? t("Google bilan ro‘yxatdan o‘tish") : t("Google bilan kirish")}
               </a>
             )}
-            {telegramUsername && (
-              <TelegramLoginWidget
-                username={telegramUsername}
+            {telegramBot && (
+              <TelegramLoginButton
+                botId={telegramBot.botId}
                 next={redirectTo ?? "/dashboard"}
                 lang={lang}
+                label={
+                  mode === "register" ? t("Telegram bilan ro‘yxatdan o‘tish") : t("Telegram bilan kirish")
+                }
               />
             )}
             <div className="flex items-center gap-3 text-xs text-muted-foreground">

@@ -380,6 +380,8 @@ const table: Record<string, string> = {
   "Hisob Telegramga bog‘lanishi uchun email kiriting — bir marta so‘raladi.":
     "Введите email, чтобы привязать аккаунт к Telegram — спрашивается один раз.",
   "Hisobni ochish": "Создать аккаунт",
+  "Telegram bilan kirish": "Войти через Telegram",
+  "Telegram bilan ro‘yxatdan o‘tish": "Зарегистрироваться через Telegram",
   "Telegram bilan kirish tugadi — qaytadan urinib ko‘ring.": "Вход через Telegram не завершился — попробуйте снова.",
   "Kalit kichik harf, raqam, nuqta yoki tire bilan yoziladi (masalan: ai_assistant).": "Ключ состоит из строчных букв, цифр, точек или дефисов (пример: ai_assistant).",
   "Kam / tugagan": "Мало / закончилось",
