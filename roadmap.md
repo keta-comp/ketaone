@@ -77,3 +77,16 @@
 - [x] Egasi Google AI Studio’dan bepul kalit oldi va Vercel’ga `GEMINI_API_KEY` (Secret, production) qilib qo‘ydi — kod o‘zgarmadi: gateway to‘g‘ridan-to‘g‘ri Gemini’ning OpenAI-mos API’sini chaqiradi, model `gemini-2.5-flash`
 - [x] Tarif qulfi to‘siq emas: `VITE_BILLING_ENFORCED` production’da yo‘q ⇒ `hasFeature(…, "ai_assistant")` hamma ish joyida `true`
 - [ ] Jonli sinov: «AI yordamchi» savolga ma‘lumotli javob beradi va «AI CRM sozlash» chati ishlashi egasi tomonidan tekshiriladi
+
+## 2026-11-05 — Google akkaunt bilan kirish (kalitsiz holatda yoqilmagan)
+- [x] Arxitektura tanlovi: Better Auth'ning o'z ijtimoiy oqimi EMAS — unda sessiya cookie'si auth xizmatining domenida qoladi, bizning server esa faqat o'z (`keta.one`) domenimizdagi cookie'ni ko'radi. Shuning uchun code+PKCE oqimini o'zimiz yurgizamiz, ID token'ni JWKS orqali tekshiramiz, hisobni esa MAVJUD `/sign-up/email` + `/sign-in/email` nuqtalari orqali ochamiz
+- [x] Eski parol yo'liga tegilmadi: `auth.server.ts` faqat qo'shimcha eksportlar oldi (`createSessionBySignUp`, `resolveSessionByPassword`, `sessionCookieHeader`) — 21 ishlaydigan ish joyining kirishi o'zgarmadi
+- [x] Dublikat hisob mumkin emas: Google email'i `neon_auth."user"`da allaqachon bo'lsa provisioning to'xtaydi (`email_taken` xabari), baza xatosida ham fail-closed; `google_identities` jadvalida `lower(email)` va `user_id` unique indexlari qo'shimcha to'siq
+- [x] Mashina paroli `public.google_identities.auth_secret`da AES-256-GCM bilan shifrlangan (kalit — `GOOGLE_LINK_KEY`, faqat muhitda); tokenlar hech qayerda loglanmaydi
+- [x] CSRF/open-redirect himoyasi: state+nonce+PKCE shifrlangan qisqa muddatli HttpOnly SameSite=Lax cookie'nda (10 daqiqa), `?next=` faqat sayt ichidagi nisbiy manzil
+- [x] Kalitlar bo'lmasa funksiya yo'q: `/api/auth/google/start` → 404 "Google bilan kirish sozlanmagan.", `/auth` sahifasida tugma ko'rinmaydi (`getAuthProviders` false) — shu holatda deploy jonli bazaga tegizmaydi
+- [x] Tekshiruv: 458 test o'tdi, `tsc --noEmit` toza, `vite build` muvaffaqiyatli; jonli tekshiruv — `/` 200, `/auth` 307, `/api/health` ok, `callback` kalitsiz `/auth?mode=login` ga qaytadi
+- [ ] Egasi Google Cloud Console'da OAuth client yaratadi (Web application, redirect `https://www.keta.one/api/auth/google/callback`)
+- [ ] Vercel'ga uchta Secret: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_LINK_KEY`
+- [ ] Neon SQL Editor'da `20261105150000_google_identities.sql` qo'llanadi (jadval bo'lmasa Google orqali birinchi kirish "failed" ga chiqadi)
+- [ ] Cheklov (keyingi ish): faqat Google bilan ochilgan hisobda parol yo'q — Telegram bot ichidagi kirish (`authenticateWithoutSession`) email+parol so'raydi; "parol o'rnatish" qadami qo'shilmaguncha bunday akkaunt botga kira olmaydi
