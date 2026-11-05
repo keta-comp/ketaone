@@ -201,4 +201,18 @@ describe("Google oqimi eski parol yo'liga tegizmaydi", () => {
     expect(page).toContain('{googleEnabled && !adminOnly && mode !== "recover" && (');
     expect(page).toContain("/api/auth/google/start?next=");
   });
+
+  test("tugmada Google'ning to'rt rangli belgisi bor", () => {
+    const page = readFileSync(
+      fileURLToPath(new URL("../routes/auth.tsx", import.meta.url)),
+      "utf8",
+    );
+    // Belgining o'zi Google brend qoidasidagi to'rt rangda chiziladi:
+    // tugma qorong'i rejimda ham bir xil ko'rinishi uchun rang `currentColor` emas.
+    for (const color of ["#FFC107", "#FF3D00", "#4CAF50", "#1976D2"]) expect(page).toContain(color);
+    expect(page).not.toMatch(/<GoogleMark[^>]*fill="currentColor"/);
+    // Rasm matndan ajralib turishi kerak va ekran o'quvchisi uni o'qimasligi lozim.
+    expect(page).toContain("<GoogleMark />");
+    expect(page).toContain('aria-hidden="true"');
+  });
 });
