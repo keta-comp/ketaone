@@ -118,15 +118,6 @@ function upstreamMessage(body: unknown, fallback: string): string {
 }
 
 export async function signUpWithPassword(input: { email: string; password: string; name: string }) {
-  const { userId, cookie } = await createSessionBySignUp(input);
-  persist(cookie);
-  return { userId };
-}
-
-/** Ro'yxatdan o'tish + sessiya cookie qiymati (saqlamasdan). */
-export async function createSessionBySignUp(
-  input: { email: string; password: string; name: string },
-): Promise<{ userId: string; cookie: string }> {
   const response = await authFetch("/sign-up/email", {
     method: "POST",
     body: { email: input.email, password: input.password, name: input.name },
@@ -134,7 +125,8 @@ export async function createSessionBySignUp(
   if (response.status >= 400 || !response.cookie) {
     throw new Error(upstreamMessage(response.body, "Ro'yxatdan o'tish amalga oshmadi."));
   }
-  return { userId: upstreamUserId(response.body), cookie: response.cookie };
+  persist(response.cookie);
+  return { userId: upstreamUserId(response.body) };
 }
 
 async function verifyPassword(input: { email: string; password: string }): Promise<{ userId: string; cookie: string }> {
@@ -156,25 +148,54 @@ export async function signInWithPassword(input: { email: string; password: strin
 }
 
 /**
- * Sessiya cookie'sini qiymat bilan qaytaradi, saqlamaydi.
+ * Google bilan kirish — Neon Auth'ning (Better Auth) o'z ijtimoiy oqimi.
  *
- * Brauzer sakraydigan oqimlarda (Google) javobni biz o'z Response'imizda
- * yig'amiz: `setCookie` h3 event kontekstiga tayanadi, route handler qaytargan
- * Response esa uni avtomatik olib qolishiga kafolat yo'q. Shuning uchun bu
- * funksiya faqat qiymatni beradi — yozish mas'uliyati chaqiruvchida.
+ * Brauzer Google Identity Services orqali ID token oladi va uni bizga beradi;
+ * token'ni tekshirishni NEON AUTH'NING O'ZI qiladi (JWKS imzosi, issuvchi,
+ * `aud` = Neon sozlamasidagi Client ID va nonce). Shuning uchun client secret
+ * bizning muhitimizda umuman saqlanmaydi — bu fayldagi yagona Google qiymati
+ * ommaviy Client ID.
+ *
+ * Hisob ochish/bog'lash ham Neon Auth'da: yangi email uchun foydalanuvchi
+ * yaratiladi (`neon_auth."user"` triggeri biznesni — tenant — avtomatik ochadi),
+ * tasdiqlangan mavjud email esa o'zining MAVJUD hisobiga bog'lanadi, ya'ni
+ * ikkinchi biznes paydo bo'lmaydi. Sessiya cookie'si esa parol oqimidagi bilan
+ * bir xil funksiya (`persist`) orqali yoziladi — yangi mexanizm yo'q.
  */
-export async function resolveSessionByPassword(input: {
-  email: string;
-  password: string;
-}): Promise<{ userId: string; cookie: string }> {
-  return verifyPassword(input);
+export function googleClientId(): string | null {
+  const value = (process.env["GOOGLE_CLIENT_ID"] ?? "").trim();
+  return value ? value : null;
 }
 
-/** Sessiya cookie'sining nomi va to'liq `Set-Cookie` qatori. */
-export const SESSION_COOKIE_NAME = COOKIE;
+/** Ijtimoiy oqim xatolari: parol yo'lining xabarlari bilan adashmaslik uchun alohida. */
+function googleErrorMessage(body: unknown): string {
+  const message = (body as { message?: unknown } | null)?.message;
+  const raw = typeof message === "string" ? message : "";
+  if (/invalid origin/i.test(raw)) return upstreamMessage(body, "");
+  if (/provider not found|not supported|id token/i.test(raw))
+    return "Google bilan kirish server tomonida sozlanmagan — keta.comp.dev@gmail.com manziliga yozing.";
+  if (/invalid|expired/i.test(raw))
+    return "Google tokeni qabul qilinmadi — sahifani yangilab, qayta urinib ko'ring.";
+  if (/email/i.test(raw)) return "Google hisobingizdagi email qabul qilinmadi — parol bilan kiring.";
+  return "Google bilan kirish tugamadi — qayta urinib ko'ring yoki parol bilan kiring.";
+}
 
-export function sessionCookieHeader(value: string, secure: boolean): string {
-  return `${COOKIE}=${value}; Path=/; Max-Age=${MAX_AGE}; HttpOnly; SameSite=Lax${secure ? "; Secure" : ""}`;
+export async function signInWithGoogleIdToken(input: { token: string; nonce: string }) {
+  const response = await authFetch("/sign-in/social", {
+    method: "POST",
+    body: {
+      provider: "google",
+      idToken: { token: input.token, nonce: input.nonce },
+    },
+  });
+  const userId = upstreamUserId(response.body);
+  // Cookie kelmasa oqim tugamagan (masalan server id_token tarmog'ini yoqmagan:
+  // Better Auth shunchaki authorize URL qaytaradi) — xato haqida xabar beramiz.
+  if (response.status >= 400 || !response.cookie || !userId) {
+    throw new Error(googleErrorMessage(response.body));
+  }
+  persist(response.cookie);
+  return { userId };
 }
 
 /**

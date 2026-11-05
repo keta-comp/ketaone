@@ -58,6 +58,37 @@ export const signIn = createServerFn({ method: "POST" })
     return { userId };
   });
 
+/**
+ * Kirish usullari bayrog'i. Faqat ommaviy qiymat qaytadi: Google Client ID — u
+ * brauzerda Google'ga ko'rsatiladigan kalitning ochiq qismi. Client secret esa
+ * bizning muhitimizda umuman mavjud emas, uni faqat Neon Auth biladi.
+ */
+export const getAuthProviders = createServerFn({ method: "GET" }).handler(async () => {
+  const { googleClientId } = await import("./auth.server");
+  const clientId = googleClientId();
+  return { google: clientId !== null, clientId };
+});
+
+/**
+ * Google ID token'ni Neon Auth'ga berib kirish. Token brauzerda Google Identity
+ * Services'dan olinadi; nonce shu oqimning bir martalik chalkashligi — token'ni
+ * biz so'raganimiz tasdiqlanadi.
+ */
+export const signInWithGoogle = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        token: z.string().min(30).max(8000),
+        nonce: z.string().min(16).max(64),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data }) => {
+    const { signInWithGoogleIdToken } = await import("./auth.server");
+    const { userId } = await signInWithGoogleIdToken({ token: data.token, nonce: data.nonce });
+    return { userId };
+  });
+
 export const signOut = createServerFn({ method: "POST" }).handler(async () => {
   const { signOut: endSession } = await import("./auth.server");
   await endSession();
@@ -67,17 +98,6 @@ export const signOut = createServerFn({ method: "POST" }).handler(async () => {
 export const getAuthSession = createServerFn({ method: "GET" }).handler(async () => {
   const { currentSession } = await import("./auth.server");
   return (await currentSession()) ?? null;
-});
-
-/**
- * Kirish sahifasi qaysi usullarni ko'rsatishi mumkin.
- *
- * Faqat bayroq qaytadi: Google kalitlarining o'zi hech qachon brauzerga chiqmaydi,
- * sozlanmagan holatda esa tugma butunlay ko'rinmaydi.
- */
-export const getAuthProviders = createServerFn({ method: "GET" }).handler(async () => {
-  const { googleSecrets } = await import("./google-oauth.server");
-  return { google: googleSecrets() !== null };
 });
 
 export const applyPasswordReset = createServerFn({ method: "POST" })

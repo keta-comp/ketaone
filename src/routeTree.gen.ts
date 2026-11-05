@@ -64,8 +64,6 @@ import { Route as AuthenticatedDashboardCustomersIndexRouteImport } from './rout
 import { Route as AuthenticatedDashboardCustomersIdRouteImport } from './routes/_authenticated/dashboard.customers.$id'
 import { Route as AuthenticatedSuperAdminOrganizationsIndexRouteImport } from './routes/_authenticated/super-admin.organizations.index'
 import { Route as AuthenticatedSuperAdminOrganizationsIdRouteImport } from './routes/_authenticated/super-admin.organizations.$id'
-import { Route as ApiAuthGoogleCallbackRouteImport } from './routes/api/auth/google/callback'
-import { Route as ApiAuthGoogleStartRouteImport } from './routes/api/auth/google/start'
 import { Route as ApiPublicClickActionRouteImport } from './routes/api/public/click.$action'
 import { Route as ApiPublicInstagramWebhookRouteImport } from './routes/api/public/instagram/webhook'
 import { Route as ApiPublicTelegramDailyReportRouteImport } from './routes/api/public/telegram/daily-report'
@@ -388,16 +386,6 @@ const AuthenticatedSuperAdminOrganizationsIdRoute =
     path: '/organizations/$id',
     getParentRoute: () => AuthenticatedSuperAdminRoute,
   } as any)
-const ApiAuthGoogleCallbackRoute = ApiAuthGoogleCallbackRouteImport.update({
-  id: '/api/auth/google/callback',
-  path: '/api/auth/google/callback',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiAuthGoogleStartRoute = ApiAuthGoogleStartRouteImport.update({
-  id: '/api/auth/google/start',
-  path: '/api/auth/google/start',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ApiPublicClickActionRoute = ApiPublicClickActionRouteImport.update({
   id: '/api/public/click/$action',
   path: '/api/public/click/$action',
@@ -475,8 +463,6 @@ export interface FileRoutesByFullPath {
   '/dashboard/crm/$moduleKey': typeof AuthenticatedDashboardCrmModuleKeyRoute
   '/dashboard/customers/$id': typeof AuthenticatedDashboardCustomersIdRoute
   '/super-admin/organizations/$id': typeof AuthenticatedSuperAdminOrganizationsIdRoute
-  '/api/auth/google/callback': typeof ApiAuthGoogleCallbackRoute
-  '/api/auth/google/start': typeof ApiAuthGoogleStartRoute
   '/api/public/click/$action': typeof ApiPublicClickActionRoute
   '/api/public/instagram/webhook': typeof ApiPublicInstagramWebhookRoute
   '/api/public/telegram/daily-report': typeof ApiPublicTelegramDailyReportRoute
@@ -534,8 +520,6 @@ export interface FileRoutesByTo {
   '/dashboard/crm/$moduleKey': typeof AuthenticatedDashboardCrmModuleKeyRoute
   '/dashboard/customers/$id': typeof AuthenticatedDashboardCustomersIdRoute
   '/super-admin/organizations/$id': typeof AuthenticatedSuperAdminOrganizationsIdRoute
-  '/api/auth/google/callback': typeof ApiAuthGoogleCallbackRoute
-  '/api/auth/google/start': typeof ApiAuthGoogleStartRoute
   '/api/public/click/$action': typeof ApiPublicClickActionRoute
   '/api/public/instagram/webhook': typeof ApiPublicInstagramWebhookRoute
   '/api/public/telegram/daily-report': typeof ApiPublicTelegramDailyReportRoute
@@ -598,8 +582,6 @@ export interface FileRoutesById {
   '/_authenticated/dashboard/crm/$moduleKey': typeof AuthenticatedDashboardCrmModuleKeyRoute
   '/_authenticated/dashboard/customers/$id': typeof AuthenticatedDashboardCustomersIdRoute
   '/_authenticated/super-admin/organizations/$id': typeof AuthenticatedSuperAdminOrganizationsIdRoute
-  '/api/auth/google/callback': typeof ApiAuthGoogleCallbackRoute
-  '/api/auth/google/start': typeof ApiAuthGoogleStartRoute
   '/api/public/click/$action': typeof ApiPublicClickActionRoute
   '/api/public/instagram/webhook': typeof ApiPublicInstagramWebhookRoute
   '/api/public/telegram/daily-report': typeof ApiPublicTelegramDailyReportRoute
@@ -662,8 +644,6 @@ export interface FileRouteTypes {
     | '/dashboard/crm/$moduleKey'
     | '/dashboard/customers/$id'
     | '/super-admin/organizations/$id'
-    | '/api/auth/google/callback'
-    | '/api/auth/google/start'
     | '/api/public/click/$action'
     | '/api/public/instagram/webhook'
     | '/api/public/telegram/daily-report'
@@ -721,8 +701,6 @@ export interface FileRouteTypes {
     | '/dashboard/crm/$moduleKey'
     | '/dashboard/customers/$id'
     | '/super-admin/organizations/$id'
-    | '/api/auth/google/callback'
-    | '/api/auth/google/start'
     | '/api/public/click/$action'
     | '/api/public/instagram/webhook'
     | '/api/public/telegram/daily-report'
@@ -784,8 +762,6 @@ export interface FileRouteTypes {
     | '/_authenticated/dashboard/crm/$moduleKey'
     | '/_authenticated/dashboard/customers/$id'
     | '/_authenticated/super-admin/organizations/$id'
-    | '/api/auth/google/callback'
-    | '/api/auth/google/start'
     | '/api/public/click/$action'
     | '/api/public/instagram/webhook'
     | '/api/public/telegram/daily-report'
@@ -804,8 +780,6 @@ export interface RootRouteChildren {
   ApiPublicRemindersRoute: typeof ApiPublicRemindersRoute
   ApiStorageObjectRoute: typeof ApiStorageObjectRoute
   ApiStorageUploadRoute: typeof ApiStorageUploadRoute
-  ApiAuthGoogleCallbackRoute: typeof ApiAuthGoogleCallbackRoute
-  ApiAuthGoogleStartRoute: typeof ApiAuthGoogleStartRoute
   ApiPublicClickActionRoute: typeof ApiPublicClickActionRoute
   ApiPublicInstagramWebhookRoute: typeof ApiPublicInstagramWebhookRoute
   ApiPublicTelegramDailyReportRoute: typeof ApiPublicTelegramDailyReportRoute
@@ -1199,20 +1173,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSuperAdminOrganizationsIdRouteImport
       parentRoute: typeof AuthenticatedSuperAdminRoute
     }
-    '/api/auth/google/callback': {
-      id: '/api/auth/google/callback'
-      path: '/api/auth/google/callback'
-      fullPath: '/api/auth/google/callback'
-      preLoaderRoute: typeof ApiAuthGoogleCallbackRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/auth/google/start': {
-      id: '/api/auth/google/start'
-      path: '/api/auth/google/start'
-      fullPath: '/api/auth/google/start'
-      preLoaderRoute: typeof ApiAuthGoogleStartRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/public/click/$action': {
       id: '/api/public/click/$action'
       path: '/api/public/click/$action'
@@ -1403,8 +1363,6 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicRemindersRoute: ApiPublicRemindersRoute,
   ApiStorageObjectRoute: ApiStorageObjectRoute,
   ApiStorageUploadRoute: ApiStorageUploadRoute,
-  ApiAuthGoogleCallbackRoute: ApiAuthGoogleCallbackRoute,
-  ApiAuthGoogleStartRoute: ApiAuthGoogleStartRoute,
   ApiPublicClickActionRoute: ApiPublicClickActionRoute,
   ApiPublicInstagramWebhookRoute: ApiPublicInstagramWebhookRoute,
   ApiPublicTelegramDailyReportRoute: ApiPublicTelegramDailyReportRoute,

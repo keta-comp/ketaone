@@ -3741,21 +3741,6 @@ ALTER TYPE public.app_role ADD VALUE IF NOT EXISTS 'teacher';
 ALTER TABLE IF EXISTS public.businesses
   ADD COLUMN IF NOT EXISTS booking_lead_minutes smallint NOT NULL DEFAULT 0;
 
--- 20261105150000_google_identities.sql
-CREATE TABLE IF NOT EXISTS public.google_identities (
-  google_sub text NOT NULL PRIMARY KEY CHECK (char_length(google_sub) BETWEEN 1 AND 255),
-  user_id uuid NOT NULL REFERENCES neon_auth."user"(id) ON DELETE CASCADE,
-  email text NOT NULL,
-  auth_secret text NOT NULL,
-  created_at timestamptz NOT NULL DEFAULT now(),
-  last_login_at timestamptz
-);
-CREATE UNIQUE INDEX IF NOT EXISTS google_identities_user_idx ON public.google_identities(user_id);
-CREATE UNIQUE INDEX IF NOT EXISTS google_identities_email_idx ON public.google_identities(lower(email));
-ALTER TABLE public.google_identities ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON public.google_identities FROM PUBLIC;
-GRANT ALL ON public.google_identities TO app_service;
-
 -- ============ epilogue ============
 -- Migratsiyalar yaratgan barcha ketma-ketliklarga huquq (default privileges
 -- faqat keyingi obyektlarga ta'sir qiladi). Jadval huquqlari har migratsiyada

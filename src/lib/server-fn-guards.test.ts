@@ -21,6 +21,9 @@ const PUBLIC_WRITE_FNS = new Set([
   "auth.functions.ts:signUp",
   "auth.functions.ts:signIn",
   "auth.functions.ts:signOut",
+  // Google bilan kirish: sessiya yo'q, ishonch manbai — Google'ning o'z ID
+  // tokeni, uni tekshirishni Neon Auth bajaradi va sessiyani o'zi yozadi.
+  "auth.functions.ts:signInWithGoogle",
   // Parolni tiklash faqat token orqali: email transporti sozlanmagan,
   // shuning uchun "havola yuborish" funksiyesi o'chirildi.
   "auth.functions.ts:applyPasswordReset",
@@ -42,7 +45,8 @@ const PUBLIC_WRITE_FNS = new Set([
 /** Sessiyasiz o'qiy oladigan funksiylar: ochiq sahifa va kirish holati. */
 const PUBLIC_READ_FNS = new Set([
   "auth.functions.ts:getAuthSession",
-  // Kirish usullari bayrog'i: faqat Google sozlanganmi-yo'qmi, kalitning o'zi chiqmaydi.
+  // Kirish usullari bayrog'i: faqat Google sozlanganmi-yo'qmi va ommaviy Client
+  // ID; client secret bu serverda umuman saqlanmaydi.
   "auth.functions.ts:getAuthProviders",
   "public-booking.functions.ts:getPublicBookingPage",
   "public-booking.functions.ts:getPublicSlots",
