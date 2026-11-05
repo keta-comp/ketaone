@@ -9,11 +9,13 @@ import {
   clearPendingCookieHeader,
   createPending,
   dataCheckString,
+  describeRejection,
   openPending,
   pendingCookieHeader,
   sealPending,
   telegramLoginSecrets,
   verifyTelegramAuthData,
+  verifyTelegramAuthDataDetailed,
 } from "./telegram-login.server";
 
 const BOT_TOKEN = "123456789:AAExampleTokenForTestVectors";
@@ -22,7 +24,7 @@ const BOT_TOKEN = "123456789:AAExampleTokenForTestVectors";
 function sign(fields: Record<string, string>, botToken = BOT_TOKEN): Record<string, string> {
   const secret = createHash("sha256").update(botToken, "utf8").digest();
   const body = Object.keys(fields)
-    .filter((key) => key !== "hash")
+    .filter((key) => key !== "hash" && key !== "next" && key !== "return_url")
     .sort()
     .map((key) => `${key}=${fields[key]}`)
     .join("\n");
@@ -42,7 +44,7 @@ function validPayload(extra: Record<string, string> = {}) {
 }
 
 describe("widget hash tekshiruvi", () => {
-  test("data_check_string maydonlarni alifbo tartibida va `hash` siz biriktiradi", () => {
+  test("data_check_string maydonlarni alifbo tartibida va `hash`/`next`/`return_url` siz biriktiradi", () => {
     expect(
       dataCheckString({
         username: "nursultan",
@@ -51,6 +53,7 @@ describe("widget hash tekshiruvi", () => {
         id: "123",
         hash: "bog'liq emas",
         next: "/dashboard",
+        return_url: "https://www.keta.one/auth",
       }),
     ).toBe("auth_date=1700000000\nfirst_name=Nursultan\nid=123\nusername=nursultan");
   });
@@ -65,6 +68,13 @@ describe("widget hash tekshiruvi", () => {
 
   test("biz qo'shgan `next` maydoni tekshiruvni buzmaydi", () => {
     const payload = { ...validPayload(), next: "/dashboard" };
+    expect(verifyTelegramAuthData(payload, BOT_TOKEN)).not.toBeNull();
+  });
+
+  test("ruxat sahifasi qaytaradigan `return_url` imzoga kirmaydi", () => {
+    // `oauth.telegram.org` javobga `return_url`ni qo'shadi; u imzolangan
+    // to'plamda YO'Q — kiritib yuborsak hash hamisha yonadi.
+    const payload = { ...validPayload(), return_url: "https://www.keta.one/auth?mode=login" };
     expect(verifyTelegramAuthData(payload, BOT_TOKEN)).not.toBeNull();
   });
 
@@ -132,6 +142,38 @@ describe("auth_date muddati", () => {
       id: "1234567890",
     });
     expect(verifyTelegramAuthData(stale, BOT_TOKEN)).toBeNull();
+  });
+});
+
+describe("rad etish sababi (jonli log uchun)", () => {
+  test("har bir bo'g'in o'z sababi bilan qaytadi", () => {
+    expect(verifyTelegramAuthDataDetailed(validPayload(), BOT_TOKEN).rejection).toBeNull();
+    expect(verifyTelegramAuthDataDetailed(validPayload(), "123:AAIkalaToken").rejection).toBe(
+      "hash_mismatch",
+    );
+    const noHash = { ...validPayload(), hash: "" };
+    expect(verifyTelegramAuthDataDetailed(noHash, BOT_TOKEN).rejection).toBe("no_hash");
+    expect(verifyTelegramAuthDataDetailed({ ...validPayload(), id: "a or 1" }, BOT_TOKEN).rejection).toBe(
+      "bad_id",
+    );
+    const stale = sign({
+      auth_date: String(nowSeconds() - 20 * 60),
+      first_name: "Nursultan",
+      id: "1234567890",
+    });
+    expect(verifyTelegramAuthDataDetailed(stale, BOT_TOKEN).rejection).toBe("stale");
+  });
+
+  test("xulosa qiymatlarni ochib bermaydi", () => {
+    const summary = describeRejection(
+      { ...validPayload(), hash: "0".repeat(64) },
+      "hash_mismatch",
+    );
+    expect(summary).toContain("hash_mismatch");
+    expect(summary).not.toContain("Nursultan");
+    expect(summary).not.toContain("1234567890");
+    expect(summary).not.toContain("nursultan");
+    expect(summary).not.toContain("0".repeat(64));
   });
 });
 
@@ -275,10 +317,10 @@ describe("/auth sahifasidagi Telegram tugmasi", () => {
     expect(page).toContain('form.action = "/api/auth/telegram/verify"');
     expect(page).toContain('form.enctype = "application/x-www-form-urlencoded"');
     expect(page).toContain('addField("hash", String(user["hash"] ?? ""))');
-    // Hash butun to'plam ustidan hisoblanadi — tashirib bo'lmaydigan maydonlar.
-    for (const field of ["auth_date", "first_name", "id", "last_name", "photo_url", "username"]) {
-      expect(page).toContain(`"${field}"`);
-    }
+    // Hash butun to'plam ustidan hisoblanadi: qaysi maydon kelgan bo'lsa, shu
+    // yuboriladi — faqat imzoga kirmaydigan uch tasi tashqarida.
+    expect(page).toContain("telegramDataFields(user)");
+    expect(page).toContain('key === "hash" || key === "next" || key === "return_url"');
   });
 
   test("email qadami server endpointiga POST bo'ladi", () => {

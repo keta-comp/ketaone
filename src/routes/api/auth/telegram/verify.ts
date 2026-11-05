@@ -40,12 +40,21 @@ export const Route = createFileRoute("/api/auth/telegram/verify")({
         if (!secrets) return backToLogin("telegram_failed");
 
         const fields = await telegram.readAuthFields(request);
-        const identity = telegram.verifyTelegramAuthData(fields, secrets.botToken);
-        if (!identity) return backToLogin("telegram_failed");
+        const { identity, rejection } = telegram.verifyTelegramAuthDataDetailed(
+          fields,
+          secrets.botToken,
+        );
+        if (!identity) {
+          console.error(
+            "telegram_verify_rejected",
+            telegram.describeRejection(fields, rejection ?? "hash_mismatch"),
+          );
+          return backToLogin("telegram_failed");
+        }
 
         const result = await telegram
           .completeTelegramSignIn(secrets, identity)
-          .catch(() => ({ status: "failed", notice: "failed" }) as const);
+          .catch(() => ({ status: "failed", notice: "failed", reason: "session" }) as const);
 
         if (result.status === "signed_in") {
           return redirect(safeNext(fields["next"]), [
@@ -64,6 +73,7 @@ export const Route = createFileRoute("/api/auth/telegram/verify")({
           ]);
         }
 
+        console.error("telegram_sign_in_failed", JSON.stringify({ reason: result.reason }));
         return backToLogin("telegram_failed");
       },
     },

@@ -8,9 +8,9 @@
 //
 // Tekshiruv (https://core.telegram.org/api/widgets):
 //   secret_key        = SHA256(bot_token)
-//   data_check_string = barcha qabul qilingan maydonlar (faqat `hash` tashqarida),
-//                       "ko'rinishi saqlangan holda" `key=value`, alifbo tartibida,
-//                       "\n" bilan ulangan
+//   data_check_string = barcha qabul qilingan maydonlar (`hash`, `next`,
+//                       `return_url` tashqarida), "ko'rinishi saqlangan holda"
+//                       `key=value`, alifbo tartibida, "\n" bilan ulangan
 //   hash              = HEX(HMAC_SHA256(secret_key, data_check_string))
 //
 // Mashina paroli `public.telegram_identities.auth_secret`da AES-256-GCM bilan
@@ -94,11 +94,16 @@ export async function telegramLoginBot(secrets: TelegramSecrets | null): Promise
 }
 
 /**
- * Widget yuborgan maydonlar ro'yxati (faqat `hash` va bizning yordamchi
- * `next` maydonimiz tashqarida). Ro'yxatni o'zgartirmaymiz: hash aynan shu
- * to'plam ustidan hisoblangan, bitta maydonni tushirib qolsak tekshiruv yonadi.
+ * Ruxat javobidagi maydonlar ro'yxati (faqat `hash` va yordamchi `next` /
+ * `return_url` tashqarida).
+ *
+ * Telegram `hash`ni javobda kelgan BUTUN to'plam ustidan hisoblaydi, lekin
+ * `next` va `return_url` — qaytish manziliga biz/qadamlar qo'shadigan yordamchi
+ * maydonlar, ular imzoga kirmaydi (https://core.telegram.org/api/widgets).
+ * Shuning uchun ularni tushirib qolishimiz kerak: aks holda biz hisoblagan hash
+ * Telegramniki bilan hech qachon teng bo'lmaydi va kirish «tugamagan» bo'ladi.
  */
-const NON_DATA_FIELDS = new Set(["hash", "next"]);
+const NON_DATA_FIELDS = new Set(["hash", "next", "return_url"]);
 
 export function dataCheckString(fields: Record<string, string>): string {
   return Object.keys(fields)
@@ -135,18 +140,56 @@ export function verifyTelegramAuthData(
   fields: Record<string, string>,
   botToken: string,
 ): TelegramIdentity | null {
+  return verifyTelegramAuthDataDetailed(fields, botToken).identity;
+}
+
+/** Rad etish sababi — jonli xatolikni topish uchun (qiymatlar loglanmaydi). */
+export type TelegramRejection = "no_hash" | "bad_id" | "stale" | "hash_mismatch";
+
+export function verifyTelegramAuthDataDetailed(
+  fields: Record<string, string>,
+  botToken: string,
+): { identity: TelegramIdentity | null; rejection: TelegramRejection | null } {
   const hash = fields["hash"] ?? "";
   const telegramId = (fields["id"] ?? "").trim();
-  if (!hash || !/^[0-9]{1,20}$/.test(telegramId)) return null;
-  if (!authDateIsFresh(fields["auth_date"] ?? "")) return null;
-  if (!constantTimeHexEqual(hash, hexHash(botToken, dataCheckString(fields)))) return null;
+  if (!hash) return { identity: null, rejection: "no_hash" };
+  if (!/^[0-9]{1,20}$/.test(telegramId)) return { identity: null, rejection: "bad_id" };
+  if (!authDateIsFresh(fields["auth_date"] ?? "")) return { identity: null, rejection: "stale" };
+  if (!constantTimeHexEqual(hash, hexHash(botToken, dataCheckString(fields))))
+    return { identity: null, rejection: "hash_mismatch" };
 
   const firstName = (fields["first_name"] ?? "").trim().slice(0, 80);
   const lastName = (fields["last_name"] ?? "").trim().slice(0, 80);
   const name = [firstName, lastName].filter(Boolean).join(" ") || null;
   const rawUsername = (fields["username"] ?? "").trim();
   const username = /^[A-Za-z][A-Za-z0-9_]{2,31}$/.test(rawUsername) ? rawUsername : null;
-  return { telegramId, name, username };
+  return { identity: { telegramId, name, username }, rejection: null };
+}
+
+/**
+ * Rad etilsa — Vercel logiga yoziladigan xulosa.
+ *
+ * Vercel runtime loglarida faqat `console.error` ko'rinadi. Bu xulosa «nima
+ * yondi»ni aytadi, lekin HECH NIMANI: qiymatlar, `hash` va foydalanuvchi
+ * identifikatori chiqmaydi — faqat maydon NOMLARI (log sha'basi bilan),
+ * uzunliklar va soniyalar.
+ */
+export function describeRejection(
+  fields: Record<string, string>,
+  rejection: TelegramRejection,
+): string {
+  const issued = Number(fields["auth_date"]);
+  const ageSeconds = Number.isInteger(issued) ? Math.floor(Date.now() / 1000) - issued : NaN;
+  return JSON.stringify({
+    rejection,
+    keys: Object.keys(fields)
+      .map((key) => key.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 24))
+      .sort()
+      .slice(0, 24),
+    hashLength: (fields["hash"] ?? "").length,
+    authDateAge: Number.isFinite(ageSeconds) ? ageSeconds : null,
+    dataCheckLength: dataCheckString(fields).length,
+  });
 }
 
 export type TelegramPending = {
@@ -249,10 +292,12 @@ async function touchLastLogin(telegramId: string): Promise<void> {
 }
 
 export type TelegramSignedIn = { status: "signed_in"; userId: string; cookie: string };
+/** Jonli xatolikni farqlash uchun: baza o'qilmadi / shifr ochilmadi / sessiya yonildi. */
+export type TelegramSignInReason = "db_read" | "secret" | "session";
 export type TelegramResult =
   | TelegramSignedIn
   | { status: "needs_email" }
-  | { status: "failed"; notice: TelegramNotice };
+  | { status: "failed"; notice: TelegramNotice; reason: TelegramSignInReason };
 
 /**
  * Tanish Telegram akkaunt: mashina parolini shifrdan chiqaramiz va mavjud parol
@@ -270,18 +315,18 @@ export async function completeTelegramSignIn(
   try {
     stored = await findIdentityByTelegramId(identity.telegramId);
   } catch {
-    return { status: "failed", notice: "failed" };
+    return { status: "failed", notice: "failed", reason: "db_read" };
   }
   if (!stored) return { status: "needs_email" };
 
   const password = decryptSecret(secrets.linkKey, stored.secret);
-  if (!password) return { status: "failed", notice: "failed" };
+  if (!password) return { status: "failed", notice: "failed", reason: "secret" };
   try {
     const session = await resolveSessionByPassword({ email: stored.email, password });
     void touchLastLogin(identity.telegramId);
     return { status: "signed_in", userId: session.userId, cookie: session.cookie };
   } catch {
-    return { status: "failed", notice: "failed" };
+    return { status: "failed", notice: "failed", reason: "session" };
   }
 }
 

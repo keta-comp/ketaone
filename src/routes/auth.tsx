@@ -117,17 +117,24 @@ function TelegramMark() {
 }
 
 /**
- * Ruxat javobidagi maydonlar — server ularning to'liq to'plami ustidan hisoblangan
- * hashni tekshiradi, bitta maydonni tushirib qolsak tekshiruv yonadi.
+ * Ruxat javobidagi maydonlar.
+ *
+ * Telegram `hash`ni JAVOBDA KELGAN BARCHA maydonlar ustidan hisoblaydi (faqat
+ * `hash`, `next` va `return_url` tashqarida — https://core.telegram.org/api/widgets).
+ * Shuning uchun ro'yxatni biz qat'iy belgilamaymiz: qaysi maydon kelgan bo'lsa,
+ * shularni yuboramiz. Birorta maydonni tushirib qolsak server hisoblagan hash
+ * Telegramniki bilan bir xilmaydi va kirish «tugamagan» bo'lib qoladi.
  */
-const TELEGRAM_DATA_FIELDS = [
-  "auth_date",
-  "first_name",
-  "id",
-  "last_name",
-  "photo_url",
-  "username",
-] as const;
+function telegramDataFields(user: Record<string, unknown>): [string, string][] {
+  const fields: [string, string][] = [];
+  for (const [key, value] of Object.entries(user)) {
+    // Imzoga kirmaydigan yordamchi maydonlar (`next`/`return_url`) va `hash`.
+    if (key === "hash" || key === "next" || key === "return_url" || /[\s=]/.test(key)) continue;
+    if (value === null || value === undefined) continue;
+    fields.push([key, String(value)]);
+  }
+  return fields;
+}
 
 /** Ruxat sahifasi faqat Telegram'ning tillarini biladi; Qaraqalpaqsha yo'q — o'zbekchaga qaytadi. */
 const TELEGRAM_LANG: Record<Lang, string> = { uz: "uz", kaa: "uz", ru: "ru", en: "en" };
@@ -193,10 +200,7 @@ function TelegramLoginButton({
         input.value = value;
         form.append(input);
       };
-      for (const field of TELEGRAM_DATA_FIELDS) {
-        const value = user[field];
-        if (typeof value === "string" || typeof value === "number") addField(field, String(value));
-      }
+      for (const [name, value] of telegramDataFields(user)) addField(name, value);
       addField("hash", String(user["hash"] ?? ""));
       addField("next", next);
       host.append(form);
