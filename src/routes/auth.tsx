@@ -7,7 +7,7 @@ import { BrandMark, CONTACT_EMAIL, CONTACT_EMAIL_HREF } from "@/components/app/b
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { applyPasswordReset, getAuthSession, signIn, signUp } from "@/lib/auth.functions";
+import { applyPasswordReset, getAuthProviders, getAuthSession, signIn, signUp } from "@/lib/auth.functions";
 import { recordFailedLogin, recordLogin, recordRegistration } from "@/lib/session.functions";
 import { t } from "@/lib/i18n";
 import { LanguageSwitcher } from "@/components/app/LanguageSwitcher";
@@ -23,7 +23,11 @@ export type AuthSearch = {
   redirect?: string | undefined;
   // Parolni tiklash havolasi tokenni shu parametrda qaytaradi.
   token?: string | undefined;
+  // Google oqimi qaytayotganda xabar kodi (?notice=), matn quyidagi ro'yxatdan olinadi.
+  notice?: string | undefined;
 };
+
+const GOOGLE_NOTICES = ["state", "email_taken", "failed"] as const;
 
 export const Route = createFileRoute("/auth")({
   ssr: false,
@@ -36,6 +40,10 @@ export const Route = createFileRoute("/auth")({
     if (typeof redirect === "string" && redirect.startsWith("/")) result.redirect = redirect;
     const token = search["token"];
     if (typeof token === "string" && token) result.token = token;
+    const notice = search["notice"];
+    if (typeof notice === "string" && (GOOGLE_NOTICES as readonly string[]).includes(notice)) {
+      result.notice = notice;
+    }
     return result;
   },
   head: () =>
@@ -52,7 +60,7 @@ export const Route = createFileRoute("/auth")({
 
 function AuthPage() {
   const navigate = useNavigate();
-  const { mode: initialMode, redirect: redirectTo, token: resetToken } = Route.useSearch();
+  const { mode: initialMode, redirect: redirectTo, token: resetToken, notice } = Route.useSearch();
   const adminOnly = (redirectTo ?? "").startsWith("/super-admin");
   const [mode, setMode] = useState<"login" | "register" | "recover">(
     resetToken ? "recover" : adminOnly ? "login" : initialMode,
@@ -64,6 +72,14 @@ function AuthPage() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
+  // Kalitlar sozlanmagan bo'lsa tugma ko'rinmaydi — eski kirish oqimi o'zgarmaydi.
+  const [googleEnabled, setGoogleEnabled] = useState(false);
+
+  useEffect(() => {
+    void getAuthProviders()
+      .then((providers) => setGoogleEnabled(providers.google))
+      .catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     if (resetToken) return;
@@ -168,6 +184,32 @@ function AuthPage() {
             >
               {t("Ro‘yxatdan o‘tish")}
             </button>
+          </div>
+        )}
+
+
+        {notice === "email_taken" && (
+          <p className="mt-4 text-sm text-destructive">
+            {t("Bu email parol bilan ro‘yxatdan o‘tgan — parolingizni kiriting.")}
+          </p>
+        )}
+        {(notice === "state" || notice === "failed") && (
+          <p className="mt-4 text-sm text-destructive">{t("Google bilan kirish tugadi — qaytadan urinib ko‘ring.")}</p>
+        )}
+
+        {googleEnabled && !adminOnly && mode !== "recover" && (
+          <div className="mt-6 space-y-4">
+            <a
+              href={`/api/auth/google/start?next=${encodeURIComponent(redirectTo ?? "/dashboard")}`}
+              className="clay-raised flex w-full items-center justify-center bg-card py-2.5 text-sm font-medium text-foreground"
+            >
+              {mode === "register" ? t("Google bilan ro‘yxatdan o‘tish") : t("Google bilan kirish")}
+            </a>
+            <div className="flex items-center gap-3 text-xs text-muted-foreground">
+              <span className="h-px flex-1 bg-border" />
+              <span>{t("yoki email bilan")}</span>
+              <span className="h-px flex-1 bg-border" />
+            </div>
           </div>
         )}
 

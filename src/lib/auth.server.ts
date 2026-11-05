@@ -118,6 +118,15 @@ function upstreamMessage(body: unknown, fallback: string): string {
 }
 
 export async function signUpWithPassword(input: { email: string; password: string; name: string }) {
+  const { userId, cookie } = await createSessionBySignUp(input);
+  persist(cookie);
+  return { userId };
+}
+
+/** Ro'yxatdan o'tish + sessiya cookie qiymati (saqlamasdan). */
+export async function createSessionBySignUp(
+  input: { email: string; password: string; name: string },
+): Promise<{ userId: string; cookie: string }> {
   const response = await authFetch("/sign-up/email", {
     method: "POST",
     body: { email: input.email, password: input.password, name: input.name },
@@ -125,8 +134,7 @@ export async function signUpWithPassword(input: { email: string; password: strin
   if (response.status >= 400 || !response.cookie) {
     throw new Error(upstreamMessage(response.body, "Ro'yxatdan o'tish amalga oshmadi."));
   }
-  persist(response.cookie);
-  return { userId: upstreamUserId(response.body) };
+  return { userId: upstreamUserId(response.body), cookie: response.cookie };
 }
 
 async function verifyPassword(input: { email: string; password: string }): Promise<{ userId: string; cookie: string }> {
@@ -145,6 +153,28 @@ export async function signInWithPassword(input: { email: string; password: strin
   const { userId, cookie } = await verifyPassword(input);
   persist(cookie);
   return { userId };
+}
+
+/**
+ * Sessiya cookie'sini qiymat bilan qaytaradi, saqlamaydi.
+ *
+ * Brauzer sakraydigan oqimlarda (Google) javobni biz o'z Response'imizda
+ * yig'amiz: `setCookie` h3 event kontekstiga tayanadi, route handler qaytargan
+ * Response esa uni avtomatik olib qolishiga kafolat yo'q. Shuning uchun bu
+ * funksiya faqat qiymatni beradi — yozish mas'uliyati chaqiruvchida.
+ */
+export async function resolveSessionByPassword(input: {
+  email: string;
+  password: string;
+}): Promise<{ userId: string; cookie: string }> {
+  return verifyPassword(input);
+}
+
+/** Sessiya cookie'sining nomi va to'liq `Set-Cookie` qatori. */
+export const SESSION_COOKIE_NAME = COOKIE;
+
+export function sessionCookieHeader(value: string, secure: boolean): string {
+  return `${COOKIE}=${value}; Path=/; Max-Age=${MAX_AGE}; HttpOnly; SameSite=Lax${secure ? "; Secure" : ""}`;
 }
 
 /**

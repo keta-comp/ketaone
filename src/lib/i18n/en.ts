@@ -370,6 +370,12 @@ const table: Record<string, string> = {
   "Juma kuniga yetkazib berish kelishildi, to'lov kutilmoqda…": "Delivery agreed for Friday, payment pending…",
   "Jurnalda yozuv yo‘q": "No entries in the log",
   "Kabinaga kirish": "Log in to cabinet",
+  "Google bilan kirish": "Sign in with Google",
+  "Google bilan ro‘yxatdan o‘tish": "Sign up with Google",
+  "Bu email parol bilan ro‘yxatdan o‘tgan — parolingizni kiriting.":
+    "This email is already registered with a password — enter your password.",
+  "Google bilan kirish tugadi — qaytadan urinib ko‘ring.": "Google sign-in did not finish — please try again.",
+  "yoki email bilan": "or with email",
   "Kalit kichik harf, raqam, nuqta yoki tire bilan yoziladi (masalan: ai_assistant).": "The key uses lowercase letters, digits, dots or dashes (for example: ai_assistant).",
   "Kam / tugagan": "Low / depleted",
   "Kam zaxira ogohlantirishi": "Low stock alert",

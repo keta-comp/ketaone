@@ -370,6 +370,12 @@ const table: Record<string, string> = {
   "Juma kuniga yetkazib berish kelishildi, to'lov kutilmoqda…": "Доставка в пятницу согласована, ожидается оплата…",
   "Jurnalda yozuv yo‘q": "Нет записей в журнале",
   "Kabinaga kirish": "Вход в кабинет",
+  "Google bilan kirish": "Войти через Google",
+  "Google bilan ro‘yxatdan o‘tish": "Зарегистрироваться через Google",
+  "Bu email parol bilan ro‘yxatdan o‘tgan — parolingizni kiriting.":
+    "Этот email уже зарегистрирован с паролем — введите свой пароль.",
+  "Google bilan kirish tugadi — qaytadan urinib ko‘ring.": "Вход через Google не завершился — попробуйте снова.",
+  "yoki email bilan": "или через email",
   "Kalit kichik harf, raqam, nuqta yoki tire bilan yoziladi (masalan: ai_assistant).": "Ключ состоит из строчных букв, цифр, точек или дефисов (пример: ai_assistant).",
   "Kam / tugagan": "Мало / закончилось",
   "Kam zaxira ogohlantirishi": "Предупреждение о низком запасе",

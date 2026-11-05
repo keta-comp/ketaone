@@ -69,6 +69,17 @@ export const getAuthSession = createServerFn({ method: "GET" }).handler(async ()
   return (await currentSession()) ?? null;
 });
 
+/**
+ * Kirish sahifasi qaysi usullarni ko'rsatishi mumkin.
+ *
+ * Faqat bayroq qaytadi: Google kalitlarining o'zi hech qachon brauzerga chiqmaydi,
+ * sozlanmagan holatda esa tugma butunlay ko'rinmaydi.
+ */
+export const getAuthProviders = createServerFn({ method: "GET" }).handler(async () => {
+  const { googleSecrets } = await import("./google-oauth.server");
+  return { google: googleSecrets() !== null };
+});
+
 export const applyPasswordReset = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) =>
     z.object({ token: z.string().min(10).max(500), password: passwordSchema }).parse(input),

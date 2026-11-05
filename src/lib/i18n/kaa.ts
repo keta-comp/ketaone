@@ -370,6 +370,12 @@ const table: Record<string, string> = {
   "Juma kuniga yetkazib berish kelishildi, to'lov kutilmoqda…": "Juma kúni jetkerip beriw kelisildi, tólem kútiwde…",
   "Jurnalda yozuv yo‘q": "Jurnalda jazıw joq",
   "Kabinaga kirish": "Kabinaga kiriw",
+  "Google bilan kirish": "Google arqalı kiriw",
+  "Google bilan ro‘yxatdan o‘tish": "Google arqalı dizimnen ótiw",
+  "Bu email parol bilan ro‘yxatdan o‘tgan — parolingizni kiriting.":
+    "Bul email parol menen dizimnen ótken — parolingizdi kiritiń.",
+  "Google bilan kirish tugadi — qaytadan urinib ko‘ring.": "Google arqalı kiriw juwmaklanbadı — qaytadan urınıp kóriń.",
+  "yoki email bilan": "yaki email arqalı",
   "Kalit kichik harf, raqam, nuqta yoki tire bilan yoziladi (masalan: ai_assistant).": "Ashle kishik hárip, sana, noqat yaki tire menen jazıladı (mısalı: ai_assistant).",
   "Kam / tugagan": "Az / tamamlanǵan",
   "Kam zaxira ogohlantirishi": "Az rezerv haqqında eskertiw",

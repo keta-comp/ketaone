@@ -42,6 +42,8 @@ const PUBLIC_WRITE_FNS = new Set([
 /** Sessiyasiz o'qiy oladigan funksiylar: ochiq sahifa va kirish holati. */
 const PUBLIC_READ_FNS = new Set([
   "auth.functions.ts:getAuthSession",
+  // Kirish usullari bayrog'i: faqat Google sozlanganmi-yo'qmi, kalitning o'zi chiqmaydi.
+  "auth.functions.ts:getAuthProviders",
   "public-booking.functions.ts:getPublicBookingPage",
   "public-booking.functions.ts:getPublicSlots",
   // Mijoz akkauntsiz bron holatini qaraydi — faqat o'qish, bitta biznes chegarasida.
