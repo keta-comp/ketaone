@@ -105,7 +105,10 @@
 - [x] Kalit sozlanmagan / `getMe` yonilgan bo'lsa tugma ko'rinmaydi (`getAuthProviders` → `telegramUsername: null`), parol sahifasi o'zgarmaydi. Bot nomi env'da saqlanmaydi — `getMe`dan olinadi va 10 daqiqaga keraklanadi.
 - [x] i18n: 4 ta yangi qator en/ru/kaa (+uz asli) — tasdiqlash sarlavhasi, email qadami, tugma va xato xabari (`telegram_failed`).
 - [x] Tekshiruv: 483 test / 43 fayl o'tdi, `tsc --noEmit` toza, `vite build` muvaffaqiyatli
-- [ ] BotFather: `/setdomain` → `www.keta.one` (widget shu domen uchun ruxat beradi; lokal sinov uchun `localhost:8080` ishlamaydi — Telegram HTTPS saytni so'raydi)
-- [ ] Neon SQL: `supabase/migrations/20261105170000_telegram_identities.sql` (idempotent — jadval bo'lsa «skipping» deydi)
+- [x] BotFather: `/setdomain` → `www.keta.one` (egasi qo'ydi — iframe endi «Bot domain invalid» demaydi, tugma chiqadi)
+- [x] Neon SQL qo'llandi: 8 ta so'rov (CREATE TABLE + 2 indeks + ALTER/REVOKE/GRANT + 2 COMMENT) «Statement executed successfully»
+- [x] Jonli tekshiruvdan keyingi ikki tuzatish (egasi rasm ko'rsatdi):
+  - [x] Tugma matni Inglizcha edi, sahifa esa Qaraqalpaqsha → `data-lang` qo'shildi. Telegram jadvalida `kaa` yo'q (tekshirildi: `lang=uz` → «Telegram bilan kirish», `lang=ru` → «Войти через Telegram», `kaa`/`kk`/`az` → Inglizcha), shuning uchun kaa → uz (xuddi `intl: "uz-UZ"` kabi).
+  - [x] Tugma atrofi qora to'rtburchak: Telegram'ning `widget-frame.css` `:root { color-scheme: light dark }` — iframe ichki sahifasi operatsion tizim rejimiga ergashadi, qorong'i Windows'da canvas qora bo'ladi (bizning sayt doim yorug'). Host divga `color-scheme: light` va `overflow-hidden rounded-[14px]` qo'yildi — burchaklar endi biz tomonimizdan qirqiladi.
 - [ ] Jonli sinov: egasi `/auth`da Telegram tugmasi bilan kiritadi — birinchi bo'lib email qadami, keyingi kirish to'g'ridan-to'g'ri sessiyaga
 - [ ] Cheklov: Telegram bilan ochilgan hisobda ham inson biladigan parol yo'q — bot ichidagi kirish (`authenticateWithoutSession`) email+parol so'raydi; «parol o'rnatish» qadami ikkala ijtimoiy oqim uchun ham keyingi ish

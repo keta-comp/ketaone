@@ -268,4 +268,19 @@ describe("/auth sahifasidagi Telegram tugmasi", () => {
     expect(page).toContain('action="/api/auth/telegram/signup"');
     expect(page).toContain('name="email"');
   });
+
+  test("tugmaning matni sayt tili bilan bir xil tilga moslanadi", () => {
+    expect(page).toContain('script.setAttribute("data-lang", TELEGRAM_LANG[lang])');
+    expect(page).toContain('lang={lang}');
+    // Telegram'ning tarjima jadvalida qaraqalpaqcha yo'q — xuddi `intl` kabi
+    // o'zbekchaga qaytadi (`lang=uz` → «Telegram bilan kirish»).
+    expect(page).toContain('{ uz: "uz", kaa: "uz", ru: "ru", en: "en" }');
+  });
+
+  test("qorong'i Windows'da tugma atrofidagi qora to'rtburchak qolmaydi", () => {
+    // iframe ichidagi sahifa `color-scheme: light dark` — operatsion tizimga
+    // ergashadi. Biz yorug' rejimni majburlaymiz va burchaklarni qirqamiz.
+    expect(page).toContain('style={{ colorScheme: "light" }}');
+    expect(page).toContain("overflow-hidden rounded-[14px]");
+  });
 });

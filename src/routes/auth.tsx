@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { applyPasswordReset, getAuthProviders, getAuthSession, signIn, signUp } from "@/lib/auth.functions";
 import { recordFailedLogin, recordLogin, recordRegistration } from "@/lib/session.functions";
-import { t } from "@/lib/i18n";
+import { t, useLang, type Lang } from "@/lib/i18n";
 import { LanguageSwitcher } from "@/components/app/LanguageSwitcher";
 import { friendlyError } from "@/lib/friendly-error";
 import { seoTags } from "@/lib/seo";
@@ -113,7 +113,15 @@ const TELEGRAM_DATA_FIELDS = [
   "username",
 ] as const;
 
-function TelegramLoginWidget({ username, next }: { username: string; next: string }) {
+/**
+ * Telegram tugmasi matnini Telegram'ning o'z tarjima jadvalidan oladi
+ * (`data-lang`) — biz ichidagi matnni bera olmaymiz: iframe butunlay
+ * Telegramniki. Qaraqalpaqsha unda yo'q, shuning uchun xuddi `intl` tanlanmasi
+ * kabi o'zbekchaga qaytadi (Telegram `lang=uz` → «Telegram bilan kirish»).
+ */
+const TELEGRAM_LANG: Record<Lang, string> = { uz: "uz", kaa: "uz", ru: "ru", en: "en" };
+
+function TelegramLoginWidget({ username, next, lang }: { username: string; next: string; lang: Lang }) {
   const hostRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -149,6 +157,7 @@ function TelegramLoginWidget({ username, next }: { username: string; next: strin
     script.setAttribute("data-telegram-login", username);
     script.setAttribute("data-size", "large");
     script.setAttribute("data-radius", "14");
+    script.setAttribute("data-lang", TELEGRAM_LANG[lang]);
     script.setAttribute("data-userpic", "false");
     script.setAttribute("data-onauth", "onTelegramAuth(user)");
     host.append(script);
@@ -157,9 +166,18 @@ function TelegramLoginWidget({ username, next }: { username: string; next: strin
       delete telegramWindow.onTelegramAuth;
       host.replaceChildren();
     };
-  }, [username, next]);
+  }, [username, next, lang]);
 
-  return <div ref={hostRef} className="flex min-h-10 w-full justify-center" />;
+  // iframe'ning ichki sahifasi operatsion tizim rang rejimiga ergashadi: qorong'i
+  // Windows'da tugmaning atrofi qora to'rtburchak bo'lib qoladi. Shu sababli biz
+  // yorug' rejimni majburlaymiz va burchaklarni o'zimiz qirqib tashlaymiz.
+  return (
+    <div
+      ref={hostRef}
+      className="mx-auto min-h-10 w-fit overflow-hidden rounded-[14px]"
+      style={{ colorScheme: "light" }}
+    />
+  );
 }
 
 /**
@@ -230,6 +248,7 @@ function TelegramEmailStep({ notice }: { notice?: string | undefined }) {
 
 function AuthPage() {
   const navigate = useNavigate();
+  const lang = useLang();
   const { mode: initialMode, redirect: redirectTo, token: resetToken, notice } = Route.useSearch();
   const adminOnly = (redirectTo ?? "").startsWith("/super-admin");
   const [mode, setMode] = useState<AuthSearch["mode"]>(
@@ -394,6 +413,7 @@ function AuthPage() {
               <TelegramLoginWidget
                 username={telegramUsername}
                 next={redirectTo ?? "/dashboard"}
+                lang={lang}
               />
             )}
             <div className="flex items-center gap-3 text-xs text-muted-foreground">
