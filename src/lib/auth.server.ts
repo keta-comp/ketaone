@@ -187,6 +187,19 @@ function googleErrorMessage(body: unknown): string {
   return "Google bilan kirish tugamadi — qayta urinib ko'ring yoki parol bilan kiring.";
 }
 
+/**
+ * Authorize URL'dan faqat `redirect_uri` ni oladi — ya'ni Neon Auth qaysi
+ * manzilga qaytishni kutmoqda. `state` va boshqa parametrlar logga chiqmaydi.
+ */
+function upstreamRedirectUri(url: unknown): string | null {
+  if (typeof url !== "string") return null;
+  try {
+    return new URL(url).searchParams.get("redirect_uri");
+  } catch {
+    return null;
+  }
+}
+
 export async function signInWithGoogleIdToken(input: { token: string; nonce: string }) {
   const response = await authFetch("/sign-in/social", {
     method: "POST",
@@ -207,6 +220,7 @@ export async function signInWithGoogleIdToken(input: { token: string; nonce: str
       message: typeof body["message"] === "string" ? body["message"] : null,
       code: typeof body["code"] === "string" ? body["code"] : null,
       keys: Object.keys(body),
+      redirectUri: upstreamRedirectUri(body["url"]),
     });
     throw new Error(googleErrorMessage(response.body));
   }

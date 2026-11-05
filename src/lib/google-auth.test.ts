@@ -61,10 +61,22 @@ describe("Google oqimi Neon Auth'da qoladi", () => {
     const log = block.slice(block.indexOf("console.error"), block.indexOf("throw new Error"));
     expect(log).toContain("status: response.status");
     expect(log).toContain("keys: Object.keys(body)");
+    // Arxitektura tanlovi shu parametrga bog'liq: qaysi callback kutilmoqda.
+    expect(log).toContain("upstreamRedirectUri(body[\"url\"])");
     // Logga tushadigan yagona manba — xizmat javobidagi matnlar, xomasa token emas.
     expect(log).not.toContain("input.token");
     expect(log).not.toContain("input.nonce");
     expect(log).not.toContain("response.cookie");
+    expect(log).not.toContain("state");
+  });
+
+  test("authorize URL'dan faqat redirect_uri olinadi", () => {
+    const start = authServer.indexOf("function upstreamRedirectUri");
+    const block = authServer.slice(start, authServer.indexOf("\n}", start));
+    expect(block).toContain('searchParams.get("redirect_uri")');
+    expect(block).not.toContain("searchParams.get(\"state\")");
+    // Noto'g'ri URL tushib kelsa ham kirish yo'li xato bermaydi.
+    expect(block).toContain("catch");
   });
 
   test("client secret bizning kodimizda yo'q — faqat ommaviy Client ID", () => {
