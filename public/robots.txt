@@ -28,4 +28,4 @@ Disallow: /super-admin
 Disallow: /onboarding
 Disallow: /api/
 
-Sitemap: https://www.keta.one/sitemap.xml
+Sitemap: https://keta.one/sitemap.xml

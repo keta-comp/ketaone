@@ -1,7 +1,7 @@
 const TELEGRAM_API = "https://api.telegram.org";
 
 /** Production host. PUBLIC_APP_URL overrides it per environment (preview, self-hosting). */
-export const DEFAULT_PUBLIC_URL = "https://www.keta.one";
+export const DEFAULT_PUBLIC_URL = "https://keta.one";
 
 /** Public base URL Telegram must call. */
 export function webhookBaseUrl(): string {

@@ -8,13 +8,13 @@
     {
       "source": "/:path*",
       "has": [{ "type": "host", "value": "nexora-crm\\.uz" }],
-      "destination": "https://www.keta.one/:path*",
+      "destination": "https://keta.one/:path*",
       "permanent": true
     },
     {
       "source": "/:path*",
       "has": [{ "type": "host", "value": "www\\.nexora-crm\\.uz" }],
-      "destination": "https://www.keta.one/:path*",
+      "destination": "https://keta.one/:path*",
       "permanent": true
     }
   ],

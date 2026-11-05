@@ -1,9 +1,9 @@
 /**
- * Sayt meta-teglarining bitta manbasi. Kanonik manzil — www.keta.one: apex va
+ * Sayt meta-teglarining bitta manbasi. Kanonik manzil — keta.one (apex): www va
  * nexora-crm.uz 308 orqali shu domenga yo'naltirilgani uchun barcha havolalar ham
  * shu manzilga yoziladi, aks holda Google har bir domenni alohida sahifa deb hisoblaydi.
  */
-export const SITE_ORIGIN = "https://www.keta.one";
+export const SITE_ORIGIN = "https://keta.one";
 export const SITE_NAME = "KetaOne";
 export const OG_IMAGE_URL = `${SITE_ORIGIN}/og.png`;
 export const OG_IMAGE_WIDTH = 1792;
@@ -14,7 +14,7 @@ export const BRAND_TITLE = "KetaOne — Qoraqalpog‘iston bizneslari uchun zamo
 export const BRAND_DESCRIPTION =
   "KetaOne — mijozlar, savdo, ombor, jamoa va onlayn qabulni bitta joyda boshqaradigan CRM. Qoraqalpog‘iston bizneslari uchun o‘zbek tilida.";
 
-/** Sahifa yo'lini to'liq manzilga aylantiradi: "/b/salon" -> "https://www.keta.one/b/salon". */
+/** Sahifa yo'lini to'liq manzilga aylantiradi: "/b/salon" -> "https://keta.one/b/salon". */
 export function absoluteUrl(path: string): string {
   if (path === "" || path === "/") return `${SITE_ORIGIN}/`;
   return `${SITE_ORIGIN}${path.startsWith("/") ? path : `/${path}`}`;

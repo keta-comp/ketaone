@@ -28,7 +28,7 @@ Production va Preview uchun quyidagilarni qo'shing:
 | `GEMINI_API_KEY` | ixtiyoriy zaxira |
 | `TELEGRAM_BOT_TOKEN` | BotFather tokeni |
 | `TELEGRAM_WEBHOOK_SECRET` | ixtiyoriy — webhook maxfiy so'zi. Bo'lmasa u token'dan HMAC bilan hisoblanadi (qo'shimcha sozlash shart emas). |
-| `PUBLIC_APP_URL` | saytning haqiqiy manzili, masalan `https://www.keta.one` (sozlanmasa shu production manzili ishlatiladi) |
+| `PUBLIC_APP_URL` | saytning haqiqiy manzili, masalan `https://keta.one` (sozlanmasa shu production manzili ishlatiladi) |
 | `LOVABLE_CRON_SECRET` | kunlik hisobot va eslatma cron chaqiruvi uchun maxfiy so'z (Vercel'da `CRON_SECRET` ham yaroqli) |
 | `INSTAGRAM_PAGE_ACCESS_TOKEN`, `META_APP_SECRET` | Instagram uchun, ixtiyoriy |
 
