@@ -480,6 +480,18 @@ function statusLookupAllowed(key: string): boolean {
   return true;
 }
 
+/**
+ * Ommaviy javobda infratuzilma xatosi ko'rinmasligi kerak: `getPublicBookingPage`
+ * ham shunday qiladi. Baza uzilsa ham tashqariga faqat umumiy xabar chiqadi.
+ */
+async function publicReadBusiness(slug: string): Promise<{ id: string; name: string }> {
+  try {
+    return await resolveBusiness(slug);
+  } catch {
+    throw new Error("Bu biznes uchun onlayn qabul mavjud emas.");
+  }
+}
+
 export const getPublicBookingStatus = createServerFn({ method: "GET" })
   .inputValidator((input: unknown) =>
     z
@@ -493,55 +505,61 @@ export const getPublicBookingStatus = createServerFn({ method: "GET" })
       .parse(input),
   )
   .handler(async ({ data }): Promise<PublicBookingStatus> => {
-    const business = await resolveBusiness(data.slug);
+    const business = await publicReadBusiness(data.slug);
     if (!statusLookupAllowed(`${business.id}:${phoneCore(data.phone)}`)) {
       throw new Error("Juda ko'p so'rov — birozdan so'ng qayta urinib ko'ring.");
     }
 
-    // Mijoz bitta raqamni turli ko'rinishda terigan bo'lishi mumkin — bron
-    // yozuvlari customer_id orqali bog'langani uchun barcha variantlarni olamiz.
-    const { data: customerRows } = await supabaseAdmin
-      .from("customers")
-      .select("id")
-      .eq("business_id", business.id)
-      .in("phone", phoneVariants(data.phone))
-      .limit(20);
-    const customerIds = (customerRows ?? []).map((row) => row.id);
-    if (customerIds.length === 0) return { found: false };
-
-    const { data: appointmentRows } = await supabaseAdmin
-      .from("appointments")
-      .select("starts_at, ends_at, service_name, employee_id, status, deposit_amount")
-      .eq("business_id", business.id)
-      .in("customer_id", customerIds)
-      .order("starts_at", { ascending: false })
-      .limit(50);
-    const booking = pickRelevantAppointment(appointmentRows ?? [], Date.now());
-    if (!booking) return { found: false };
-
-    let employeeName = "";
-    if (booking.employee_id) {
-      const { data: employee } = await supabaseAdmin
-        .from("employees")
-        .select("full_name")
+    // Limitdan o'tgan so'rovlar foydalanuvchiga ko'rinadigan xabar; baza uzilishi
+    // esa umumiy xabarga o'raladi, shuning uchun so'rovlar shu blokning ichida.
+    try {
+      // Mijoz bitta raqamni turli ko'rinishda terigan bo'lishi mumkin — bron
+      // yozuvlari customer_id orqali bog'langani uchun barcha variantlarni olamiz.
+      const { data: customerRows } = await supabaseAdmin
+        .from("customers")
+        .select("id")
         .eq("business_id", business.id)
-        .eq("id", booking.employee_id)
-        .maybeSingle();
-      employeeName = employee?.full_name ?? "";
-    }
+        .in("phone", phoneVariants(data.phone))
+        .limit(20);
+      const customerIds = (customerRows ?? []).map((row) => row.id);
+      if (customerIds.length === 0) return { found: false };
 
-    // Ism, manzil va to'lov ma'lumoti qaytarilmaydi: faqat shu mijozning o'ziga
-    // kerakli bo'lgan qabul ma'lumoti.
-    return {
-      found: true,
-      service_name: booking.service_name ?? "",
-      starts_at: booking.starts_at,
-      ends_at: booking.ends_at,
-      status: String(booking.status),
-      employee_name: employeeName,
-      deposit_amount: Number(booking.deposit_amount ?? 0),
-      is_upcoming: Date.parse(booking.starts_at) >= Date.now(),
-    };
+      const { data: appointmentRows } = await supabaseAdmin
+        .from("appointments")
+        .select("starts_at, ends_at, service_name, employee_id, status, deposit_amount")
+        .eq("business_id", business.id)
+        .in("customer_id", customerIds)
+        .order("starts_at", { ascending: false })
+        .limit(50);
+      const booking = pickRelevantAppointment(appointmentRows ?? [], Date.now());
+      if (!booking) return { found: false };
+
+      let employeeName = "";
+      if (booking.employee_id) {
+        const { data: employee } = await supabaseAdmin
+          .from("employees")
+          .select("full_name")
+          .eq("business_id", business.id)
+          .eq("id", booking.employee_id)
+          .maybeSingle();
+        employeeName = employee?.full_name ?? "";
+      }
+
+      // Ism, manzil va to'lov ma'lumoti qaytarilmaydi: faqat shu mijozning o'ziga
+      // kerakli bo'lgan qabul ma'lumoti.
+      return {
+        found: true,
+        service_name: booking.service_name ?? "",
+        starts_at: booking.starts_at,
+        ends_at: booking.ends_at,
+        status: String(booking.status),
+        employee_name: employeeName,
+        deposit_amount: Number(booking.deposit_amount ?? 0),
+        is_upcoming: Date.parse(booking.starts_at) >= Date.now(),
+      };
+    } catch {
+      throw new Error("Bu biznes uchun onlayn qabul mavjud emas.");
+    }
   });
 
 /* ------------------------- owner-side booking link ------------------------- */
