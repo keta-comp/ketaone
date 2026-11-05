@@ -55,6 +55,18 @@ describe("Google oqimi Neon Auth'da qoladi", () => {
     expect(block).not.toContain("setCookie(");
   });
 
+  test("rad sababi logga yoziladi, lekin token/nonce/cookie yozilmaydi", () => {
+    const start = authServer.indexOf("export async function signInWithGoogleIdToken");
+    const block = authServer.slice(start, authServer.indexOf("\n}", start));
+    const log = block.slice(block.indexOf("console.error"), block.indexOf("throw new Error"));
+    expect(log).toContain("status: response.status");
+    expect(log).toContain("keys: Object.keys(body)");
+    // Logga tushadigan yagona manba — xizmat javobidagi matnlar, xomasa token emas.
+    expect(log).not.toContain("input.token");
+    expect(log).not.toContain("input.nonce");
+    expect(log).not.toContain("response.cookie");
+  });
+
   test("client secret bizning kodimizda yo'q — faqat ommaviy Client ID", () => {
     expect(authServer).toContain('process.env["GOOGLE_CLIENT_ID"]');
     expect(authServer).not.toContain("GOOGLE_CLIENT_SECRET");

@@ -199,6 +199,15 @@ export async function signInWithGoogleIdToken(input: { token: string; nonce: str
   // Cookie kelmasa oqim tugamagan (masalan server id_token tarmog'ini yoqmagan:
   // Better Auth shunchaki authorize URL qaytaradi) — xato haqida xabar beramiz.
   if (response.status >= 400 || !response.cookie || !userId) {
+    // Sababni topish uchun xizmat javobining sirli bo'lmagan qismi logga yoziladi.
+    // Token, nonce va sessiya cookie'si MATN KO'RINISHIDA yozilmaydi.
+    const body = (response.body ?? {}) as Record<string, unknown>;
+    console.error("[google] /sign-in/social rad etdi", {
+      status: response.status,
+      message: typeof body["message"] === "string" ? body["message"] : null,
+      code: typeof body["code"] === "string" ? body["code"] : null,
+      keys: Object.keys(body),
+    });
     throw new Error(googleErrorMessage(response.body));
   }
   persist(response.cookie);
