@@ -305,6 +305,9 @@ describe("/auth sahifasidagi Telegram tugmasi", () => {
     // Ruxat sahifasi faqat Telegram tillarini biladi — qaraqalpaqcha o'zbekchaga qaytadi.
     expect(page).toContain('lang=${TELEGRAM_LANG[lang]}');
     expect(page).toContain('{ uz: "uz", kaa: "uz", ru: "ru", en: "en" }');
+    // Telefon+kode qadami «Bekor qilish»da window.close() qiladi — shuning uchun
+    // ruxat ALOHIDA oynada: bizning sayt ko'rinib turadi, qaytish joyi saqlanadi.
+    expect(page).toContain('target="_blank"');
   });
 
   test("rasmiy iframe widget'iga qaytmaymiz — matnni o'zimiz beramiz", () => {

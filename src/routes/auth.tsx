@@ -168,6 +168,10 @@ function parseTgAuthResult(hash: string): Record<string, unknown> | null {
  * top-level o'tamiz. Ruxatdan qaytish Telegram'ning hujjatidagi `#tgAuthResult`
  * orqali bo'ladi; javobni bizning eski yo'lga — `/api/auth/telegram/verify`ga —
  * `application/x-www-form-urlencoded` POST qilamiz, server tekshiruvi o'zgarmaydi.
+ *
+ * Ruxat ALOHIDA OYNADA ochiladi: Telegram'ning sahifasi telefon+kode so'raydi va
+ * «Bekor qilish» tugmasi `window.close()`ni chaqiradi — bir oynada ketsak, bizning
+ * sayt ham yo'qolib, kodni yozgandan keyin qaytish joyi qolmaydi.
  */
 function TelegramLoginButton({
   botId,
@@ -228,6 +232,8 @@ function TelegramLoginButton({
     <div ref={hostRef}>
       <a
         href={consentUrl}
+        target="_blank"
+        rel="noopener"
         className="clay-raised flex w-full items-center justify-center gap-2.5 bg-card py-2.5 text-sm font-medium text-foreground"
       >
         <TelegramMark />
