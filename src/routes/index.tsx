@@ -171,7 +171,7 @@ function Landing() {
       </header>
 
       {/* Hero */}
-      <section className="mx-auto grid w-full max-w-6xl items-center gap-12 px-4 py-14 lg:grid-cols-[1.05fr_0.95fr] lg:py-20">
+      <section className="mx-auto grid w-full max-w-7xl items-center gap-12 px-4 py-14 lg:grid-cols-[1fr_1.15fr] lg:py-20">
         <div>
           <span className="clay-raised inline-flex items-center gap-2 rounded-full bg-card px-4 py-2 text-xs font-medium text-muted-foreground">
             <KarakalpakFlag /> {t("Qoraqalpog‘istonidagi bizneslar uchun")}
