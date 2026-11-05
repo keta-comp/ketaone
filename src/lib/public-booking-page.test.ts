@@ -44,6 +44,9 @@ describe("ommaviy qabul sahifasi (mobil screenshot audit)", () => {
 
   test("sozlamadagi ish vaqti slot manbasiga ulangan", () => {
     const shared = source("src/lib/work-hours.server.ts");
+    // Ish vaqti `business_settings`da — `businesses`da emas (nodto'g'ri jadval jimina
+    // `null` qaytaradi va sozlama yana o'zgarmay qoladi).
+    expect(shared).toContain('from("business_settings")');
     expect(shared).toContain("working_hours");
     expect(shared).toContain("parseWorkingHours");
     // Hech kimsining tuzatmagan standart yozuv preset soatlarini bosmasin.

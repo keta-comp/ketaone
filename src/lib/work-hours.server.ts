@@ -19,15 +19,19 @@ export async function businessWorkWindows(
   supabase: DbClient,
   businessId: string,
 ): Promise<WorkWindow[]> {
-  const [businessResult, configResult] = await Promise.all([
-    supabase.from("businesses").select("working_hours").eq("id", businessId).maybeSingle(),
+  const [settingsResult, configResult] = await Promise.all([
+    supabase
+      .from("business_settings")
+      .select("working_hours")
+      .eq("business_id", businessId)
+      .maybeSingle(),
     supabase
       .from("crm_configs")
       .select("industry, config")
       .eq("business_id", businessId)
       .maybeSingle(),
   ]);
-  const stored = (businessResult.data as { working_hours?: string | null } | null)?.working_hours?.trim();
+  const stored = (settingsResult.data as { working_hours?: string | null } | null)?.working_hours?.trim();
   if (stored && stored !== SHIPPED_WORKING_HOURS) {
     const fromSettings = parseWorkingHours(stored);
     if (fromSettings) return fromSettings;

@@ -142,3 +142,4 @@
 - [x] Sozlamalar sahifasida maydonga placeholder va izoh qo'shildi (4 til: uz/kaa/ru/en).
 - [x] Tekshiruv: 500 test / 43 fayl, `tsc --noEmit` toza, `vite build` muvaffaqiyatli.
 - [ ] Deploy + jonli tekshiruv: sozlamada 09:00-13:00 qilib, `/b/<slug>`da faqat shu oraliq slot chiqishini ko'rish
+- [x] Birinchi deploy'dan keyin jonli tekshiruv: `/b/b58f9b67663e419d` hali 09:00–18:00 ko'rsatdi. Sabab — `working_hours` `businesses`da emas, `business_settings`da (PostgREST nodto'g'ri jadvaldan jimina `null` qaytaradi). Manzil to'g'rilandi va testga qo'yildi: `work-hours.server.ts` `from("business_settings")` o'qishi shart.
