@@ -1,5 +1,6 @@
 import "./lib/error-capture";
 
+import { canonicalHostRedirect } from "./lib/canonical-host";
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 
@@ -92,6 +93,8 @@ function withSecurityHeaders(response: Response, request: Request): Response {
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
+      const offHost = canonicalHostRedirect(request);
+      if (offHost) return offHost;
       // Expose the platform execution context so background work (Telegram AI
       // processing) survives after the response is returned.
       if (ctx && typeof (ctx as { waitUntil?: unknown }).waitUntil === "function") {
