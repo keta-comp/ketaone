@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { CalendarClock, Clock, Phone, Scissors } from "lucide-react";
 import { toast } from "sonner";
@@ -34,19 +34,25 @@ export const Route = createFileRoute("/b/$slug")({
   loader: async ({ params }) => {
     try {
       const meta = await getPublicBookingMeta({ data: { slug: params.slug ?? "" } });
-      return { businessName: meta.name };
+      // `available: false` — slug mavjud emas yoki onlayn qabul yopilgan. Buni
+      // server tomonda bilib olamiz, aks holda mijoz (va Googlebot) HTML'da
+      // faqat «Yuklanmoqda…»ni ko'rib, javobni brauzer JS'ini kutib o'tiradi.
+      return { businessName: meta.name, unavailable: meta.available === false };
     } catch {
-      return { businessName: "" };
+      return { businessName: "", unavailable: false };
     }
   },
   head: ({ params, loaderData }) => {
     const name = loaderData?.businessName ?? "";
+    const unavailable = loaderData?.unavailable ?? false;
     return seoTags({
       title: name ? t("{business} — onlayn qabul", { business: name }) : t("Onlayn qabul — KetaOne"),
       description: t("Xizmatni, sanani va vaqtni tanlab onlayn yoziling."),
       path: `/b/${params.slug ?? ""}`,
       // Biznes nomi server tomondan sarlavhaga chiqqani uchun har sahifa endi
       // o'ziga xos — avvalgi «noqischa nusxa» xavfi (noindex) bekor qilindi.
+      // Bunday holatda javob aniq: havola o'lgan sahifa qidiruvga chiqmaydi.
+      ...(unavailable ? { robots: "noindex" } : {}),
     });
   },
   component: PublicBookingPage,
@@ -67,6 +73,7 @@ function maxDateIso(): string {
 
 function PublicBookingPage() {
   const { slug } = Route.useParams();
+  const loaderData = Route.useLoaderData();
   const fetchPage = useServerFn(getPublicBookingPage);
   const fetchSlots = useServerFn(getPublicSlots);
   const book = useServerFn(createPublicBooking);
@@ -84,6 +91,9 @@ function PublicBookingPage() {
   const page = useQuery({
     queryKey: ["public-booking", slug],
     queryFn: () => fetchPage({ data: { slug } }),
+    // Havola o'lgani serverda ma'lum — keraksiz urinish va takrorlanuvchi
+    // so'rovlar mijozga hech narsa bermaydi.
+    enabled: !loaderData?.unavailable,
   });
 
   const activeServiceId = serviceId || (page.data?.services[0]?.id ?? "");
@@ -128,6 +138,8 @@ function PublicBookingPage() {
     },
   });
 
+  if (loaderData?.unavailable) return <BookingUnavailableNotice />;
+
   if (page.isPending) {
     return (
       <div className="flex min-h-screen items-center justify-center p-4">
@@ -136,18 +148,7 @@ function PublicBookingPage() {
     );
   }
 
-  if (page.error || !page.data) {
-    return (
-      <div className="flex min-h-screen items-center justify-center p-4">
-        <div className="clay-panel max-w-md p-8 text-center">
-          <h1 className="text-lg font-semibold">{t("Sahifa topilmadi")}</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            {friendlyError(page.error, t("Bu havola yoki onlayn qabul yopiq bo'lishi mumkin."))}
-          </p>
-        </div>
-      </div>
-    );
-  }
+  if (page.error || !page.data) return <BookingUnavailableNotice />;
 
   const { businessName, services, employees, phone, logoUrl, workWindow, presetId } = page.data;
   // Klubning katalogi — qurilma va stollar; ommaviy sahifa ham shu nom bilan yuritadi.
@@ -448,6 +449,30 @@ function PublicBookingPage() {
       <footer className="pb-6 text-center text-xs text-muted-foreground">
         {t("KetaOne orqali onlayn qabul")}
       </footer>
+    </div>
+  );
+}
+
+/**
+ * Mavjud bo'lmagan yoki yopilgan havola. Server tomonida ham, brauzerda ham
+ * bitta javob: mijoz «Yuklanmoqda…»da qolmaydi — xabar uning tilida va chiqish
+ * yo'li bor.
+ */
+function BookingUnavailableNotice() {
+  return (
+    <div className="mx-auto flex min-h-screen max-w-lg flex-col items-center gap-4 p-4 sm:justify-center sm:py-8">
+      <div className="flex w-full justify-end">
+        <LanguageSwitcher variant="ghost" showLabel />
+      </div>
+      <div className="clay-panel w-full p-8 text-center">
+        <h1 className="text-lg font-semibold">{t("Sahifa topilmadi")}</h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          {t("Bu havola yoki onlayn qabul yopiq bo'lishi mumkin.")}
+        </p>
+        <Button asChild className="mt-6 w-full" size="lg">
+          <Link to="/">{t("Bosh sahifaga")}</Link>
+        </Button>
+      </div>
     </div>
   );
 }

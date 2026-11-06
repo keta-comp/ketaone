@@ -33,6 +33,13 @@ import {
  * server-side at insert time, and the DB exclusion constraint is the final guard.
  */
 
+/**
+ * Slug mavjud emas yoki onlayn qabul yopilgan. Bu server xatosi emas — sahifaning
+ * javobi: ommaviy sahifa uni darhol «topilmadi» paneliga aylantiradi, mijoz esa
+ * cheksiz «Yuklanmoqda…»da qolmaydi.
+ */
+class BookingUnavailable extends Error {}
+
 async function resolveBusiness(slug: string): Promise<{ id: string; name: string }> {
   const { data: business } = await supabaseAdmin
     .from("businesses")
@@ -40,7 +47,7 @@ async function resolveBusiness(slug: string): Promise<{ id: string; name: string
     .eq("booking_slug", slug)
     .maybeSingle();
   if (!business || !business.booking_enabled || business.status !== "active") {
-    throw new Error("Bu biznes uchun onlayn qabul mavjud emas.");
+    throw new BookingUnavailable("Bu biznes uchun onlayn qabul mavjud emas.");
   }
   return { id: business.id, name: business.name };
 }
@@ -124,9 +131,12 @@ export const getPublicBookingMeta = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     try {
       const business = await resolveBusiness(data.slug);
-      return { name: business.name };
-    } catch {
-      return { name: "" };
+      return { name: business.name, available: true };
+    } catch (error) {
+      // «Bunday havola yo'q» — sarlavhaning holati, tizim xatosi emas. Shu
+      // farq sahifani darhol «topilmadi» paneliga chiqaradi.
+      if (error instanceof BookingUnavailable) return { name: "", available: false };
+      throw new Error("Bu biznes uchun onlayn qabul mavjud emas.");
     }
   });
 

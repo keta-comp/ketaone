@@ -34,8 +34,47 @@ describe("ommaviy qabul sahifasi (mobil screenshot audit)", () => {
     expect(route).toContain("getPublicBookingMeta");
     expect(route).toContain('t("{business} — onlayn qabul"');
     // Har sahifa o'z biznes nomi bilan noqischa — Google ularni qidiruvga chiqarishi
-    // uchun `robots` meta qaytmasligi kerak.
-    expect(route).not.toContain("robots:");
+    // uchun `robots` meta tirik havolada qaytmasligi kerak.
+    expect(route.match(/robots:/g)?.length).toBe(1);
+    // O'lgan yoki yopilgan havola esa qidiruvga chiqmaydi: `noindex` faqat shu
+    // holat uchun yoziladi, yozuv shartligi tekshiruvda qoladi.
+    expect(route).toContain('...(unavailable ? { robots: "noindex" } : {})');
+  });
+
+  test("mavjud bo'lmagan havola «Yuklanmoqda…»da qolmaydi", () => {
+    const route = source(ROUTE);
+    const fns = source("src/lib/public-booking.functions.ts");
+    // Holat server tomonidan keladi: HTML bo'yalganda ham javob aniq, Googlebot
+    // va JS'siz mijoz faqat spinner ko'rmaydi.
+    expect(fns).toContain("class BookingUnavailable extends Error");
+    expect(fns).toContain("if (error instanceof BookingUnavailable) return { name: \"\", available: false }");
+    expect(route).toContain("unavailable: meta.available === false");
+    // Panel spinner'dan oldin tekshiriladi — aks holda bir lahzaga «Yuklanmoqda…» chiqadi.
+    expect(route.indexOf("if (loaderData?.unavailable)")).toBeLessThan(
+      route.indexOf("if (page.isPending)"),
+    );
+    // Keraksiz so'rov ketma-ket 3 marta qaytalanib, mijozni javobsiz qoldirmasin.
+    expect(route).toContain("enabled: !loaderData?.unavailable");
+    // Serverdagi o'zbekcha matn mijoz tiliga tarjima qilinmay qolmasligi uchun
+    // xato qatori bekor qilindi — ikkala holat ham bitta tarjima panelga boradi.
+    expect(route).not.toContain("friendlyError(page.error");
+  });
+
+  test("«Havola yopiq» paneli uch tilda ham tarjima bilan chiqadi", () => {
+    for (const path of [
+      "src/lib/i18n/kaa.ts",
+      "src/lib/i18n/ru.ts",
+      "src/lib/i18n/en.ts",
+    ]) {
+      const dict = source(path);
+      for (const key of [
+        "Sahifa topilmadi",
+        "Bu havola yoki onlayn qabul yopiq bo'lishi mumkin.",
+        "Bosh sahifaga",
+      ]) {
+        expect(dict).toContain(`"${key}"`);
+      }
+    }
   });
 
   test("ish vaqti slot oynasidan, ogohlantirish esa faol xodimlar sonidan", () => {
