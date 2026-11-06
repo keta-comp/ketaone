@@ -243,8 +243,8 @@
 - [ ] Kuzatish (avvalgi xatti-harakat, bu yamaga tegishli emas): mavjud bo‘lmagan slug (`/b/nur-salon`) ommaviy sahifasi abadiy «Júklewde…» holatida qoladi — mijozga hech qanday xabar chiqmaydi.
 
 ## 2026-11-06 — Parol kirishiga urinishlar cheklandi (brute-force), #56 yopildi
-- [x] Kelib chiqishi: pentest #56 — parol tekshiruvida hech qanday limit yo'q edi. Neon Auth o'z cheharasi faqat isolate ichida va bizning chaqiruvlari serverdan ketadi, shuning uchun bir hisobni cheksiz urib bo'lardi.
-- [x] `src/lib/rate-limit.server.ts`: avvalgi `public-throttle.server.ts` shu nomga o'tkazildi — endi u faqat ommaviy sahifalarning emas, umumiy primitiv: `limited()` (faqat qaraydi), `registerHit()` (yozadi), `resetHits()` (tozalaydi), `rateLimited()` (qaraydi + yozadi), `callerKey()` (IP bo'lmasa `null`). Hisob jarayon xotirasida — isolate sovub startda nolga qaytadi, ya'ni bu qatlam arzon skanerlashni sekinlashtiradi, g'oyibon devor emas.
+- [x] Kelib chiqishi: pentest #56 — parol tekshiruvida hech qanday limit yo'q edi. Neon Auth'ning o'z cheharasi faqat isolate ichida va bizning chaqiruvlari serverdan ketadi, shuning uchun bir hisobni cheksiz urib bo'lardi.
+- [x] `src/lib/rate-limit.server.ts`: avvalgi `public-throttle.server.ts` shu nomga o'tkazildi — endi u faqat ommaviy sahifalarning emas, umumiy primitiv: `limited()` (faqat qaraydi), `registerHit()` (yozadi), `resetHits()` (tozalaydi), `rateLimited()` (qaraydi + yozadi), `callerKey()` (IP bo'lmasa `null`). Hisob jarayon xotirasida — isolate sovuq startda nolga qaytadi, ya'ni bu qatlam arzon skanerlashni sekinlashtiradi, g'oyibon devor emas.
 - [x] `src/lib/login-throttle.server.ts` (yangi): 10 daqiqa oynasi, bir emailga 5 xato, bitta IP'ga 10 xato. Uchta qoida:
   - Hisob FAQAT xato parol uchun yuradi. `isCredentialFailure()` 5xx va Neon Auth'ning o'z limiti (429) hamda 403 «invalid origin»ni sanamaydi — aks holda bizning sozlash xatoyimiz (masalan yangi domenni ro'yxatga kiritmaslik) bir soatdan haqiqiy mijozni tashqarida qoldirardi.
   - Email kaliti `trim().toLowerCase()` bilan normalizatlanadi — katta harf/bo'sh joy bilan almashtirish hujumchini to'xtatmaydi.
@@ -255,3 +255,9 @@
 - [x] Mijozga chiqadigan xabar: «Juda ko'p urinish — 10 daqiqadan so'ng qayta urinib ko'ring.» (`TOO_MANY_ATTEMPTS`). Boshqa tillarga tarjimasi #140 qatorida turadi (u yerda parol qadami umuman yo'q edi).
 - [x] Testlar: `login-throttle.test.ts` (17 ta: limit, oynaning yopilishi, kalit normalizatsiyasi, hisoblar ajralishi, `loginAllowed` sanamasligi, yuvish faqat emailga tegishi, 400/401/403/429/5xx/302 matritsasi, `auth.server.ts` manba qotirmalari — qo'riqchi tarmoq chaqiruvidan oldin, botda `false`, `/sign-in/email` endpointi boshqa hech bir faylda takrorlanmaydi), `rate-limit.test.ts` qayta yozildi (`limited`/`registerHit`/`resetHits` ajratma testi + bron limitlari qotirmalari yangi import yo'liga ko'chirildi).
 - [x] Tekshiruv: 578 test / 50 fayl (5223 expect), `tsc --noEmit` toza, `vite build` muvaffaqiyatli.
+- [x] Deploy (`ca60f32`) va jonli tekshiruv (`https://keta.one/auth`, email maydoni to'ldirilib 8 marta yolg'on parol bosildi):
+  - 1–5 urinish: «Email yoki parol xato.» — ya'ni Neon Auth javobi avvalgidek mijozga yetib boradi.
+  - 6–8 urinish: «Juda ko'p urinish — 10 daqiqadan so'ng qayta urinib ko'ring.» — chegarasi ishlaydi, rad etilgan urinishlar hisobni uzaytirmaydi.
+  - Boshqa email bilan (IP bir xil) 1–2 urinish: yana «Email yoki parol xato.» — demak bitta hisobning jarimasi qo'shni hisobga o'tmaydi, IP limiti (10) esa hali to'lmagan.
+  - Prob uchun `throttle-probe-…@keta.one` manzillari ishlatildi — bunday hisob yo'q, shuning uchun bazaga hech qanday yozuv qolmadi, faqat rad javobi olindi.
+- [x] Vercel API (`api.vercel.com`) bu mashinadan hali ham javob bermaydi (curl 000) — shuning uchun deploy holati yuqoridagi jonli xatti-harakat bilan tasdiqlandi, CLI bilan emas.
