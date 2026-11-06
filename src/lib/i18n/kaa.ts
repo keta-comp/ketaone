@@ -1025,7 +1025,7 @@ const table: Record<string, string> = {
   "Marketing": "Marketing",
   "Transport": "Transport",
   "Jadval": "Кесте",
-  "min": "мин",
+  "min": "min",
   "Xodim": "Хызметкер",
   "Boshlanish vaqti": "Басланыў ўақты",
   "Rejadagi": "Режедеги",
