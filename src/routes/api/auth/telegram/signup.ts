@@ -16,9 +16,9 @@ export const Route = createFileRoute("/api/auth/telegram/signup")({
         const telegram = await import("@/lib/telegram-login.server");
         const { safeNext } = await import("@/lib/external-login.server");
         const { sessionCookieHeader } = await import("@/lib/auth.server");
+        const { crossSiteFormPost, requestSecure } = await import("@/lib/form-csrf.server");
 
-        const url = new URL(request.url);
-        const secure = url.protocol === "https:";
+        const secure = requestSecure(request);
 
         const redirect = (location: string, cookies: string[]) =>
           new Response(null, {
@@ -33,6 +33,12 @@ export const Route = createFileRoute("/api/auth/telegram/signup")({
           });
 
         const secrets = telegram.telegramLoginSecrets();
+        // Email qadami faqat bizning sahifamizdagi formadan boshlanadi: tashqi
+        // saytdan kelgan POST Hisob ochishga urinish hisoblanadi.
+        if (crossSiteFormPost(request))
+          return redirect("/auth?mode=login&notice=telegram_failed", [
+            telegram.clearPendingCookieHeader(secure),
+          ]);
         if (!secrets)
           return redirect("/auth?mode=login&notice=telegram_failed", [
             telegram.clearPendingCookieHeader(secure),

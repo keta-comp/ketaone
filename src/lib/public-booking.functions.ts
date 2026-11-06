@@ -8,6 +8,7 @@ import { resolvePresetId } from "./presets";
 import { can, type MemberRole } from "./roles";
 import { requireBusinessId } from "./tenant.server";
 import { canonicalPhone, phoneCore, phoneVariants } from "./phone";
+import { callerKey, rateLimited } from "./public-throttle.server";
 import { bookingDayWindows, businessWorkWindows } from "./work-hours.server";
 import {
   BOOKED_STATUSES,
@@ -326,14 +327,26 @@ export const createPublicBooking = createServerFn({ method: "POST" })
     const business = await resolveBusiness(data.slug);
     const phone = phoneCore(data.phone);
 
-    // Spam throttle: max 5 requests per phone per business per hour.
-    const { count } = await supabaseAdmin
-      .from("booking_requests")
-      .select("id", { count: "exact", head: true })
-      .eq("business_id", business.id)
-      .eq("phone", phone)
-      .gte("created_at", new Date(Date.now() - 60 * 60_000).toISOString());
-    if ((count ?? 0) >= 5) {
+    // Spam chegarasi IKKI tomonlama: bitta telefon soatiga 5 urinishdan
+    // oshmasin (mijoz internet uzilib qolsa takror bosib tiylab qolmasin) va
+    // biznesning o'zi soatiga 200 urinishni yig'masin — raqamni almashtirib
+    // bron yozish shu bilan to'xtaydi. Kichik salon uchun soatiga 200 urinish
+    // erishib bo'lmaydigan son, avtomatik urinish uchun esa darvoza.
+    const since = new Date(Date.now() - 60 * 60_000).toISOString();
+    const [{ count: phoneAttempts }, { count: businessAttempts }] = await Promise.all([
+      supabaseAdmin
+        .from("booking_requests")
+        .select("id", { count: "exact", head: true })
+        .eq("business_id", business.id)
+        .eq("phone", phone)
+        .gte("created_at", since),
+      supabaseAdmin
+        .from("booking_requests")
+        .select("id", { count: "exact", head: true })
+        .eq("business_id", business.id)
+        .gte("created_at", since),
+    ]);
+    if ((phoneAttempts ?? 0) >= 5 || (businessAttempts ?? 0) >= 200) {
       throw new Error("Juda ko'p so'rov yuborildi — bir soatdan so'ng qayta urinib ko'ring.");
     }
     await supabaseAdmin.from("booking_requests").insert({ business_id: business.id, phone });
@@ -511,27 +524,15 @@ export type PublicBookingStatus =
 /**
  * Holat so'rovi bron emas: `booking_requests` spam-byudjetiga tegmaydi, shuning
  * uchun mijoz holatini qayta-qayta ko'rib chiqib hozirgi bronlarini yo'qotmaydi.
- * Bron kiritishda ishlatiladigan 5/soat limiti shu yerda qasddan ishlatilmaydi.
+ *
+ * IKKI mustaqil kalit: «kim haqida» (biznes + telefon) va «kim so'rayotgan»
+ * (IP). Bittasi bilan cheklansak ikkinchisi aylanib o'tiladi — telefonni
+ * almashtirib yozuvlar ro'yxatini tekshirish yoki bitta raqamni turli
+ * manzillardan qidirish shu tarzda cheklanadi.
  */
 const STATUS_WINDOW_MS = 10 * 60_000;
-const STATUS_LIMIT = 10;
-const statusHits = new Map<string, number[]>();
-
-function statusLookupAllowed(key: string): boolean {
-  const now = Date.now();
-  const hits = (statusHits.get(key) ?? []).filter((at) => now - at < STATUS_WINDOW_MS);
-  if (hits.length >= STATUS_LIMIT) return false;
-  hits.push(now);
-  statusHits.set(key, hits);
-  if (statusHits.size > 5000) {
-    for (const [entryKey, entryHits] of statusHits) {
-      const alive = entryHits.filter((at) => now - at < STATUS_WINDOW_MS);
-      if (alive.length === 0) statusHits.delete(entryKey);
-      else statusHits.set(entryKey, alive);
-    }
-  }
-  return true;
-}
+const STATUS_LIMIT_PER_TARGET = 10;
+const STATUS_LIMIT_PER_CALLER = 120;
 
 /**
  * Ommaviy javobda infratuzilma xatosi ko'rinmasligi kerak: `getPublicBookingPage`
@@ -559,7 +560,14 @@ export const getPublicBookingStatus = createServerFn({ method: "GET" })
   )
   .handler(async ({ data }): Promise<PublicBookingStatus> => {
     const business = await publicReadBusiness(data.slug);
-    if (!statusLookupAllowed(`${business.id}:${phoneCore(data.phone)}`)) {
+    if (
+      rateLimited(
+        `${business.id}:${phoneCore(data.phone)}`,
+        STATUS_LIMIT_PER_TARGET,
+        STATUS_WINDOW_MS,
+      ) ||
+      rateLimited(callerKey("booking-status"), STATUS_LIMIT_PER_CALLER, STATUS_WINDOW_MS)
+    ) {
       throw new Error("Juda ko'p so'rov — birozdan so'ng qayta urinib ko'ring.");
     }
 

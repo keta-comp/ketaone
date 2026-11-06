@@ -69,6 +69,7 @@ import { Route as AuthenticatedSuperAdminOrganizationsIdRouteImport } from './ro
 import { Route as ApiAuthGoogleCallbackRouteImport } from './routes/api/auth/google/callback'
 import { Route as ApiAuthGoogleStartRouteImport } from './routes/api/auth/google/start'
 import { Route as ApiAuthTelegramSignupRouteImport } from './routes/api/auth/telegram/signup'
+import { Route as ApiAuthTelegramStateRouteImport } from './routes/api/auth/telegram/state'
 import { Route as ApiAuthTelegramVerifyRouteImport } from './routes/api/auth/telegram/verify'
 import { Route as ApiPublicClickActionRouteImport } from './routes/api/public/click.$action'
 import { Route as ApiPublicInstagramWebhookRouteImport } from './routes/api/public/instagram/webhook'
@@ -418,6 +419,11 @@ const ApiAuthTelegramSignupRoute = ApiAuthTelegramSignupRouteImport.update({
   path: '/api/auth/telegram/signup',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAuthTelegramStateRoute = ApiAuthTelegramStateRouteImport.update({
+  id: '/api/auth/telegram/state',
+  path: '/api/auth/telegram/state',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAuthTelegramVerifyRoute = ApiAuthTelegramVerifyRouteImport.update({
   id: '/api/auth/telegram/verify',
   path: '/api/auth/telegram/verify',
@@ -505,6 +511,7 @@ export interface FileRoutesByFullPath {
   '/api/auth/google/callback': typeof ApiAuthGoogleCallbackRoute
   '/api/auth/google/start': typeof ApiAuthGoogleStartRoute
   '/api/auth/telegram/signup': typeof ApiAuthTelegramSignupRoute
+  '/api/auth/telegram/state': typeof ApiAuthTelegramStateRoute
   '/api/auth/telegram/verify': typeof ApiAuthTelegramVerifyRoute
   '/api/public/click/$action': typeof ApiPublicClickActionRoute
   '/api/public/instagram/webhook': typeof ApiPublicInstagramWebhookRoute
@@ -568,6 +575,7 @@ export interface FileRoutesByTo {
   '/api/auth/google/callback': typeof ApiAuthGoogleCallbackRoute
   '/api/auth/google/start': typeof ApiAuthGoogleStartRoute
   '/api/auth/telegram/signup': typeof ApiAuthTelegramSignupRoute
+  '/api/auth/telegram/state': typeof ApiAuthTelegramStateRoute
   '/api/auth/telegram/verify': typeof ApiAuthTelegramVerifyRoute
   '/api/public/click/$action': typeof ApiPublicClickActionRoute
   '/api/public/instagram/webhook': typeof ApiPublicInstagramWebhookRoute
@@ -636,6 +644,7 @@ export interface FileRoutesById {
   '/api/auth/google/callback': typeof ApiAuthGoogleCallbackRoute
   '/api/auth/google/start': typeof ApiAuthGoogleStartRoute
   '/api/auth/telegram/signup': typeof ApiAuthTelegramSignupRoute
+  '/api/auth/telegram/state': typeof ApiAuthTelegramStateRoute
   '/api/auth/telegram/verify': typeof ApiAuthTelegramVerifyRoute
   '/api/public/click/$action': typeof ApiPublicClickActionRoute
   '/api/public/instagram/webhook': typeof ApiPublicInstagramWebhookRoute
@@ -704,6 +713,7 @@ export interface FileRouteTypes {
     | '/api/auth/google/callback'
     | '/api/auth/google/start'
     | '/api/auth/telegram/signup'
+    | '/api/auth/telegram/state'
     | '/api/auth/telegram/verify'
     | '/api/public/click/$action'
     | '/api/public/instagram/webhook'
@@ -767,6 +777,7 @@ export interface FileRouteTypes {
     | '/api/auth/google/callback'
     | '/api/auth/google/start'
     | '/api/auth/telegram/signup'
+    | '/api/auth/telegram/state'
     | '/api/auth/telegram/verify'
     | '/api/public/click/$action'
     | '/api/public/instagram/webhook'
@@ -834,6 +845,7 @@ export interface FileRouteTypes {
     | '/api/auth/google/callback'
     | '/api/auth/google/start'
     | '/api/auth/telegram/signup'
+    | '/api/auth/telegram/state'
     | '/api/auth/telegram/verify'
     | '/api/public/click/$action'
     | '/api/public/instagram/webhook'
@@ -857,6 +869,7 @@ export interface RootRouteChildren {
   ApiAuthGoogleCallbackRoute: typeof ApiAuthGoogleCallbackRoute
   ApiAuthGoogleStartRoute: typeof ApiAuthGoogleStartRoute
   ApiAuthTelegramSignupRoute: typeof ApiAuthTelegramSignupRoute
+  ApiAuthTelegramStateRoute: typeof ApiAuthTelegramStateRoute
   ApiAuthTelegramVerifyRoute: typeof ApiAuthTelegramVerifyRoute
   ApiPublicClickActionRoute: typeof ApiPublicClickActionRoute
   ApiPublicInstagramWebhookRoute: typeof ApiPublicInstagramWebhookRoute
@@ -1286,6 +1299,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthTelegramSignupRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/auth/telegram/state': {
+      id: '/api/auth/telegram/state'
+      path: '/api/auth/telegram/state'
+      fullPath: '/api/auth/telegram/state'
+      preLoaderRoute: typeof ApiAuthTelegramStateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/auth/telegram/verify': {
       id: '/api/auth/telegram/verify'
       path: '/api/auth/telegram/verify'
@@ -1489,6 +1509,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAuthGoogleCallbackRoute: ApiAuthGoogleCallbackRoute,
   ApiAuthGoogleStartRoute: ApiAuthGoogleStartRoute,
   ApiAuthTelegramSignupRoute: ApiAuthTelegramSignupRoute,
+  ApiAuthTelegramStateRoute: ApiAuthTelegramStateRoute,
   ApiAuthTelegramVerifyRoute: ApiAuthTelegramVerifyRoute,
   ApiPublicClickActionRoute: ApiPublicClickActionRoute,
   ApiPublicInstagramWebhookRoute: ApiPublicInstagramWebhookRoute,

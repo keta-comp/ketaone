@@ -39,7 +39,7 @@ export function parseTgAuthResult(hash: string): Record<string, unknown> | null 
  * Ruxat javobidagi maydonlar.
  *
  * Telegram `hash`ni JAVOBDA KELGAN BARCHA maydonlar ustidan hisoblaydi (faqat
- * `hash`, `next` va `return_url` tashqarida — https://core.telegram.org/api/widgets).
+ * `hash`, `next`, `return_url` va `state` tashqarida — https://core.telegram.org/api/widgets).
  * Shuning uchun ro'yxatni biz qat'iy belgilamaymiz: qaysi maydon kelgan bo'lsa,
  * shularni yuboramiz. Birorta maydonni tushirib qolsak server hisoblagan hash
  * Telegramniki bilan bir xilmaydi va kirish «tugamagan» bo'lib qoladi.
@@ -47,8 +47,9 @@ export function parseTgAuthResult(hash: string): Record<string, unknown> | null 
 export function telegramDataFields(user: Record<string, unknown>): [string, string][] {
   const fields: [string, string][] = [];
   for (const [key, value] of Object.entries(user)) {
-    // Imzoga kirmaydigan yordamchi maydonlar (`next`/`return_url`) va `hash`.
-    if (key === "hash" || key === "next" || key === "return_url" || /[\s=]/.test(key)) continue;
+    // Imzoga kirmaydigan yordamchi maydonlar (`next`/`return_url`/`state`) va `hash`.
+    if (key === "hash" || key === "next" || key === "return_url" || key === "state" || /[\s=]/.test(key))
+      continue;
     if (value === null || value === undefined) continue;
     fields.push([key, String(value)]);
   }

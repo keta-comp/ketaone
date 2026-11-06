@@ -32,6 +32,8 @@ export type AuthSearch = {
   // Ijtimoiy kirish oqimlari qaytayotganda xabar kodi (?notice=), matn quyidagi
   // ro'yxatdan olinadi — ro'yxatdan tashqaridagi qator ko'rsatilmaydi.
   notice?: string | undefined;
+  // Telegram ruxat oynasi shu kalit bilan qaytadi (`/api/auth/telegram/state`).
+  state?: string | undefined;
 };
 
 const LOGIN_NOTICES = ["state", "email_taken", "failed", "telegram_failed"] as const;
@@ -54,6 +56,8 @@ export const Route = createFileRoute("/auth")({
     if (typeof notice === "string" && (LOGIN_NOTICES as readonly string[]).includes(notice)) {
       result.notice = notice;
     }
+    const state = search["state"];
+    if (typeof state === "string" && /^[A-Za-z0-9_-]{16,64}$/.test(state)) result.state = state;
     return result;
   },
   head: () =>
@@ -147,21 +151,46 @@ const TELEGRAM_LANG: Record<Lang, string> = { uz: "uz", kaa: "uz", ru: "ru", en:
  * `/api/auth/telegram/verify`ga `application/x-www-form-urlencoded` POST qilinadi;
  * server tekshiruvi (hash, `auth_date` muddati) umuman o'zgarmaydi.
  */
+/**
+ * Kirish niyati kalitini serverdan olish: javob HttpOnly cookie'ga ham yoziladi,
+ * shuning uchun keyinchalik keladigan ruxat javobi shu brauzerga tegishli
+ * ekanini isbotlay olamiz.
+ */
+async function requestLoginState(): Promise<string | null> {
+  try {
+    const response = await fetch("/api/auth/telegram/state", {
+      method: "post",
+      credentials: "same-origin",
+    });
+    if (!response.ok) return null;
+    const payload = (await response.json()) as { state?: unknown };
+    return typeof payload.state === "string" && payload.state ? payload.state : null;
+  } catch {
+    return null;
+  }
+}
+
 function TelegramLoginButton({
   botId,
   next,
   lang,
   label,
+  loginState,
 }: {
   botId: number;
   next: string;
   lang: Lang;
   label: string;
+  /** Ruxat oynasi shu kalit bilan qaytgan sahifada ochilgan (`?state=`). */
+  loginState?: string | undefined;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
   // Bir marta yuborilgan bo'lsa ikkinchi POST bo'lmaydi.
   const postedRef = useRef(false);
   const pollRef = useRef<number | null>(null);
+  // Kirish niyati kaliti: tugma bosilganda serverdan olinadi (HttpOnly cookie bilan
+  // bir xil) yoki ruxatdan qaytgan sahifa manzilidan o'qiladi.
+  const stateRef = useRef(loginState ?? "");
 
   const postAuthResult = useCallback(
     (user: Record<string, unknown>) => {
@@ -182,6 +211,7 @@ function TelegramLoginButton({
       for (const [name, value] of telegramDataFields(user)) addField(name, value);
       addField("hash", String(user["hash"] ?? ""));
       addField("next", next);
+      addField("state", stateRef.current);
       host.append(form);
       form.submit();
     },
@@ -211,10 +241,25 @@ function TelegramLoginButton({
   }, [postAuthResult]);
 
   const { origin } = window.location;
-  // Qaytish manzili to'liq yoziladi: Telegram uni faqat `/setdomain` qo'yilgan
-  // domenning ichida deb qabul qiladi.
-  const returnTo = `${origin}/auth?mode=login&redirect=${encodeURIComponent(next)}`;
-  const consentUrl = `https://oauth.telegram.org/auth?bot_id=${botId}&origin=${encodeURIComponent(origin)}&lang=${TELEGRAM_LANG[lang]}&return_to=${encodeURIComponent(returnTo)}`;
+  /**
+   * Ruxat sahifasi manzili. Qaytish manzili to'liq yoziladi: Telegram uni faqat
+   * `/setdomain` qo'yilgan domenning ichida deb qabul qiladi. Unga `state` ham
+   * qo'yiladi: Telegram uni o'zgartirmaydi, lekin imzolagan ham emas
+   * (`next`/`return_url`/`state` imzoga kirmaydi) — u faqat «bu javob shu brauzer
+   * boshlagan kirishga tegishli» degan belgi. Server uni HttpOnly cookie'dagi
+   * qiymat bilan solishtiradi.
+   */
+  const consentUrl = useCallback(
+    (state: string) => {
+      const returnTo = `${origin}/auth?mode=login&redirect=${encodeURIComponent(
+        next,
+      )}&state=${encodeURIComponent(state)}`;
+      return `https://oauth.telegram.org/auth?bot_id=${botId}&origin=${encodeURIComponent(
+        origin,
+      )}&lang=${TELEGRAM_LANG[lang]}&return_to=${encodeURIComponent(returnTo)}`;
+    },
+    [botId, lang, next, origin],
+  );
 
   /** Widget'ning zaxira yo'li: oyna yopilgach Telegram'dan imzolangan javobni so'rash. */
   const fetchAuthData = useCallback(async () => {
@@ -239,19 +284,28 @@ function TelegramLoginButton({
     }
   }, [botId, lang, postAuthResult]);
 
-  const openConsent = useCallback(() => {
+  const openConsent = useCallback(async () => {
     if (postedRef.current) return;
+    // Kirish niyati kaliti — kalitsiz ruxat javobi server tomonida qabul
+    // qilinmaydi, shuning uchun uni olmasdan oynani ochmaymiz.
+    const state = await requestLoginState();
+    if (!state) {
+      toast.error(t("Kirishda xatolik yuz berdi"));
+      return;
+    }
+    stateRef.current = state;
+    const url = consentUrl(state);
     const width = 500;
     const height = 640;
     const left = Math.max(0, Math.round((window.screen.availWidth - width) / 2));
     const top = Math.max(0, Math.round((window.screen.availHeight - height) / 2));
     const popup = window.open(
-      consentUrl,
+      url,
       `telegram_oauth_bot${botId}`,
       `width=${width},height=${height},left=${left},top=${top},scrollbars=yes,status=0,location=0,menubar=0,toolbar=0`,
     );
     if (!popup) {
-      window.location.assign(consentUrl);
+      window.location.assign(url);
       return;
     }
     popup.focus();
@@ -359,7 +413,8 @@ function TelegramEmailStep({ notice }: { notice?: string | undefined }) {
 function AuthPage() {
   const navigate = useNavigate();
   const lang = useLang();
-  const { mode: initialMode, redirect: redirectTo, token: resetToken, notice } = Route.useSearch();
+  const { mode: initialMode, redirect: redirectTo, token: resetToken, notice, state: loginState } =
+    Route.useSearch();
   const adminOnly = (redirectTo ?? "").startsWith("/super-admin");
   const [mode, setMode] = useState<AuthSearch["mode"]>(
     resetToken ? "recover" : adminOnly ? "login" : initialMode,
@@ -526,6 +581,7 @@ function AuthPage() {
                 botId={telegramBot.botId}
                 next={redirectTo ?? "/dashboard"}
                 lang={lang}
+                loginState={loginState}
                 label={
                   mode === "register" ? t("Telegram bilan ro‘yxatdan o‘tish") : t("Telegram bilan kirish")
                 }

@@ -3,11 +3,18 @@ import { createFileRoute } from "@tanstack/react-router";
 /**
  * Telegram ruxat javobi (authData) shu yerga POST bo'ladi.
  *
- * Xavfsizlik bo'g'inlari: `hash` bot tokenidan chiqarilgan maxfiy kalit bilan
- * tekshiriladi, `auth_date` endigina 15 daqiqa ichida bo'lishi kerak, email
- * bizda yo'q — shuning uchun yangi akkaunt darhol OCHILMAYDI, u email qadamiga
- * yo'naltiriladi (tekshirilgan javob shifrlangan HttpOnly cookie'da qoladi).
- * Tanish akkaunt esa mashina paroli bilan mavjud parol oqimi orqali kiradi.
+ * Xavfsizlik bo'g'inlari:
+ *   1. POST bizning sahifamizdan kelganmi — `Origin`/`Sec-Fetch-Site` (tashqi
+ *      sayt bizning nomimizdan javob yubora olmasligi uchun);
+ *   2. javob shu brauzerning KIRISH UMMIDIGAMI — `state` maydoni `/auth`dagi
+ *      tugma bosilganda yozilgan HttpOnly cookie bilan solishtiriladi (imzolangan
+ *      javobni oldindan o'g'irlab boshqa brauzerga yetkazish shu bilan yopiladi);
+ *   3. `hash` bot tokenidan chiqarilgan maxfiy kalit bilan tekshiriladi va
+ *      `auth_date` endigina 15 daqiqa ichida bo'lishi kerak;
+ *   4. email bizda yo'q — shuning uchun yangi akkaunt darhol OCHILMAYDI, u email
+ *      qadamiga yo'naltiriladi (tekshirilgan javob shifrlangan HttpOnly cookie'da
+ *      qoladi). Tanish akkaunt esa mashina paroli bilan mavjud parol oqimi orqali
+ *      kiradi.
  */
 export const Route = createFileRoute("/api/auth/telegram/verify")({
   server: {
@@ -16,9 +23,9 @@ export const Route = createFileRoute("/api/auth/telegram/verify")({
         const telegram = await import("@/lib/telegram-login.server");
         const { safeNext } = await import("@/lib/external-login.server");
         const { sessionCookieHeader } = await import("@/lib/auth.server");
+        const { crossSiteFormPost, requestSecure } = await import("@/lib/form-csrf.server");
 
-        const url = new URL(request.url);
-        const secure = url.protocol === "https:";
+        const secure = requestSecure(request);
 
         const redirect = (location: string, cookies: string[]) =>
           new Response(null, {
@@ -32,14 +39,26 @@ export const Route = createFileRoute("/api/auth/telegram/verify")({
             ),
           });
 
-        const secrets = telegram.telegramLoginSecrets();
+        // Kirish bir marta ishlatiladi: qaysi yo'l bilan tugamasin, ikkala
+        // bir martalik cookie ham o'chiriladi.
+        const spent = [telegram.clearPendingCookieHeader(secure), telegram.clearLoginStateCookieHeader(secure)];
+
         const backToLogin = (notice: string) =>
-          redirect(`/auth?mode=login&notice=${notice}`, [
-            telegram.clearPendingCookieHeader(secure),
-          ]);
+          redirect(`/auth?mode=login&notice=${notice}`, spent);
+
+        const secrets = telegram.telegramLoginSecrets();
         if (!secrets) return backToLogin("telegram_failed");
+        if (crossSiteFormPost(request)) {
+          console.error("telegram_verify_cross_site");
+          return backToLogin("telegram_failed");
+        }
 
         const fields = await telegram.readAuthFields(request);
+        if (!telegram.loginStateMatches(request, fields["state"])) {
+          console.error("telegram_verify_state_mismatch");
+          return backToLogin("telegram_failed");
+        }
+
         const { identity, rejection } = telegram.verifyTelegramAuthDataDetailed(
           fields,
           secrets.botToken,
@@ -58,7 +77,7 @@ export const Route = createFileRoute("/api/auth/telegram/verify")({
 
         if (result.status === "signed_in") {
           return redirect(safeNext(fields["next"]), [
-            telegram.clearPendingCookieHeader(secure),
+            ...spent,
             sessionCookieHeader(result.cookie, secure),
           ]);
         }
@@ -66,10 +85,8 @@ export const Route = createFileRoute("/api/auth/telegram/verify")({
         if (result.status === "needs_email") {
           const pending = telegram.createPending(identity, safeNext(fields["next"]));
           return redirect("/auth?mode=telegram", [
-            telegram.pendingCookieHeader(
-              telegram.sealPending(secrets.linkKey, pending),
-              secure,
-            ),
+            ...spent,
+            telegram.pendingCookieHeader(telegram.sealPending(secrets.linkKey, pending), secure),
           ]);
         }
 

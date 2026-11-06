@@ -9,7 +9,7 @@
 // Tekshiruv (https://core.telegram.org/api/widgets):
 //   secret_key        = SHA256(bot_token)
 //   data_check_string = barcha qabul qilingan maydonlar (`hash`, `next`,
-//                       `return_url` tashqarida), "ko'rinishi saqlangan holda"
+//                       `return_url`, `state` tashqarida), "ko'rinishi saqlangan holda"
 //                       `key=value`, alifbo tartibida, "\n" bilan ulangan
 //   hash              = HEX(HMAC_SHA256(secret_key, data_check_string))
 //
@@ -17,7 +17,7 @@
 // turadi; kalit TELEGRAM_BOT_TOKEN'dan HKDF bilan chiqariladi — alohida env
 // o'zgaruvchisi yo'q. MUHIM: bot tokeni almashtirilsa eski shifrlar ochilmaydi va
 // Telegram orqali ochilgan hisobga shu usulda kirib bo'lmaydi.
-import { createHash, createHmac, hkdfSync, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, hkdfSync, randomBytes, timingSafeEqual } from "node:crypto";
 
 import { ownerSql } from "./db";
 import { getMe } from "./telegram.server";
@@ -25,6 +25,8 @@ import { decryptSecret, encryptSecret, machinePassword, normalizeEmail } from ".
 
 const PENDING_COOKIE = "keta_telegram_pending";
 const PENDING_MAX_AGE = 10 * 60;
+const STATE_COOKIE = "keta_telegram_state";
+const STATE_MAX_AGE = 10 * 60;
 const MAX_AUTH_AGE = 15 * 60;
 const CLOCK_SKEW = 60;
 
@@ -95,15 +97,15 @@ export async function telegramLoginBot(secrets: TelegramSecrets | null): Promise
 
 /**
  * Ruxat javobidagi maydonlar ro'yxati (faqat `hash` va yordamchi `next` /
- * `return_url` tashqarida).
+ * `return_url` / `state` tashqarida).
  *
  * Telegram `hash`ni javobda kelgan BUTUN to'plam ustidan hisoblaydi, lekin
- * `next` va `return_url` — qaytish manziliga biz/qadamlar qo'shadigan yordamchi
- * maydonlar, ular imzoga kirmaydi (https://core.telegram.org/api/widgets).
+ * `next`, `return_url` va `state` — qaytish manziliga biz/qadamlar qo'shadigan
+ * yordamchi maydonlar, ular imzoga kirmaydi (https://core.telegram.org/api/widgets).
  * Shuning uchun ularni tushirib qolishimiz kerak: aks holda biz hisoblagan hash
  * Telegramniki bilan hech qachon teng bo'lmaydi va kirish «tugamagan» bo'ladi.
  */
-const NON_DATA_FIELDS = new Set(["hash", "next", "return_url"]);
+const NON_DATA_FIELDS = new Set(["hash", "next", "return_url", "state"]);
 
 export function dataCheckString(fields: Record<string, string>): string {
   return Object.keys(fields)
@@ -246,6 +248,47 @@ export function readPendingCookie(request: Request): string | undefined {
     if (name === PENDING_COOKIE) return rest.join("=") || undefined;
   }
   return undefined;
+}
+
+/**
+ * Kirish niyatining bog'lamasi (`state`).
+ *
+ * Imzolangan javobni (`authData`) oldindan o'g'irlab, jabrlovchining havolasi
+ * orqali jabrlanuvchiga yetkazish mumkin: `hash` `next`/`state` kabi yordamchi
+ * maydonlarni qamrab olmaydi va javob 15 daqiqa davomida yaroqli. Shuning
+ * uchun Telegram tugmasi bosilganda — YA'NI jabrlovchi bera olmaydigan bir
+ * brauzer amali paytida — tasodifiy qiymat chiqaramiz: u HttpOnly cookiega
+ * yoziladi va ruxat sahifasiga `return_to` ichida uzatiladi. `/verify` javobni
+ * faqat shu ikki nusxa teng bo'lsa qabul qiladi, keyin cookie o'chiriladi.
+ */
+export function newLoginState(): string {
+  return randomBytes(24).toString("base64url");
+}
+
+export function loginStateCookieHeader(state: string, secure: boolean): string {
+  return `${STATE_COOKIE}=${state}; Path=/; Max-Age=${STATE_MAX_AGE}; HttpOnly; SameSite=Lax${secure ? "; Secure" : ""}`;
+}
+
+export function clearLoginStateCookieHeader(secure: boolean): string {
+  return `${STATE_COOKIE}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax${secure ? "; Secure" : ""}`;
+}
+
+export function readLoginStateCookie(request: Request): string | undefined {
+  const header = request.headers.get("cookie") ?? "";
+  for (const part of header.split(";")) {
+    const [name, ...rest] = part.trim().split("=");
+    if (name === STATE_COOKIE) return rest.join("=") || undefined;
+  }
+  return undefined;
+}
+
+/** Jismdagi `state` cookie'dagiga tengmi — qiymatlar hech qayerda yozilmaydi. */
+export function loginStateMatches(request: Request, state: string | undefined): boolean {
+  const cookie = readLoginStateCookie(request);
+  if (!cookie || !state || state.length < 16 || cookie.length < 16) return false;
+  const expected = Buffer.from(cookie, "utf8");
+  const actual = Buffer.from(state, "utf8");
+  return expected.length === actual.length && timingSafeEqual(expected, actual);
 }
 
 /** Brauzer qaytargan POST maydonlarini tekshiruv uchun oddiy xaritaga aylantiradi. */

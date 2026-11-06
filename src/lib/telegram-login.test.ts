@@ -6,10 +6,14 @@ import { fileURLToPath } from "node:url";
 
 import {
   authDateIsFresh,
+  clearLoginStateCookieHeader,
   clearPendingCookieHeader,
   createPending,
   dataCheckString,
   describeRejection,
+  loginStateCookieHeader,
+  loginStateMatches,
+  newLoginState,
   openPending,
   pendingCookieHeader,
   sealPending,
@@ -30,7 +34,9 @@ const BOT_TOKEN = "123456789:AAExampleTokenForTestVectors";
 function sign(fields: Record<string, string>, botToken = BOT_TOKEN): Record<string, string> {
   const secret = createHash("sha256").update(botToken, "utf8").digest();
   const body = Object.keys(fields)
-    .filter((key) => key !== "hash" && key !== "next" && key !== "return_url")
+    .filter(
+      (key) => key !== "hash" && key !== "next" && key !== "return_url" && key !== "state",
+    )
     .sort()
     .map((key) => `${key}=${fields[key]}`)
     .join("\n");
@@ -50,7 +56,7 @@ function validPayload(extra: Record<string, string> = {}) {
 }
 
 describe("widget hash tekshiruvi", () => {
-  test("data_check_string maydonlarni alifbo tartibida va `hash`/`next`/`return_url` siz biriktiradi", () => {
+  test("data_check_string maydonlarni alifbo tartibida va `hash`/`next`/`return_url`/`state` siz biriktiradi", () => {
     expect(
       dataCheckString({
         username: "nursultan",
@@ -60,6 +66,8 @@ describe("widget hash tekshiruvi", () => {
         hash: "bog'liq emas",
         next: "/dashboard",
         return_url: "https://www.keta.one/auth",
+        // Biz qo'shgan bog'lama kaliti — Telegram uni imzolagan to'plamda yo'q.
+        state: "kirish-niyati-kaliti",
       }),
     ).toBe("auth_date=1700000000\nfirst_name=Nursultan\nid=123\nusername=nursultan");
   });
@@ -81,6 +89,13 @@ describe("widget hash tekshiruvi", () => {
     // `oauth.telegram.org` javobga `return_url`ni qo'shadi; u imzolangan
     // to'plamda YO'Q — kiritib yuborsak hash hamisha yonadi.
     const payload = { ...validPayload(), return_url: "https://www.keta.one/auth?mode=login" };
+    expect(verifyTelegramAuthData(payload, BOT_TOKEN)).not.toBeNull();
+  });
+
+  test("biz qo'shgan `state` bog'lama kaliti tekshiruvni buzmaydi", () => {
+    // `state` Telegram yubormaydi — uni biz qo'shamiz. Imzolangan to'plamga
+    // kirsа har bir kirish yonardi, shuning uchun u ham `next` kabi tashqarida.
+    const payload = { ...validPayload(), state: "kirish-niyati-kaliti" };
     expect(verifyTelegramAuthData(payload, BOT_TOKEN)).not.toBeNull();
   });
 
@@ -224,6 +239,84 @@ describe("email qadami cookie'si", () => {
   });
 });
 
+describe("kirish niyatining bog'lamasi (login CSRF)", () => {
+  const requestWith = (cookie: string) =>
+    new Request("https://keta.one/api/auth/telegram/verify", { headers: { cookie } });
+
+  test("har bosishda yangi, uzun kalit", () => {
+    const first = newLoginState();
+    expect(first).not.toBe(newLoginState());
+    expect(first.length).toBeGreaterThanOrEqual(32);
+    expect(first).toMatch(/^[A-Za-z0-9_-]+$/);
+  });
+
+  test("cookie HttpOnly, SameSite=Lax va bir martalik", () => {
+    const https = loginStateCookieHeader("abc", true);
+    expect(https).toContain("keta_telegram_state=abc");
+    expect(https).toContain("HttpOnly");
+    expect(https).toContain("SameSite=Lax");
+    expect(https).toContain("Secure");
+    expect(https).toContain("Max-Age=600");
+    expect(loginStateCookieHeader("abc", false)).not.toContain("Secure");
+    expect(clearLoginStateCookieHeader(true)).toContain("Max-Age=0");
+  });
+
+  test("jismdagi kalit cookie'dagiga teng bo'lsa qabul", () => {
+    const state = newLoginState();
+    expect(loginStateMatches(requestWith(`keta_telegram_state=${state}`), state)).toBe(true);
+    // Boshqa brauzerning kaliti, cookie yo'qligi, bo'sh qator va qisqa qiymat —
+    // barchasi rad. Shu bilan tashqaridan o'g'irlangan javob tanilmaydi.
+    expect(loginStateMatches(requestWith(`keta_telegram_state=${state}`), newLoginState())).toBe(
+      false,
+    );
+    expect(loginStateMatches(requestWith("theme=dark"), state)).toBe(false);
+    expect(loginStateMatches(requestWith(`keta_telegram_state=${state}`), "")).toBe(false);
+    expect(loginStateMatches(requestWith(`keta_telegram_state=${state}`), undefined)).toBe(false);
+    expect(loginStateMatches(requestWith("keta_telegram_state=qisqa"), "qisqa")).toBe(false);
+    // Boshqa cookie nomiga yozilgan qiymat ishlamaydi.
+    expect(loginStateMatches(requestWith(`keta_telegram_pending=${state}`), state)).toBe(false);
+  });
+});
+
+describe("kirish route'lari xavfsizlik bo'g'inlari", () => {
+  const route = (path: string) =>
+    readFileSync(fileURLToPath(new URL(`../routes/api/auth/telegram/${path}`, import.meta.url)), "utf8");
+  const verify = route("verify.ts");
+  const signup = route("signup.ts");
+  const state = route("state.ts");
+
+  test("tashqi saytdan kelgan POST'lar qabul qilinmaydi", () => {
+    expect(verify).toContain("crossSiteFormPost(request)");
+    expect(signup).toContain("crossSiteFormPost(request)");
+    expect(state).toContain("crossSiteFormPost(request)");
+  });
+
+  test("ruxat javobi kirish niyatiga bog'langan va kalit bir marta ishlatiladi", () => {
+    expect(verify).toContain('telegram.loginStateMatches(request, fields["state"])');
+    expect(verify).toContain("clearLoginStateCookieHeader(secure)");
+    // Bog'lama tekshiruvi imzodan OLDIN: arzon tekshiruv avval ishlaydi.
+    expect(verify.indexOf("loginStateMatches")).toBeLessThan(
+      verify.indexOf("verifyTelegramAuthDataDetailed"),
+    );
+  });
+
+  test("kalit faqat POST bilan va sozlangan bot uchun beriladi", () => {
+    expect(state).toContain("POST: async ({ request })");
+    expect(state).not.toContain("GET:");
+    expect(state).toContain("telegram.telegramLoginSecrets()");
+    expect(state).toContain("loginStateCookieHeader(state, requestSecure(request))");
+    // Javob keshlanmasin — kalit brauzerda qolishi kerak.
+    expect(state).toContain('"Cache-Control": "no-store"');
+  });
+
+  test("rad etish sabablari qiymat ochmaydi", () => {
+    expect(verify).toContain('console.error("telegram_verify_state_mismatch")');
+    // Log faqat sabab nomini yozadi: POST maydonlarining qiymati qatorga
+    // qo'shilmaydi (sessiya kaliti va telefon raqami logka tushmasin).
+    expect(verify).not.toContain("${fields[");
+  });
+});
+
 describe("kalitlar va konfiguratsiya", () => {
   test("TELEGRAM_BOT_TOKEN bo'lmasa imkoniyat o'chiq", () => {
     const saved = process.env["TELEGRAM_BOT_TOKEN"];
@@ -316,7 +409,20 @@ describe("/auth sahifasidagi Telegram tugmasi", () => {
     expect(page).toContain("window.open(");
     expect(page).toContain("`telegram_oauth_bot${botId}`");
     // Popup bloklansa — butun sahifa bilan o'tamiz (`#tgAuthResult` yo'li ishlaydi).
-    expect(page).toContain("window.location.assign(consentUrl)");
+    expect(page).toContain("window.location.assign(url)");
+  });
+
+  test("oyna ochilishidan oldin kirish niyati kaliti olinadi", () => {
+    // Kalitsiz POST server tomonida rad etiladi, shuning uchun kalit olinmasa
+    // oyna umumin ochilmaydi — mijoz darhol xabarni ko'radi.
+    expect(page).toContain('fetch("/api/auth/telegram/state"');
+    expect(page).toContain("const state = await requestLoginState()");
+    expect(page).toContain("if (!state) {");
+    // Kalit ruxat sahifasiga qaytish manzilining ichida ketadi...
+    expect(page).toContain("&state=${encodeURIComponent(state)}");
+    // ... va hash orqali qaytgan sahifa uni manzildan o'qiydi.
+    expect(page).toContain("loginState={loginState}");
+    expect(page).toContain('if (typeof state === "string" && /^[A-Za-z0-9_-]{16,64}$/.test(state))');
   });
 
   test("oyna javobni qaytara olishi uchun `window.opener` saqlanadi", () => {
@@ -355,6 +461,7 @@ describe("/auth sahifasidagi Telegram tugmasi", () => {
     // yuboriladi — ro'yxatni biz qat'iy belgilamaymiz.
     expect(page).toContain("telegramDataFields(user)");
     expect(page).toContain('addField("next", next)');
+    expect(page).toContain('addField("state", stateRef.current)');
   });
 
   test("email qadami server endpointiga POST bo'ladi", () => {
@@ -382,9 +489,16 @@ describe("brauzerdagi javobni o'qish (telegram-login.browser)", () => {
     expect(parseTgAuthResult("#tgAuthResult=!!!")).toBeNull();
   });
 
-  test("maydonlar ro'yxati imzoga kirmaydigan uchtasini tushirib qoldiradi", () => {
+  test("maydonlar ro'yxati imzoga kirmaydigan to'rttasini tushirib qoldiradi", () => {
     const fields = Object.fromEntries(
-      telegramDataFields({ ...signed(), next: "/dashboard", return_url: "https://x/y", "bad key": "1", photo_url: null }),
+      telegramDataFields({
+        ...signed(),
+        next: "/dashboard",
+        return_url: "https://x/y",
+        state: "kalit",
+        "bad key": "1",
+        photo_url: null,
+      }),
     );
     expect(Object.keys(fields).sort()).toEqual(
       ["auth_date", "first_name", "id", "username"].sort(),
