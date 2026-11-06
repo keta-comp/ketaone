@@ -1,4 +1,4 @@
-// Ommaviy sahifalardagi so'rov chegarasi (mijoz akkauntsiz ishlatadigan qism).
+// So'rovlar chegarasi — umumiy primitiv.
 //
 // Alohida fayl: server funksiyalarini testdan chaqirib bo'lmaydi — ular bazaga
 // ulanadi, chegarani esa tekshirish shart.
@@ -23,8 +23,42 @@ function sweep(now: number, windowMs: number): void {
   }
 }
 
+/** Deraza ichidagi yozuv soni — hisobga hech narsa qo'shmaydi. */
+function recent(key: string, windowMs: number, now: number): number {
+  if (!key) return 0;
+  return (hits.get(key) ?? []).filter((at) => now - at < windowMs).length;
+}
+
 /**
- * `true` — limit tugadi, so'rov rad etilishi kerak.
+ * `true` — kalit limitga yetgan, so'rov rad etilishi kerak. Yozuv qo'shilmaydi:
+ * rad etilgan so'rov hisobni «qotirib» qo'ymasligi uchun.
+ */
+export function limited(
+  key: string | null | undefined,
+  limit: number,
+  windowMs: number,
+  now = Date.now(),
+): boolean {
+  if (!key) return false;
+  return recent(key, windowMs, now) >= limit;
+}
+
+/** So'rovni hisobga oladi (rad etilmagan har bir qadam shu yerda qoladi). */
+export function registerHit(key: string | null | undefined, windowMs: number, now = Date.now()): void {
+  if (!key) return;
+  const alive = (hits.get(key) ?? []).filter((at) => now - at < windowMs);
+  alive.push(now);
+  hits.set(key, alive);
+  sweep(now, windowMs);
+}
+
+/** Kalitning eski hisobi o'chiriladi — muvaffaqiyatli qadamdan keyin kerak. */
+export function resetHits(key: string | null | undefined): void {
+  if (key) hits.delete(key);
+}
+
+/**
+ * Tekshir + yoz: `true` — limit tugadi, so'rov rad etilishi kerak.
  *
  * Kalit bo'lmasa tekshiruv o'tkazib yuboriladi. Mobil operatorlar bitta
  * manzilni minglab mijozga bo'lishadi (CGNAT), shuning uchun manzil
@@ -36,15 +70,8 @@ export function rateLimited(
   windowMs: number,
   now = Date.now(),
 ): boolean {
-  if (!key) return false;
-  const alive = (hits.get(key) ?? []).filter((at) => now - at < windowMs);
-  if (alive.length >= limit) {
-    hits.set(key, alive);
-    return true;
-  }
-  alive.push(now);
-  hits.set(key, alive);
-  sweep(now, windowMs);
+  if (limited(key, limit, windowMs, now)) return true;
+  registerHit(key, windowMs, now);
   return false;
 }
 

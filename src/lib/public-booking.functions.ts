@@ -8,7 +8,7 @@ import { resolvePresetId } from "./presets";
 import { can, type MemberRole } from "./roles";
 import { requireBusinessId } from "./tenant.server";
 import { canonicalPhone, phoneCore, phoneVariants } from "./phone";
-import { callerKey, rateLimited } from "./public-throttle.server";
+import { callerKey, rateLimited } from "./rate-limit.server";
 import { bookingDayWindows, businessWorkWindows } from "./work-hours.server";
 import {
   BOOKED_STATUSES,

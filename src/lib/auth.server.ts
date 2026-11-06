@@ -7,6 +7,13 @@
 import { deleteCookie, getCookie, getRequestUrl, setCookie } from "@tanstack/react-start/server";
 
 import { ownerSql } from "./db";
+import {
+  isCredentialFailure,
+  loginAllowed,
+  recordLoginFailure,
+  resetLoginFailures,
+  TOO_MANY_ATTEMPTS,
+} from "./login-throttle.server";
 
 const COOKIE = "keta_session";
 const UPSTREAM_COOKIE = "__Secure-neon-auth.session_token";
@@ -102,9 +109,13 @@ function upstreamUserId(body: unknown): string {
   return typeof user?.id === "string" ? user.id : "";
 }
 
-function upstreamMessage(body: unknown, fallback: string): string {
+function rawMessage(body: unknown): string {
   const raw = (body as { message?: unknown } | null)?.message;
-  const message = typeof raw === "string" ? raw : null;
+  return typeof raw === "string" ? raw : "";
+}
+
+function upstreamMessage(body: unknown, fallback: string): string {
+  const message = rawMessage(body);
   if (!message) return fallback;
   // Better Auth xabarlari inglizcha — eng keng tarqalganlari tarjima qilinadi.
   if (/invalid origin/i.test(message))
@@ -137,15 +148,31 @@ export async function createSessionBySignUp(
   return { userId: upstreamUserId(response.body), cookie: response.cookie };
 }
 
-async function verifyPassword(input: { email: string; password: string }): Promise<{ userId: string; cookie: string }> {
+/**
+ * Parol tekshiruvi — barcha kirish oqimlarining bitta cho'qqisi, shuning uchun
+ * urinish chegarasi ham shu yerda.
+ *
+ * `withCaller`: brauzer so'rovlarida `true`. Telegram boti ichidagi kirishda
+ * `false` — u yerda so'rov manzili Telegramniki, ya'ni bitta IP butun bot
+ * mijozlarining hisobini to'ldirib, hammani bloklardi.
+ */
+async function verifyPassword(
+  input: { email: string; password: string },
+  withCaller = true,
+): Promise<{ userId: string; cookie: string }> {
+  if (!loginAllowed(input.email, withCaller)) throw new Error(TOO_MANY_ATTEMPTS);
+
   const response = await authFetch("/sign-in/email", {
     method: "POST",
     body: { email: input.email, password: input.password },
   });
   const userId = upstreamUserId(response.body);
   if (response.status >= 400 || !response.cookie || !userId) {
+    if (isCredentialFailure(response.status, rawMessage(response.body)))
+      recordLoginFailure(input.email, withCaller);
     throw new Error(upstreamMessage(response.body, "Email yoki parol xato."));
   }
+  resetLoginFailures(input.email);
   return { userId, cookie: response.cookie };
 }
 
@@ -183,7 +210,7 @@ export function sessionCookieHeader(value: string, secure: boolean): string {
  * yozuvi, parol esa hech qayerda qolmaydi.
  */
 export async function authenticateWithoutSession(input: { email: string; password: string }) {
-  const { userId, cookie } = await verifyPassword(input);
+  const { userId, cookie } = await verifyPassword(input, false);
   await authFetch("/sign-out", { method: "POST", body: {}, cookie }).catch(() => {});
   return { userId };
 }
