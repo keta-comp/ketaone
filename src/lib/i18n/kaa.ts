@@ -521,6 +521,8 @@ const table: Record<string, string> = {
   "Narx ma’lumoti mavjud emas": "Baha maǵlıwmatı joq",
   "Natija topilmadi": "Nátiyje tabılmadı",
   "KetaOne —": "KetaOne —",
+  "KetaOne — mijozlar, savdo, ombor, jamoa va onlayn qabulni bitta joyda boshqaradigan CRM. Qoraqalpog‘iston bizneslari uchun o‘zbek tilida.":
+    "KetaOne — klientler, sawda, qoymaxana, komanda hám onlayn qabıllawdı bir jayda basqarıwshı CRM. Qaraqalpaqstan biznesleri ushın.",
   "KetaOne — Qoraqalpog‘iston bizneslari uchun": "KetaOne — Qaraqalpaqstan biznesleri ushın",
   "KetaOne — Qoraqalpog‘iston bizneslari uchun mijozlar, savdo, murojaatlar va jamoani boshqarish platformasi. KETA.COMP tomonidan ishlab chiqilgan.": "KetaOne — Qaraqalpaqstan biznesleri ushın klientler, sawda, múrájáátler hám komandanı basqarıw platforması. KETA.COMP tárepinen islep shıǵarılǵan.",
   "KetaOne — Qoraqalpog‘iston bizneslari uchun zamonaviy CRM": "KetaOne — Qaraqalpaqstan biznesleri ushın zamanagóy CRM",

@@ -3,6 +3,8 @@
  * nexora-crm.uz 308 orqali shu domenga yo'naltirilgani uchun barcha havolalar ham
  * shu manzilga yoziladi, aks holda Google har bir domenni alohida sahifa deb hisoblaydi.
  */
+import { getLang, t, type Lang } from "./i18n";
+
 export const SITE_ORIGIN = "https://keta.one";
 export const SITE_NAME = "KetaOne";
 export const OG_IMAGE_URL = `${SITE_ORIGIN}/og.png`;
@@ -13,6 +15,14 @@ export const OG_IMAGE_ALT = "KetaOne — Qoraqalpog'iston bizneslari uchun CRM p
 export const BRAND_TITLE = "KetaOne — Qoraqalpog‘iston bizneslari uchun zamonaviy CRM";
 export const BRAND_DESCRIPTION =
   "KetaOne — mijozlar, savdo, ombor, jamoa va onlayn qabulni bitta joyda boshqaradigan CRM. Qoraqalpog‘iston bizneslari uchun o‘zbek tilida.";
+
+/**
+ * `og:locale` — Facebook/Telegram kartochkasi uchun. Qoraqalpoqsha bu ro'yxatda
+ * yo'q, shuning uchun `kaa`da `uz_UZ` qoladi; HTML `lang` esa `kaa`da qoladi.
+ */
+export function ogLocale(lang: Lang): string {
+  return lang === "ru" ? "ru_RU" : lang === "en" ? "en_US" : "uz_UZ";
+}
 
 /** Sahifa yo'lini to'liq manzilga aylantiradi: "/b/salon" -> "https://keta.one/b/salon". */
 export function absoluteUrl(path: string): string {
@@ -71,7 +81,7 @@ export function landingJsonLd(): string {
       name: SITE_NAME,
       url: `${SITE_ORIGIN}/`,
       logo: OG_IMAGE_URL,
-      description: BRAND_DESCRIPTION,
+      description: t(BRAND_DESCRIPTION),
       foundingDate: "2026",
       areaServed: "UZ",
       knownLanguage: ["uz", "kaa", "ru", "en"],
@@ -90,7 +100,8 @@ export function landingJsonLd(): string {
       "@type": "WebSite",
       name: SITE_NAME,
       url: `${SITE_ORIGIN}/`,
-      inLanguage: "uz",
+      // Sahifa qaysi tilda qurilsa, shu til yoziladi — HTML `lang` bilan zid bo'lishi uchun.
+      inLanguage: getLang(),
       publisher: { "@type": "Organization", name: SITE_NAME },
     },
     {
@@ -99,7 +110,7 @@ export function landingJsonLd(): string {
       name: SITE_NAME,
       operatingSystem: "Web, Android",
       applicationCategory: "BusinessApplication",
-      description: BRAND_DESCRIPTION,
+      description: t(BRAND_DESCRIPTION),
       url: `${SITE_ORIGIN}/`,
       offers: { "@type": "Offer", price: "0", priceCurrency: "UZS", description: "Bepul boshlash" },
     },

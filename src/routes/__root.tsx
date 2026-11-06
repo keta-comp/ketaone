@@ -15,13 +15,14 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { Toaster } from "@/components/ui/sonner";
 import { Button } from "@/components/ui/button";
 import { LanguageProvider } from "@/lib/i18n";
-import { t } from "@/lib/i18n";
+import { getLang, t } from "@/lib/i18n";
 import {
   BRAND_DESCRIPTION,
   BRAND_TITLE,
   OG_IMAGE_ALT,
   OG_IMAGE_URL,
   SITE_NAME,
+  ogLocale,
 } from "@/lib/seo";
 
 function NotFoundComponent() {
@@ -90,10 +91,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { name: "theme-color", content: "#F7F7F7" },
-      { title: BRAND_TITLE },
-      { name: "description", content: BRAND_DESCRIPTION },
+      { title: t(BRAND_TITLE) },
+      { name: "description", content: t(BRAND_DESCRIPTION) },
       { property: "og:site_name", content: SITE_NAME },
-      { property: "og:locale", content: "uz_UZ" },
+      { property: "og:locale", content: ogLocale(getLang()) },
       { property: "og:type", content: "website" },
       { property: "og:image", content: OG_IMAGE_URL },
       { property: "og:image:alt", content: OG_IMAGE_ALT },
@@ -123,7 +124,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="uz">
+    <html lang={getLang()}>
       <head>
         <HeadContent />
       </head>

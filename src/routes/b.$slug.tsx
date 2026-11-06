@@ -45,9 +45,8 @@ export const Route = createFileRoute("/b/$slug")({
       title: name ? t("{business} — onlayn qabul", { business: name }) : t("Onlayn qabul — KetaOne"),
       description: t("Xizmatni, sanani va vaqtni tanlab onlayn yoziling."),
       path: `/b/${params.slug ?? ""}`,
-      // Har bir biznesning sahifasi bir xil matn bilan takrorlanadi va biznes nomi
-      // faqat brauzerda chiqadi — Google bularni "noqischa nusxalar" deb baholaydi.
-      robots: "noindex,follow",
+      // Biznes nomi server tomondan sarlavhaga chiqqani uchun har sahifa endi
+      // o'ziga xos — avvalgi «noqischa nusxa» xavfi (noindex) bekor qilindi.
     });
   },
   component: PublicBookingPage,

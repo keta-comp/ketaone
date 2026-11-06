@@ -1,7 +1,16 @@
 // @ts-nocheck — repo testlari shu usulda: `bun:test` uchun tur ta'rifi yo'q.
 import { expect, test } from "bun:test";
 
-import { absoluteUrl, landingJsonLd, OG_IMAGE_URL, seoTags, SITE_ORIGIN } from "./seo";
+import {
+  absoluteUrl,
+  BRAND_DESCRIPTION,
+  BRAND_TITLE,
+  landingJsonLd,
+  ogLocale,
+  OG_IMAGE_URL,
+  seoTags,
+  SITE_ORIGIN,
+} from "./seo";
 
 test("kanonik manzil doim keta.one'da qoladi", () => {
   expect(SITE_ORIGIN).toBe("https://keta.one");
@@ -10,13 +19,18 @@ test("kanonik manzil doim keta.one'da qoladi", () => {
   expect(absoluteUrl("/auth?mode=login")).toBe("https://keta.one/auth?mode=login");
 });
 
-test("robots.txt va sitemap.xml ham apex host'da — Google Redirect error shu yerdan keladi", async () => {
+test("robots.txt apex'da, sitemap dinamik — Google Redirect error shu yerlardan keladi", async () => {
   const { readFileSync } = await import("node:fs");
+  const { sitemapXml } = await import("./sitemap");
   const robots = readFileSync(new URL("../../public/robots.txt", import.meta.url), "utf8");
-  const sitemap = readFileSync(new URL("../../public/sitemap.xml", import.meta.url), "utf8");
+  const xml = sitemapXml([{ path: "/", lastmod: "2026-11-06T10:00:00Z" }, { path: "b/nur-salon" }]);
   expect(robots).toContain("Sitemap: https://keta.one/sitemap.xml");
-  expect(sitemap).toContain("<loc>https://keta.one/</loc>");
-  expect(`${robots}${sitemap}`).not.toContain("www.keta.one");
+  expect(xml).toContain("<loc>https://keta.one/</loc>");
+  expect(xml).toContain("<loc>https://keta.one/b/nur-salon</loc>");
+  expect(`${robots}${xml}`).not.toContain("www.keta.one");
+  // Statik fayl qayta paydo bo'lsa Nitro `filesystem` route'i funksiyani yengib,
+  // sitemap yana qotib qolgan bir sahifaga aylanadi.
+  expect(() => readFileSync(new URL("../../public/sitemap.xml", import.meta.url), "utf8")).toThrow();
 });
 
 test("canonical bilan og:url bir xil manzilni ko'rsatadi", () => {
@@ -52,4 +66,31 @@ test("strukturali ma'lumot yoriladigan JSON bo'lib qoladi", () => {
     "WebSite",
     "SoftwareApplication",
   ]);
+});
+
+test("og:locale — qoraqalpoqsha Facebook ro'yxatida yo'q, uz_UZ qoladi", () => {
+  expect(ogLocale("kaa")).toBe("uz_UZ");
+  expect(ogLocale("uz")).toBe("uz_UZ");
+  expect(ogLocale("ru")).toBe("ru_RU");
+  expect(ogLocale("en")).toBe("en_US");
+});
+
+test("Google ko'radigan bosh sahifa sarlavhasi va tavsifi qoraqalpoqcha", async () => {
+  const { runWithRequestLang } = await import("./request-lang.server");
+  const { t } = await import("./i18n");
+  const request = (path: string) => new Request(`https://keta.one${path}`);
+
+  const landing = runWithRequestLang(request("/"), () => ({
+    title: t(BRAND_TITLE),
+    description: t(BRAND_DESCRIPTION),
+    jsonLd: JSON.parse(landingJsonLd()) as Array<Record<string, unknown>>,
+  }));
+
+  expect(landing.title).toBe("KetaOne — Qaraqalpaqstan biznesleri ushın zamanagóy CRM");
+  expect(landing.description).toContain("Qaraqalpaqstan biznesleri ushın");
+  expect(landing.description).not.toContain("o‘zbek tilida");
+  expect(landing.jsonLd[1]?.inLanguage).toBe("kaa");
+
+  // Kabinet tilga moyil emas: u yerda hamon o'zbekcha.
+  expect(runWithRequestLang(request("/dashboard"), () => t(BRAND_TITLE))).toBe(BRAND_TITLE);
 });

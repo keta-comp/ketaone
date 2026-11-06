@@ -59,7 +59,7 @@ const TITLE = BRAND_TITLE;
 const DESCRIPTION = BRAND_DESCRIPTION;
 
 export const Route = createFileRoute("/")({
-  head: () => seoTags({ title: TITLE, description: DESCRIPTION, path: "/" }),
+  head: () => seoTags({ title: t(TITLE), description: t(DESCRIPTION), path: "/" }),
   component: Landing,
 });
 

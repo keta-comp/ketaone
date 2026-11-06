@@ -29,11 +29,13 @@ describe("ommaviy qabul sahifasi (mobil screenshot audit)", () => {
     expect(route).toContain("<LanguageSwitcher");
   });
 
-  test("sarlavha biznes nomini server tomonda oladi", () => {
+  test("sarlavha biznes nomini server tomonda oladi va sahifa indexlanadi", () => {
     const route = source(ROUTE);
     expect(route).toContain("getPublicBookingMeta");
     expect(route).toContain('t("{business} — onlayn qabul"');
-    expect(route).toContain('robots: "noindex,follow"');
+    // Har sahifa o'z biznes nomi bilan noqischa — Google ularni qidiruvga chiqarishi
+    // uchun `robots` meta qaytmasligi kerak.
+    expect(route).not.toContain("robots:");
   });
 
   test("ish vaqti slot oynasidan, ogohlantirish esa faol xodimlar sonidan", () => {

@@ -3,6 +3,7 @@ import "./lib/error-capture";
 import { canonicalHostRedirect } from "./lib/canonical-host";
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
+import { runWithRequestLang } from "./lib/request-lang.server";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -101,7 +102,7 @@ export default {
         (globalThis as unknown as Record<string, unknown>)["__lovableExecutionCtx"] = ctx;
       }
       const handler = await getServerEntry();
-      const response = await handler.fetch(request, env, ctx);
+      const response = await runWithRequestLang(request, () => handler.fetch(request, env, ctx));
       return withSecurityHeaders(
         await normalizeCatastrophicSsrResponse(response, requestRoute(request)),
         request,
