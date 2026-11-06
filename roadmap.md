@@ -240,7 +240,7 @@
 - [x] Deploy (`bfb2e56`) va jonli tekshiruv (`https://keta.one`): `/state` same-origin POST → 200, `set-cookie: keta_telegram_state=…; Max-Age=600; HttpOnly; SameSite=Lax; Secure` (production’da `Secure` ham yoziladi) + `cache-control: no-store`; cross-site POST → 403. `/verify` cross-site → 302 `notice=telegram_failed` va ikkala bir martalik cookie `Max-Age=0` bilan tozalanadi; same-origin, cookiesiz so‘rov ham shu 302 bilan qaytadi — bog‘lama tekshiruvi hash’dan oldin ishlaydi. Yuborilgan `auth-BfRqJpKV.js` chunk’ida `/api/auth/telegram/state` chaquvi va `&state=` bor.
 - [x] Jonli brauzer tekshiruvi: «Holatım» oqimi buzilmadi — `/b/b226e02bad3c408a` sahifasida bir xil (bosh) nomer bilan 8 qidiruv berildi, hammasi oddiy «Bul nomer menen bron tabılmadı» javobini qaytardi, ya’ni yangi limit (10) haqiqiy mijozni chetga surmaydi. Telegram tugmasi ochilgan `oauth.telegram.org` havolasida `return_to=…&state=<24 bayt>` bor; ruxsat berilmadi, hisobga tegilmadi.
 - [ ] Ega boshi: deploy’dan so‘ng Telegram bilan qayta kirish (oyna ochilgan holda) va popup bloklangan holat — bu yo‘lda `state` Telegram `return_to`ni aynan qaytarishiga tayanadi.
-- [ ] Kuzatish (avvalgi xatti-harakat, bu yamaga tegishli emas): mavjud bo‘lmagan slug (`/b/nur-salon`) ommaviy sahifasi abadiy «Júklewde…» holatida qoladi — mijozga hech qanday xabar chiqmaydi.
+- [x] Kuzatish (avvalgi xatti-harakat, bu yamaga tegishli emas): mavjud bo’lmagan slug (`/b/nur-salon`) ommaviy sahifasi abadiy «Júklewde…» holatida qoladi — mijozga hech qanday xabar chiqmaydi. **2026-11-06’enda tuzatildi — quyidagi «#157 yopildi» bo’limi.**
 
 ## 2026-11-06 — Parol kirishiga urinishlar cheklandi (brute-force), #56 yopildi
 - [x] Kelib chiqishi: pentest #56 — parol tekshiruvida hech qanday limit yo'q edi. Neon Auth'ning o'z cheharasi faqat isolate ichida va bizning chaqiruvlari serverdan ketadi, shuning uchun bir hisobni cheksiz urib bo'lardi.
@@ -261,3 +261,22 @@
   - Boshqa email bilan (IP bir xil) 1–2 urinish: yana «Email yoki parol xato.» — demak bitta hisobning jarimasi qo'shni hisobga o'tmaydi, IP limiti (10) esa hali to'lmagan.
   - Prob uchun `throttle-probe-…@keta.one` manzillari ishlatildi — bunday hisob yo'q, shuning uchun bazaga hech qanday yozuv qolmadi, faqat rad javobi olindi.
 - [x] Vercel API (`api.vercel.com`) bu mashinadan hali ham javob bermaydi (curl 000) — shuning uchun deploy holati yuqoridagi jonli xatti-harakat bilan tasdiqlandi, CLI bilan emas.
+
+## 2026-11-06 — Ommaviy bron: o'lgan havola endi «Júklewde…» emas, aniq javob (#157 yopildi)
+- [x] Kelib chiqishi: yuqoridagi «Kuzatish» bandi — `/b/nur-salon` kabi mavjud bo'lmagan yoki yopilgan slug abadiy yuklanish holatida qolardi. Mijoz Instagram bio/story'dan kelsa, ekranda birorta xabar bo'lmaydi.
+- [x] Sabab uchga bo'lindi:
+  - Server HTML'ida faqat spinner turardi — HTTP 200 «soft-404», ya'ni Googlebot va JS'siz mijoz hech qachon javobga erisha olmadi.
+  - Mijoz tomondagi `useQuery` xatoni 3 marta qayta urinib ko'radi, panel shundan keyina chiqardi — «abadiy» aynan shu sekundlar edi.
+  - Panel matni `friendlyError(page.error, …)` orqali serverning O'ZBEKCHA xabarini o'zgartirmasdan chiqarardi — qoraqalpoqcha sahifada chet til matn, ustiga chiqish yo'li ham yo'q.
+- [x] `public-booking.functions.ts`: `BookingUnavailable` (xatosimon signal klassi) — slug yo'q/yopilgan endi tizim xatosi emas, sahifaning javobi. `getPublicBookingMeta` shu farqni `{ name, available }` qilib beradi; haqiqiy xato avvalgidek yuqoriga ko'tariladi.
+- [x] `b.$slug.tsx`: loader `unavailable`ni server tomonda bilib oladi → `head` faqat shu holatda `robots: "noindex"` qo'shadi → sahifa `page.isPending`dan OLDIN `BookingUnavailableNotice`ni bo'yaydi → `getPublicBookingPage` so'rovi `enabled: !loaderData?.unavailable` bilan umuman ketmaydi (keraksiz 3 urinish bekor qilindi).
+- [x] Panelda uchta narsa: mijoz tilidagi «Sahifa topilmadi» + «Bu havola yoki onlayn qabul yopiq bo'lishi mumkin.» (kalitlari en/ru/kaa lug'atlarida avval bor edi, yangi tarjima kerak emas), til almashtirgich va «Bosh sahifaga» havolasi (`Button asChild` + `Link`). Eski `friendlyError(page.error` qatori o'chirildi — ikkala holat bitta tarjima panelga boradi.
+- [x] Nega HTTP 404 qilinmadi: TanStack Router 1.170.41'da `statusCode` faqat redirect javoblarida ochiq, SSR route komponenti uchun aniq status qo'yish yo'li yo'q. Shuning uchun xatti-harakat darajasi tanlandi — o'lgan havola qidiruvga chiqmaydi (`noindex`), tirigi chiqadi.
+- [x] Testlar: `public-booking-page.test.ts`da «`robots:` umuman bo'lmasin» qotirmasi shartli ko'rinishga o'girdi (bir dona, faqat `unavailable ? { robots: "noindex" } : {}` ichida) va ikkita yangi test qo'shildi — holat serverdan kelishi, panel spinner'dan oldin tekshirilishi, so'rov umukanmasligi, `friendlyError(page.error` qaytmasligi; hamda uchta lug'atda panel kalitlarining borligi.
+- [x] Tekshiruv: 580 test / 50 fayl (5239 expect), `tsc --noEmit` toza, `vite build` muvaffaqiyatli.
+- [x] Deploy (`b8495ed`) va jonli tekshiruv (`https://keta.one`):
+  - Pushdan OLDIN holat: `/b/nur-salon` → HTTP 200, HTML'da faqat spinner, `noindex` yo'q.
+  - Pushdan KEYIN: `/b/nur-salon` → HTML'da «Bet tabılmadı / Bul silteme qáteli yaki onlayn qabıllaw jabıq. / Bas betke» va `<meta name="robots" content="noindex">`, spinner yo'q (7520 bayt, ya'ni panel bo'yalgan holda qaytadi).
+  - Brauzer: birinchi kadrdayoq panel, 4 soniyadan keyin ham o'sha (spinner ga qaytmaydi); «Bas betke» tugmasi `/`ga havola; til almashtirilganda panel o'zbekcha bo'yaldi («Sahifa topilmadi / Bu havola yoki onlayn qabul yopiq bo'lishi mumkin. / Bosh sahifaga») — tekshiruvdan keyin brauzerdagi til kaliti asl holiga qaytarildi.
+  - Regressiya: tirik `/b/0816580fb4d94b51`da `noindex` YO'Q, sarlavha o'zgarishsiz («Salon — onlayn jazılıw»), forma gidratsiyalandi — xizmat, 09:00–20:00 ish vaqti va 18:30/19:00 bo'sh vaqtlar chiqdi.
+- [ ] Qolgan (bu yamaga kirmaydi): tirik havolaning SSR HTML'ida ham faqat spinner turadi — xizmat ro'yxati mijoz `getPublicBookingPage`dan keyin ko'rinadi, shuning uchun Googlebot forma matnini hali ham o'qiy olmaydi. Yechim loader'ga sahifa ma'lumotini ham olish (bir qadam), lekin u bron oqimiga tegadi.
