@@ -5,8 +5,8 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/lib/auth-middleware";
 import { requirePermission } from "./guards.server";
 import { readDepositReceipt } from "./deposit-collection.server";
-import { recordDepositPayment } from "./deposit-settlement.server";
-import { DEPOSIT_METHODS, DEPOSIT_TYPES, depositFor, depositState } from "@/lib/deposit";
+import { recordDepositPayment, refundDepositPayment } from "./deposit-settlement.server";
+import { DEPOSIT_METHODS, DEPOSIT_TYPES, depositFor } from "@/lib/deposit";
 import {
   DEFAULT_BUSINESS_TZ,
   APPOINTMENT_STATUSES,
@@ -670,88 +670,20 @@ export const refundDeposit = createServerFn({ method: "POST" })
       "finance.view",
       "Bu amal faqat moliyaga ruxsati bo'lgan xodimlar uchun.",
     );
-    const { data: appointment, error } = await context.supabase
-      .from("appointments")
-      .select(
-        "id, service_name, deposit_amount, deposit_paid_amount, deposit_paid_at, deposit_refunded_at, deposit_method",
-      )
-      .eq("id", data.id)
-      .eq("business_id", businessId)
-      .maybeSingle();
-    if (error) throw new Error(error.message);
-    if (depositState(appointment) !== "paid") throw new Error("Qaytariladigan depozit yo'q.");
-
-    const now = new Date().toISOString();
-    // Qaytarish ham bir marta: «to'langan» holatdan chiqqan birinchi so'rov yutadi,
-    // ikkinchisi qatorni topa olmaydi (ikki marta «qaytarildi» xabari chiqmaydi).
-    const { data: claimed, error: updateError } = await context.supabase
-      .from("appointments")
-      .update({
-        deposit_refunded_at: now,
-        deposit_paid_at: null,
-        deposit_paid_amount: null,
-        deposit_method: "",
-      })
-      .eq("id", data.id)
-      .eq("business_id", businessId)
-      .not("deposit_paid_at", "is", null)
-      .is("deposit_refunded_at", null)
-      .select("id")
-      .maybeSingle();
-    if (updateError) throw new Error(updateError.message);
-    if (!claimed) throw new Error("Depozit allaqachon qaytarilgan — sahifani yangilang.");
-
-    const { error: ledgerError, data: ledgerRows } = await context.supabase
-      .from("payments")
-      .update({
-        status: "refunded",
-        note: `Depozit qaytarildi · ${appointment?.service_name || "Qabul"}`,
-      })
-      .eq("business_id", businessId)
-      .eq("appointment_id", data.id)
-      .eq("status", "paid")
-      .select("id");
-    if (ledgerError) {
-      await revertRefundClaim(context.supabase, appointment, businessId, now);
-      throw new Error(ledgerError.message);
-    }
-    // Daftarida «to'langan» depozit yozuvi yo'q (masalan, oldin qaytarilgan) —
-    // qabul holatini band qilib qoymaslik uchun orqaga qaytaramiz.
-    if (!ledgerRows || ledgerRows.length === 0) {
-      await revertRefundClaim(context.supabase, appointment, businessId, now);
+    const result = await refundDepositPayment({
+      client: context.supabase,
+      businessId,
+      appointmentId: data.id,
+    });
+    if (result.status === "missing") throw new Error("Qabul topilmadi.");
+    if (result.status === "not-paid") throw new Error("Qaytariladigan depozit yo'q.");
+    if (result.status === "race-lost") throw new Error("Depozit allaqachon qaytarilgan — sahifani yangilang.");
+    if (result.status === "no-ledger-row") {
       throw new Error("Depozit allaqachon qaytarilgan — sahifani yangilab, qayta urinib ko'ring.");
     }
 
     return { ok: true as const };
   });
-
-/**
- * Qaytarish muvaffaqiyatsiz tugasa depozit holatini avvalgiga qaytaramiz: aks
- * holda qabul «qaytarilgan» ko'rinadi, lekin daftarda pul 'paid' bo'lib qoladi.
- */
-async function revertRefundClaim(
-  supabase: Client,
-  appointment: {
-    id: string;
-    deposit_paid_at?: string | null;
-    deposit_paid_amount?: unknown;
-    deposit_method?: unknown;
-  },
-  businessId: string,
-  claimedAt: string,
-) {
-  await supabase
-    .from("appointments")
-    .update({
-      deposit_refunded_at: null,
-      deposit_paid_at: appointment.deposit_paid_at ?? null,
-      deposit_paid_amount: Number(appointment.deposit_paid_amount ?? 0) || 0,
-      deposit_method: String(appointment.deposit_method ?? ""),
-    })
-    .eq("id", appointment.id)
-    .eq("business_id", businessId)
-    .eq("deposit_refunded_at", claimedAt);
-}
 
 /* ------------------------------ kpi summary ------------------------------ */
 

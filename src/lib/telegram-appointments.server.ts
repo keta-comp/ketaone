@@ -19,7 +19,7 @@ import {
 } from "./booking";
 import { depositFor, depositState } from "./deposit";
 import { readDepositReceipt } from "./deposit-collection.server";
-import { recordDepositPayment } from "./deposit-settlement.server";
+import { recordDepositPayment, refundDepositPayment } from "./deposit-settlement.server";
 import type { DbClient } from "./pg-rest.server";
 import { escapeHtml, removeInlineButtons, replaceMessageHeadline } from "./telegram.server";
 import { resolveRange, zoneOffsetMinutes } from "./report-service.server";
@@ -346,45 +346,83 @@ async function setStatus(link: TelegramLinkRow, id: string, status: AppointmentS
 }
 
 /**
- * Skrinshot yuborilgan bronda «Tasdiq» avansni ham qabul qilingan deb yozadi —
- * pul To'lovlar daftariga tushadi. Skrinshot bo'lmasa tugma avvalgiday faqat
- * bron holatini almashtradi: tasdiqlash bilan daftarga o'zi-zi kirim tushmaydi.
+ * Kartochkadagi «Tasdiq» avansni ham qabul qilingan deb yozadi — faqat
+ * skrinshoty bo'lsa (mijoz pulni o'tkazganining yagona dalili). Skrinshot
+ * bo'lmasa tugma avvalgiday faqat bron holatini almashtradi: tasdiqlash bilan
+ * daftarga o'zi-zi kirim tushmaydi.
  *
  * Xato jim o'tkaziladi. Holat qatori allaqachon yozilgan, shuning uchun pul
  * qatorini dashboard'dan yozish mumkin — Tasdiq tugmasi egaga «xatolik»
  * ko'rsatib, ishlagan amalni buzib ko'rsatmasin.
  */
-async function settleAvansOnConfirm(link: TelegramLinkRow, appointmentId: string): Promise<string | null> {
+async function confirmAvansLine(link: TelegramLinkRow, appointmentId: string): Promise<string> {
   try {
-    const client = await rlsClient(link);
-    const { data, error } = await client
-      .from("appointments")
-      .select("data, deposit_amount, deposit_paid_at, deposit_refunded_at")
-      .eq("id", appointmentId)
-      .eq("business_id", link.business_id)
-      .maybeSingle();
-    if (error) throw new Error(error.message);
-    const row = data as {
-      data: unknown;
-      deposit_amount: unknown;
-      deposit_paid_at: unknown;
-      deposit_refunded_at: unknown;
-    } | null;
-    if (!row || depositState(row) !== "pending") return null;
-    if (!readDepositReceipt(row.data).path) return null;
+    const row = await loadAvans(link, appointmentId);
+    if (!row || depositState(row) !== "pending") return "";
+    if (!readDepositReceipt(row.data).path) return "";
 
     const result = await recordDepositPayment({
-      client,
+      client: await rlsClient(link),
       businessId: link.business_id,
       appointmentId,
       method: "transfer",
       actorUserId: link.user_id,
     });
-    return result.status === "recorded" ? result.amount.toLocaleString("ru-RU") : null;
+    return result.status === "recorded"
+      ? `\n💰 <b>Avans qabul qilingan deb yozildi:</b> ${result.amount.toLocaleString("ru-RU")} so’m — To‘lovlar daftari`
+      : "";
   } catch (settlementError) {
     console.error("[telegram] avans settlement failed", settlementError);
-    return null;
+    return "";
   }
+}
+
+/**
+ * Kartochkadagi «Bekor» avansni mijozga qaytarishni unuttirmasin:
+ * — pul daftariga tushgan bo'lsa «qaytarildi» deb shu yerdan yozadi (ikkinchi
+ *   joyga kirish talab qilinmaydi, daftarda sababi ko'rinib turadi);
+ * — skrinshot bor, lekin pul hali qabul qilinmagan bo'lsa OGOHLANTIRADI va
+ *   yozmaydi: qancha pul qaytarilishi keragini egasi o'zi hal qiladi.
+ */
+async function cancelAvansLine(link: TelegramLinkRow, appointmentId: string): Promise<string> {
+  try {
+    const row = await loadAvans(link, appointmentId);
+    if (!row) return "";
+    if (depositState(row) === "paid") {
+      const result = await refundDepositPayment({
+        client: await rlsClient(link),
+        businessId: link.business_id,
+        appointmentId,
+      });
+      return result.status === "refunded"
+        ? `\n↩️ <b>Avans qaytarilgan deb yozildi:</b> ${result.amount.toLocaleString("ru-RU")} so’m`
+        : "";
+    }
+    if (depositState(row) === "pending" && readDepositReceipt(row.data).path) {
+      const owed = Number(row.deposit_amount ?? 0) || 0;
+      return `\n⚠️ <b>Avans skrinshoti bor:</b> ${owed.toLocaleString("ru-RU")} so’mni mijozga qaytaring — u daftariga hali kirmagan`;
+    }
+    return "";
+  } catch (refundError) {
+    console.error("[telegram] avans refund failed", refundError);
+    return "";
+  }
+}
+
+/** Bronning avans holati — summasi bilan birga, skrinshot (`data`) shu qatorda. */
+async function loadAvans(
+  link: TelegramLinkRow,
+  appointmentId: string,
+): Promise<{ data: unknown; deposit_amount: unknown; deposit_paid_at: unknown; deposit_refunded_at: unknown } | null> {
+  const client = await rlsClient(link);
+  const { data, error } = await client
+    .from("appointments")
+    .select("data, deposit_amount, deposit_paid_at, deposit_refunded_at")
+    .eq("id", appointmentId)
+    .eq("business_id", link.business_id)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return (data as { data: unknown; deposit_amount: unknown; deposit_paid_at: unknown; deposit_refunded_at: unknown } | null) ?? null;
 }
 
 async function sendCustomerCard(token: string, link: TelegramLinkRow, row: AppointmentRow) {
@@ -464,14 +502,14 @@ export async function handleAppointmentCallback(input: {
 
   const status: AppointmentStatus = action === "confirm" ? "confirmed" : "cancelled";
   await setStatus(link, id, status);
-  const avans = action === "confirm" ? await settleAvansOnConfirm(link, id) : null;
+  const avansLine =
+    action === "confirm" ? await confirmAvansLine(link, id) : await cancelAvansLine(link, id);
   const headline = action === "confirm" ? "✅ <b>Qabul tasdiqlangan</b>" : "❌ <b>Qabul bekor qilindi</b>";
   await replaceMessageHeadline(
     token,
     chatId,
     messageId,
-    `${headline}\n${clock(row.starts_at, link.timezone)} · ${escapeHtml(row.customers?.full_name ?? "Mijoz")}` +
-      (avans ? `\n💰 <b>Avans qabul qilindi:</b> ${avans} so’m — To‘lovlar daftariga yozildi` : ""),
+    `${headline}\n${clock(row.starts_at, link.timezone)} · ${escapeHtml(row.customers?.full_name ?? "Mijoz")}${avansLine}`,
   );
   await removeInlineButtons(token, chatId, messageId);
   return true;

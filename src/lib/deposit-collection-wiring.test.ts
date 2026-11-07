@@ -195,25 +195,53 @@ describe("Tasdiq tugmasi skrinshot fotosida ham ishlaydi", () => {
   });
 });
 
-describe("Tasdiq avansni To'lovlar daftariga yozadi", () => {
+describe("Tasdiq va Bekor avansni To'lovlar daftariga yozadi", () => {
   const appt = source(TG_APPTS);
-  const settle = sliceBetween(appt, "async function settleAvansOnConfirm(", "async function sendCustomerCard(");
+  const confirm = sliceBetween(appt, "async function confirmAvansLine(", "async function cancelAvansLine(");
+  const cancel = sliceBetween(appt, "async function cancelAvansLine(", "/** Bronning avans holati");
+  const load = sliceBetween(appt, "async function loadAvans(", "async function sendCustomerCard(");
 
-  test("faqat skrinshoty bor va avansi kutilayotgan bron yoziladi", () => {
-    expect(settle).toContain('if (!row || depositState(row) !== "pending") return null;');
-    expect(settle).toContain("if (!readDepositReceipt(row.data).path) return null;");
-    expect(settle).toContain("await recordDepositPayment({");
+  test("faqat skrinshoty bor va avansi kutilayotgan bron kirim bo'ladi", () => {
+    expect(confirm).toContain('if (!row || depositState(row) !== "pending") return "";');
+    expect(confirm).toContain('if (!readDepositReceipt(row.data).path) return "";');
+    expect(confirm).toContain("await recordDepositPayment({");
+    // Botda pul o'tkazma bo'lib yoziladi va xodim o'zi (link.user_id) saqlanadi.
+    expect(confirm).toContain('method: "transfer",');
+    expect(confirm).toContain("actorUserId: link.user_id,");
   });
 
-  test("pul yozuvi xatosi Tasdiqni buzmaydi — jim log'ga yoziladi", () => {
-    expect(settle).toContain("try {");
-    expect(settle).toContain('console.error("[telegram] avans settlement failed"');
+  test("avans puli daftariga tushgan bo'lsa, Bekor uni «qaytarildi» qiladi", () => {
+    expect(cancel).toContain('if (depositState(row) === "paid") {');
+    expect(cancel).toContain("await refundDepositPayment({");
   });
 
-  test("avans faqat tasdiqda yoziladi, bekor qilishda emas", () => {
-    const confirm = sliceBetween(appt, "await setStatus(link, id, status);", "tez qabul yaratish");
-    expect(confirm).toContain('action === "confirm" ? await settleAvansOnConfirm(link, id) : null');
-    expect(confirm).toContain("Avans qabul qilindi:");
+  test("skrinshot bor lekin pul qabul qilinmagan — faqat ogohlantiradi, yozmaydi", () => {
+    expect(cancel).toContain('if (depositState(row) === "pending" && readDepositReceipt(row.data).path)');
+    expect(cancel).toContain("⚠️ <b>Avans skrinshoti bor:</b>");
+    expect(cancel).toContain("mijozga qaytaring");
+    // Ogohlantirish shoxi hech qanday yozuv qilmaydi: chaqiruv undan oldin tugaydi.
+    expect(cancel.indexOf("refundDepositPayment(")).toBeLessThan(
+      cancel.indexOf('depositState(row) === "pending"'),
+    );
+  });
+
+  test("pul yozuvi xatosi tugmani buzmaydi — jim log'ga yoziladi", () => {
+    expect(confirm).toContain('console.error("[telegram] avans settlement failed"');
+    expect(cancel).toContain('console.error("[telegram] avans refund failed"');
+  });
+
+  test("avans holati faqat shu biznes qatoridan o'qiladi", () => {
+    expect(load).toContain('if (error) throw new Error(error.message);');
+    expect(load).toContain('.eq("business_id", link.business_id)');
+    expect(load).toContain('"data, deposit_amount, deposit_paid_at, deposit_refunded_at"');
+  });
+
+  test("har ikkala tugma o'z avans setrini oladi va salavaga qo'shadi", () => {
+    const wired = sliceBetween(appt, "await setStatus(link, id, status);", "tez qabul yaratish");
+    expect(wired).toContain('action === "confirm" ? await confirmAvansLine(link, id) : await cancelAvansLine(link, id)');
+    expect(wired).toContain("${avansLine}");
+    expect(confirm).toContain("💰 <b>Avans qabul qilingan deb yozildi:</b>");
+    expect(cancel).toContain("↩️ <b>Avans qaytarilgan deb yozildi:</b>");
   });
 
   test("daftarga yozish bitta joyda — bot pul yozuvini nusxa qilmaydi", () => {

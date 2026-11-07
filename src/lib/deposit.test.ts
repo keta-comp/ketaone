@@ -140,7 +140,7 @@ describe("depozit holati bir marta o'zgaradi (poyga)", () => {
   const settle = readFileSync("src/lib/deposit-settlement.server.ts", "utf8");
   const functions = readFileSync("src/lib/appointments.functions.ts", "utf8");
   const record = sliceBetween(functions, "export const recordDeposit", "export const refundDeposit");
-  const refund = functions.slice(functions.indexOf("export const refundDeposit"));
+  const refund = sliceBetween(functions, "export const refundDeposit", "/* ------------------------------ kpi summary");
 
   test("qabul qilish holatni faqat «to'lanmagan» qatordan oladi", () => {
     expect(settle).toContain('.is("deposit_paid_at", null)');
@@ -153,15 +153,22 @@ describe("depozit holati bir marta o'zgaradi (poyga)", () => {
     expect(settle).toContain("if (ledgerError)");
     const afterFailure = settle.slice(settle.indexOf("if (ledgerError)"));
     expect(afterFailure).toContain("deposit_paid_at: null");
+    // Qaytarishda ham ikki xato yo'li holatni yechadi: daftardagi yozuv
+    // yangilanmasa va daftarda «to'langan» yozuv topilmasa.
+    expect(settle.split("revertRefundClaim(").length - 1).toBeGreaterThanOrEqual(2);
   });
 
-  test("pul yozuvi bitta joyda yoziladi — dashboard nusxa qilmaydi", () => {
+  test("pul yozuvi bitta joyda — dashboardda nusxa qolinmaydi", () => {
     expect(record).toContain("recordDepositPayment(");
-    expect(record).not.toContain('from("payments")');
+    expect(refund).toContain("refundDepositPayment(");
+    expect(functions).not.toContain('from("payments")');
   });
 
   test("qaytarish faqat «to'langan» holatni bosadi", () => {
-    expect(refund).toContain('.not("deposit_paid_at", "is", null)');
-    expect(refund).toContain('if (!claimed) throw new Error("Depozit allaqachon qaytarilgan');
+    expect(settle).toContain('.not("deposit_paid_at", "is", null)');
+    expect(settle).toContain('if (!claimed) return { status: "race-lost" };');
+    // Modul faqat holat qaytaradi, aniq o'zbekcha xabar dashboardda qoladi.
+    expect(refund).toContain('result.status === "race-lost"');
+    expect(refund).toContain("Depozit allaqachon qaytarilgan");
   });
 });
