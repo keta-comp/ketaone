@@ -16,8 +16,8 @@ import {
   depositOutstanding,
   depositState,
   pendingDepositTotal,
+  avansFor,
 } from "./deposit";
-
 /** Ikki eksport orasidagi matn — statik tekshiruv handler bo'ylab yurishi uchun. */
 function sliceBetween(source: string, from: string, to: string): string {
   const start = source.indexOf(from);
@@ -53,6 +53,35 @@ describe("depositFor", () => {
   test("NUMERIC ustunlar matn bo‘lib qaytsa ham ishlaydi", () => {
     expect(depositFor({ deposit_type: "percent", deposit_value: "20" }, "50000")).toBe(10_000);
     expect(depositFor({ deposit_type: "fixed", deposit_value: "15000.00" }, "50000")).toBe(15_000);
+  });
+});
+
+describe("avansFor", () => {
+  test("xizmat qoidasi bo'lsa u birinchi — umumiy suma uni og'maydi", () => {
+    expect(avansFor({ deposit_type: "fixed", deposit_value: 20_000 }, 50_000, { enabled: true, amount: 30_000 })).toBe(
+      20_000,
+    );
+    expect(avansFor({ deposit_type: "percent", deposit_value: 10 }, 50_000, { enabled: true, amount: 100_000 })).toBe(
+      5_000,
+    );
+  });
+
+  test("qoida bo'lmasa tugma yoqilgan biznesning umumiy avans summasi so'raladi", () => {
+    const on = { enabled: true, amount: 15_000 };
+    expect(avansFor({ deposit_type: "none", deposit_value: 0 }, 50_000, on)).toBe(15_000);
+    expect(avansFor(null, 50_000, on)).toBe(15_000);
+  });
+
+  test("tugma o'chiq yoki suma 0 bo'lsa avans umuman so'ralmaydi", () => {
+    expect(avansFor(null, 50_000, { enabled: false, amount: 15_000 })).toBe(0);
+    expect(avansFor(null, 50_000, { enabled: true, amount: 0 })).toBe(0);
+  });
+
+  test("umumiy avans narxdan oshmaydi, narx bo'lmaganda o'zi qoladi va matn/haqiqiy son bir xil ishlaydi", () => {
+    expect(avansFor(null, 8_000, { enabled: true, amount: 50_000 })).toBe(8_000);
+    expect(avansFor(null, 0, { enabled: true, amount: 10_000 })).toBe(10_000);
+    expect(avansFor(null, "50000", { enabled: true, amount: "12500.5" })).toBe(12_501);
+    expect(avansFor(undefined, 50_000, { enabled: true, amount: NaN })).toBe(0);
   });
 });
 

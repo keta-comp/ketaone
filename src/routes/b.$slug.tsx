@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { LanguageSwitcher } from "@/components/app/LanguageSwitcher";
-import { depositFor } from "@/lib/deposit";
+import { avansFor } from "@/lib/deposit";
 import type { DepositPaymentInfo } from "@/lib/deposit-collection.server";
 import { APPOINTMENT_STATUS_LABELS, type AppointmentStatus } from "@/lib/booking";
 import {
@@ -106,7 +106,15 @@ function PublicBookingPage() {
 
   const activeServiceId = serviceId || (page.data?.services[0]?.id ?? "");
   const activeService = page.data?.services.find((service) => service.id === activeServiceId) ?? null;
-  const activeDeposit = activeService ? depositFor(activeService, Number(activeService.price)) : 0;
+  // Xizmatda depozit qoidasi bo'lmasa biznesning umumiy avans summasi olinadi:
+  // shunda mijoz forma yonida ko'rgan raqam bron yaratilganda so'raladigan
+  // summa bilan bir xil qoladi.
+  const activeDeposit = activeService
+    ? avansFor(activeService, Number(activeService.price), {
+        enabled: page.data?.depositEnabled ?? false,
+        amount: page.data?.depositAmount ?? 0,
+      })
+    : 0;
 
   const slots = useQuery({
     queryKey: ["public-slots", slug, activeServiceId, employeeId, date],

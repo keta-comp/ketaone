@@ -60,6 +60,32 @@ export function depositFor(rule: DepositRule | null | undefined, price: unknown)
   return Math.min(Math.round(value), base);
 }
 
+/** Biznes darajasidagi avans sozlamasi: tugma holati va «har bron uchun» summasi. */
+export type AvansSetting = { enabled: boolean; amount: number };
+
+/**
+ * Mijozdan so'raladigan avans.
+ *
+ * Xizmat qoidasi birinchi — u aniq xizmatga moslangan summa. Qoida bo'lmasa
+ * (yoki «Yo'q» tanlangan bo'lsa) biznesning umumiy avans summasi ishlatiladi,
+ * lekin faqat egasi «saytda avans yig'ish» tugmasini yoqqan bo'lsa. Shunda
+ * sozlamalar sahifasidagi bitta tugma o'zi yetarli bo'ladi: xizmatlarni bittalab
+ * qoida bilan to'ldirish talab qilinmaydi.
+ */
+export function avansFor(
+  rule: DepositRule | null | undefined,
+  price: unknown,
+  avans: AvansSetting,
+): number {
+  const byRule = depositFor(rule, price);
+  if (byRule > 0 || !avans.enabled) return byRule;
+  const fixed = Math.round(Number(avans.amount) || 0);
+  if (fixed <= 0) return 0;
+  const base = Math.round(Number(price) || 0);
+  // Xizmat qoidasidagi bilan bir xil chegara: avans narxdan oshmaydi.
+  return base > 0 ? Math.min(fixed, base) : fixed;
+}
+
 export type DepositLike = {
   deposit_amount?: unknown;
   deposit_paid_amount?: unknown;

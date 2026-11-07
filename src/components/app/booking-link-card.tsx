@@ -49,7 +49,8 @@ export function BookingLinkCard() {
   });
 
   const depositMutation = useMutation({
-    mutationFn: (input: { enabled: boolean; card: string; link: string }) => saveDeposit({ data: input }),
+    mutationFn: (input: { enabled: boolean; card: string; link: string; amount: number }) =>
+      saveDeposit({ data: input }),
     onSuccess: () => {
       toast.success(t("Saqlandi"));
       void queryClient.invalidateQueries({ queryKey: ["booking-link"] });
@@ -121,7 +122,7 @@ export function BookingLinkCard() {
       ) : null}
       {link.data.depositReady ? (
         <DepositBlock
-          key={`${link.data.deposit.enabled}-${link.data.deposit.card}-${link.data.deposit.link}`}
+          key={`${link.data.deposit.enabled}-${link.data.deposit.card}-${link.data.deposit.link}-${link.data.deposit.amount}`}
           initial={link.data.deposit}
           saving={depositMutation.isPending}
           onSave={(values) => depositMutation.mutate(values)}
@@ -141,13 +142,14 @@ function DepositBlock({
   saving,
   onSave,
 }: {
-  initial: { enabled: boolean; card: string; link: string };
+  initial: { enabled: boolean; card: string; link: string; amount: number };
   saving: boolean;
-  onSave: (values: { enabled: boolean; card: string; link: string }) => void;
+  onSave: (values: { enabled: boolean; card: string; link: string; amount: number }) => void;
 }) {
   const [enabled, setEnabled] = useState(initial.enabled);
   const [card, setCard] = useState(initial.card);
   const [payLink, setPayLink] = useState(initial.link);
+  const [amount, setAmount] = useState(String(initial.amount));
 
   return (
     <div className="space-y-3 rounded-2xl border border-dashed p-3">
@@ -176,10 +178,35 @@ function DepositBlock({
             maxLength={300}
           />
         </div>
+        <div>
+          <Label htmlFor="deposit-amount">{t("Avans summasi (har bron uchun)")}</Label>
+          <Input
+            id="deposit-amount"
+            type="number"
+            min={0}
+            step={1000}
+            value={amount}
+            onChange={(event) => setAmount(event.target.value)}
+            placeholder="50000"
+            className="w-40"
+          />
+        </div>
       </div>
-      <Button variant="outline" size="sm" disabled={saving} onClick={() => onSave({ enabled, card, link: payLink })}>
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={saving}
+        onClick={() =>
+          onSave({ enabled, card, link: payLink, amount: Math.max(0, Math.round(Number(amount) || 0)) })
+        }
+      >
         {t("Saqlash")}
       </Button>
+      <p className="text-xs text-muted-foreground">
+        {t(
+          "Xizmatda «Depozit» qoidasi bo'lmasa mijoz shu summani so'raydi. 0 bo'lsa faqat xizmat qoidasi ishlaydi.",
+        )}
+      </p>
       <p className="text-xs text-muted-foreground">
         {t(
           "Skrinshot Telegram'ingizga rasm bo'lib keladi — pastidagi «Tasdiq» tugmasi broni rasmiylashtiradi.",

@@ -27,12 +27,16 @@ function sliceBetween(text: string, from: string, to: string): string {
 }
 
 describe("avans qadami faqat tugma yoqilganda ko'rinadi", () => {
-  test("sozlamalar kartochkasi ustun paydo bo'lguniga qadar yashirin", () => {
+  test("sozlamalar kartochkasi ustunlar paydo bo'lguniga qadar yashirin", () => {
     const card = source(BOOKING_LINK_CARD);
     expect(card).toContain("{link.data.depositReady ? (");
-    // `depositReady` serverda ustunning o'zidan olinadi — eskicha bizneslarda tugma yo'q.
+    // `depositReady` serverda ustunlarning o'zidan olinadi — ikkitasi ham bo'lishi shart,
+    // aks holda yarim migratsiya saqlashda xato beradi.
     const fn = source(PUBLIC_FNS);
     expect(fn).toContain('Object.hasOwn(settingsRow as object, "deposit_enabled")');
+    expect(fn).toContain('Object.hasOwn(settingsRow as object, "deposit_amount")');
+    // Umumiy avans summasi sozlanadigan maydon ham shu blok ichida.
+    expect(card).toContain('id="deposit-amount"');
   });
 
   test("mijoz sahifasi avans qadamini faqat bron javobi token qaytarsa ochadi", () => {
@@ -55,13 +59,31 @@ describe("avans qadami faqat tugma yoqilganda ko'rinadi", () => {
     const fn = source(PUBLIC_FNS);
     const attach = sliceBetween(fn, "async function attachDepositToken(", "/* ---------------------------- avans skrinshoti");
     expect(attach).toContain("if (!appointmentId || amount <= 0) return null;");
-    expect(attach).toContain("if (!collection.enabled) return null;");
+    expect(attach).toContain("if (!avans.enabled) return null;");
     // Bron avans yuzasidan buzilmaydi: har qanday xato `null`ga aylanadi.
     expect(attach).toContain("if (error) return null;");
     expect(attach).toContain("} catch {");
-    expect(fn).toContain("const depositPayment = await attachDepositToken(business.id, appointmentId, depositAmount);");
+    expect(fn).toContain(
+      "const depositPayment = await attachDepositToken(business.id, appointmentId, depositAmount, avans);",
+    );
     expect(fn.indexOf("const depositPayment = await attachDepositToken")).toBeGreaterThan(
       fn.indexOf(".insert("),
+    );
+  });
+
+  test("avans summasi bir marta o'qilgan sozlamadan hisoblanadi va sahifaga ham shu beriladi", () => {
+    const fn = source(PUBLIC_FNS);
+    const create = sliceBetween(fn, "export const createPublicBooking", "async function attachDepositToken");
+    // Ikkinchi marta o'qib bir-biriga mos kelmaydigan summa chiqmasligi kerak.
+    expect(create).toContain("const avans = await readDepositCollection(business.id);");
+    expect(create).toContain("const depositAmount = avansFor(service, Number(service.price), avans);");
+    expect(create.match(/readDepositCollection\(/g)).toHaveLength(1);
+    // Mijoz tanlash paytidagi sariq ogohlantirish to'lanadigan summa bilan ayrilmasin.
+    expect(fn).toContain("depositEnabled: avans.enabled");
+    expect(fn).toContain("depositAmount: avans.amount");
+    const page = source(BOOKING_PAGE);
+    expect(page).toContain(
+      "? avansFor(activeService, Number(activeService.price), {",
     );
   });
 });
@@ -132,7 +154,21 @@ describe("avans sozlamalarini saqlash", () => {
     expect(save).toContain('can(role as MemberRole | null, "members.manage")');
     expect(save).toContain('if (data.enabled && !card && !link)');
     expect(save).toContain("const link = cleanDepositLink(data.link.trim());");
+    // Summa butun son bo'lib yoziladi va ustun nomi bilan birga saqlanadi.
+    expect(save).toContain("const amount = Math.round(data.amount);");
+    expect(save).toContain("deposit_amount: amount,");
     expect(save).toContain(".eq(\"business_id\", businessId)");
+  });
+
+  test("ega ko'ra oladigan sozlama xom qatordan o'qiladi — tugma o'chiq ham bo'lsa", () => {
+    const fn = source(PUBLIC_FNS);
+    expect(fn).toContain(
+      "deposit: readStoredDepositCollection(settingsRow as Record<string, unknown> | null),",
+    );
+    // Ommaviy tomon karta raqamini bron yaratilgunga qadar olmaydi.
+    const pageData = sliceBetween(fn, "export const getPublicBookingPage", "export const createPublicBooking");
+    expect(pageData).not.toContain("depositCard");
+    expect(pageData).toContain("depositEnabled: avans.enabled");
   });
 });
 

@@ -3787,6 +3787,17 @@ ALTER TABLE public.platform_feedback ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.platform_feedback FROM PUBLIC;
 GRANT ALL ON public.platform_feedback TO app_service;
 
+-- 20261107190000 — «Saytda avans yig'ish»: mijoz avansni o'zi to'laydi va
+-- skrinshotni yuboradi. Sozlama biznes darajasida — tugma o'chiq bo'lsa, mijoz
+-- avans qadamini umuman ko'rmaydi. deposit_amount — xizmatda depozit qoidasi
+-- bo'lmasa so'raladigan umumiy suma (0 = faqat xizmat qoidasi bo'yicha).
+ALTER TABLE public.business_settings
+  ADD COLUMN IF NOT EXISTS deposit_enabled BOOLEAN NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS deposit_card TEXT NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS deposit_link TEXT NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS deposit_amount NUMERIC(14,2) NOT NULL DEFAULT 0
+    CHECK (deposit_amount >= 0);
+
 -- ============ epilogue ============
 -- Migratsiyalar yaratgan barcha ketma-ketliklarga huquq (default privileges
 -- faqat keyingi obyektlarga ta'sir qiladi). Jadval huquqlari har migratsiyada

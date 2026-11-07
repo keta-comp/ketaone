@@ -9,7 +9,9 @@ import {
   hashReceiptToken,
   issueReceiptToken,
   normalizeDepositCollection,
+  normalizeAvansAmount,
   readDepositReceipt,
+  readStoredDepositCollection,
   receiptKindForContentType,
   receiptPath,
   receiptTokenMatches,
@@ -31,18 +33,45 @@ const WEBP = Uint8Array.from(
 
 describe("avans yig'ish bayrog'i", () => {
   test("ustunlar bo'lmagan eski qator o'chiq holatni beradi", () => {
-    expect(normalizeDepositCollection({})).toEqual({ enabled: false, card: "", link: "" });
-    expect(normalizeDepositCollection(null)).toEqual({ enabled: false, card: "", link: "" });
+    expect(normalizeDepositCollection({})).toEqual({ enabled: false, card: "", link: "", amount: 0 });
+    expect(normalizeDepositCollection(null)).toEqual({ enabled: false, card: "", link: "", amount: 0 });
     expect(normalizeDepositCollection({ deposit_enabled: false, deposit_card: "8600 1111" }).enabled).toBe(false);
   });
 
-  test("bayroq yoqilganda karta va havola tozalanadi", () => {
+  test("bayroq yoqilganda karta, havola va umumiy avans summasi tozalanadi", () => {
     const settings = normalizeDepositCollection({
       deposit_enabled: true,
       deposit_card: "  8600 1234 5678 9012  ",
       deposit_link: "https://pay.uz/abcd",
+      deposit_amount: "25000.00",
     });
-    expect(settings).toEqual({ enabled: true, card: "8600 1234 5678 9012", link: "https://pay.uz/abcd" });
+    expect(settings).toEqual({
+      enabled: true,
+      card: "8600 1234 5678 9012",
+      link: "https://pay.uz/abcd",
+      amount: 25_000,
+    });
+  });
+
+  test("xizmat qoidasi bo'lmaganda ishlatiladigan umumiy avans summasi", () => {
+    expect(normalizeAvansAmount("30000")).toBe(30_000);
+    expect(normalizeAvansAmount(12_500.4)).toBe(12_500);
+    // Xato yozilgan qiymat mijozdan pul so'ramaydi.
+    for (const bad of [undefined, null, "", "matn", NaN, -5000, 0]) expect(normalizeAvansAmount(bad)).toBe(0);
+    expect(normalizeAvansAmount(999_999_999_999_999)).toBe(1_000_000_000_000);
+  });
+
+  test("bayroq o'chiq bo'lsa ham saqlangan karta, havola va suma ko'rinadi", () => {
+    const stored = readStoredDepositCollection({
+      deposit_enabled: false,
+      deposit_card: "8600 1234 5678 9012",
+      deposit_link: "https://pay.uz/abcd",
+      deposit_amount: "20000",
+    });
+    expect(stored).toEqual({ enabled: false, card: "8600 1234 5678 9012", link: "https://pay.uz/abcd", amount: 20_000 });
+    // Ustunlar yo'q qator ham xato bermaydi — sozlama bloki yashirin qoladi.
+    expect(readStoredDepositCollection({})).toEqual({ enabled: false, card: "", link: "", amount: 0 });
+    expect(readStoredDepositCollection(null)).toEqual({ enabled: false, card: "", link: "", amount: 0 });
   });
 
   test("havola faqat http(s): boshqa sxema rad etiladi", () => {

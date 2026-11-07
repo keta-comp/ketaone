@@ -1384,6 +1384,10 @@ export const businessSettings = pgTable("business_settings", {
 	businessId: uuid("business_id").default(sql`current_business_id()`).notNull(),
 	phone: text().default('').notNull(),
 	logoPath: text("logo_path").default('').notNull(),
+	depositEnabled: boolean("deposit_enabled").default(false).notNull(),
+	depositCard: text("deposit_card").default('').notNull(),
+	depositLink: text("deposit_link").default('').notNull(),
+	depositAmount: numeric("deposit_amount", { precision: 14, scale:  2 }).default('0').notNull(),
 }, (table) => [
 	foreignKey({
 			columns: [table.businessId],

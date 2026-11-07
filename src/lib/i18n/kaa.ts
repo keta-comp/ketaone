@@ -1958,6 +1958,7 @@ const table: Record<string, string> = {
   "1-qadam: Avansni to'lang": "1-qadem: Alshaqtı tóleń",
   "2-qadam: To'langan skrinshotni yuboring": "2-qadem: Tólegennen keyin skrinshottı jiberiń",
   "Avans: {sum}": "Alshaq: {sum}",
+  "Avans summasi (har bron uchun)": "Alshaq soması (hár bir bronǵa)",
   "Avval rasmni tanlang.": "Aldınen surawdı tańlań.",
   "Chek": "Chek",
   "Karta raqami": "Karta nomeri",
@@ -1973,6 +1974,8 @@ const table: Record<string, string> = {
   "Skrinshotni yuborish": "Skrinshottı jiberiw",
   "To'lov havolasi": "Tólem siltemesi",
   "To'lovni ochish": "Tólemdi ashıw",
+  "Xizmatda «Depozit» qoidasi bo'lmasa mijoz shu summani so'raydi. 0 bo'lsa faqat xizmat qoidasi ishlaydi.":
+    "Xızmette «Depozit» qag'ıdası bolmasa, mıyzer usı somanı tólewi kerek. 0 bolğanda tek ğana xızmet qag'ıdası isleydi.",
 
 };
 

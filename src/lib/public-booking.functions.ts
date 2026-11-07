@@ -3,19 +3,20 @@ import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/lib/auth-middleware";
 import { supabaseAdmin } from "@/lib/platform.server";
-import { depositFor, depositState } from "./deposit";
+import { avansFor, depositState } from "./deposit";
 import {
   checkReceiptFile,
   cleanDepositLink,
   depositPaymentInfo,
   issueReceiptToken,
-  normalizeDepositCollection,
   readDepositCollection,
   readDepositReceipt,
+  readStoredDepositCollection,
   receiptPath,
   receiptTokenMatches,
   withReceiptToken,
   withReceiptUpload,
+  type DepositCollection,
   type DepositPaymentInfo,
 } from "./deposit-collection.server";
 import { resolvePresetId } from "./presets";
@@ -160,7 +161,7 @@ export const getPublicBookingPage = createServerFn({ method: "GET" })
     // Never leak infrastructure details on a public page.
     try {
       const business = await resolveBusiness(data.slug);
-      const [{ data: services }, { data: employees }, { data: settings }, { data: crmConfig }] =
+      const [{ data: services }, { data: employees }, { data: settings }, { data: crmConfig }, avans] =
         await Promise.all([
         supabaseAdmin
           .from("services")
@@ -185,6 +186,9 @@ export const getPublicBookingPage = createServerFn({ method: "GET" })
           .select("industry, config")
           .eq("business_id", business.id)
           .maybeSingle(),
+        // Xizmatda depozit qoidasi bo'lmasa sahifa biznesning umumiy avans
+        // summasini hisobga oladi. Ustunlar yo'q bazada «o'chiq» qaytadi.
+        readDepositCollection(business.id),
       ]);
       const { signedDownloadUrl } = await import("./storage.server");
       return {
@@ -199,6 +203,10 @@ export const getPublicBookingPage = createServerFn({ method: "GET" })
         // chiqqan oyna: sahifa yuklanishi davomida raqam o'zgarmaydi.
         workWindow: windowRangeLabel(await bookingDayWindows(supabaseAdmin, business.id, businessTodayIso())),
         logoUrl: settings?.logo_path ? await signedDownloadUrl("branding", settings.logo_path, 3600) : "",
+        // Mijoz tanlov qilayotgan vaqtda qancha avans to'lashini bilishi uchun.
+        // Karta raqami bu yerda yo'q — u faqat bron yaratilgandan keyin beriladi.
+        depositEnabled: avans.enabled,
+        depositAmount: avans.amount,
         services: services ?? [],
         employees: ((employees ?? []) as Array<{ id: string; full_name: string; position: string | null }>).map(
           (row) => ({ id: row.id, full_name: row.full_name, position: row.position ?? "" }),
@@ -385,7 +393,10 @@ export const createPublicBooking = createServerFn({ method: "POST" })
     }
     // Mijoz saytda ko'rgan summa qabulga snapshot bo'lib yoziladi — keyinchalik
     // xizmat qoidasi o'zgarsa ham undan so'raladigan depozit barqaror qoladi.
-    const depositAmount = depositFor(service, Number(service.price));
+    // Xizmatda qoida bo'lmasa biznesning umumiy avans summasi ishlatiladi, shuning
+    // uchun sozlama bu yerda bir marta o'qiladi va pastda qayta ishlatiladi.
+    const avans = await readDepositCollection(business.id);
+    const depositAmount = avansFor(service, Number(service.price), avans);
 
     // Server-side re-check: pick the requested (or first free) employee whose
     // schedule, time off and existing bookings allow this slot.
@@ -526,7 +537,7 @@ export const createPublicBooking = createServerFn({ method: "POST" })
     // Avans qadami faqat egasi «saytda avans yig'ish» tugmasini yoqqan biznesda
     // ochiladi. Bayroq o'chiq yoki ustun hali bazada yo'q bo'lsa bu blok mijozni
     // eskichacha yo'lga qoyadi — bron yaratish hamisha birinchi bo'lib ishlaydi.
-    const depositPayment = await attachDepositToken(business.id, appointmentId, depositAmount);
+    const depositPayment = await attachDepositToken(business.id, appointmentId, depositAmount, avans);
 
     return {
       ok: true,
@@ -544,6 +555,10 @@ export const createPublicBooking = createServerFn({ method: "POST" })
  * hashi esa broning `data` jsonb'ida qoladi. Skrinshot keyin shu kalit bilan
  * yuklanadi — kalitsiz begona broniga rasm joylab bo'lmaydi.
  *
+ * `avans` — broni yaratishdan oldin o'qilgan sozlama: summa ham shundan
+ * hisoblangan, ikkinchi marta o'qib bir-biriga mos kelmaydigan qiymat
+ * chiqmasligi kerak.
+ *
  * Xato bo'lsa bron bekor qilinmaydi: `null` qaytadi va sahifa avans qadamisiz
  * oldingidek yopiladi.
  */
@@ -551,11 +566,11 @@ async function attachDepositToken(
   businessId: string,
   appointmentId: string | null,
   amount: number,
+  avans: DepositCollection,
 ): Promise<DepositPaymentInfo | null> {
   if (!appointmentId || amount <= 0) return null;
+  if (!avans.enabled) return null;
   try {
-    const collection = await readDepositCollection(businessId);
-    if (!collection.enabled) return null;
     const token = issueReceiptToken();
     const { error } = await supabaseAdmin
       .from("appointments")
@@ -563,7 +578,7 @@ async function attachDepositToken(
       .eq("business_id", businessId)
       .eq("id", appointmentId);
     if (error) return null;
-    return depositPaymentInfo(collection, amount, appointmentId, token);
+    return depositPaymentInfo(avans, amount, appointmentId, token);
   } catch {
     return null;
   }
@@ -850,19 +865,23 @@ export const getMyBookingLink = createServerFn({ method: "GET" })
       activeStaff,
       // `null` — migratsiya hali qo'llanilmagan: sozlama maydoni ko'rsatilmaydi.
       leadMinutes: await readLeadMinutes(businessId),
-      deposit: normalizeDepositCollection(settingsRow as Record<string, unknown> | null),
-      // Ustunlar hali qo'shilmagan bazada tugma ko'rsatilmaydi: sozlamani
-      // saqlash urinishi xato bermaydi, egasi esa «nima bo'ldi?» deb qolmaydi.
-      depositReady: Boolean(settingsRow) && Object.hasOwn(settingsRow as object, "deposit_enabled"),
+      deposit: readStoredDepositCollection(settingsRow as Record<string, unknown> | null),
+      // Ustunlarning biri hali qo'shilmagan bazada tugma ko'rsatilmaydi: sozlama
+      // yarim yozilib, saqlash xato bermaydi — egasi «nima bo'ldi?» deb qolmaydi.
+      depositReady:
+        Boolean(settingsRow) &&
+        Object.hasOwn(settingsRow as object, "deposit_enabled") &&
+        Object.hasOwn(settingsRow as object, "deposit_amount"),
     };
   });
 
 /**
- * «Saytda avans yig'ish» tugmasi, karta raqami va to'lov havolasi.
+ * «Saytda avans yig'ish» tugmasi, karta raqami, to'lov havolasi va umumiy suma.
  *
  * Manzil faqat tugma yoqilganda tekshiriladi: avans so'ralib, to'lov joyi
- * bo'lmasa mijoz pul o'tkaza olmaydi. O'chiq holatda maydonlar
- * bo'sh qoliveradi — hech qaysi mijozga ta'sir qilmaydi.
+ * bo'lmasa mijoz pul o'tkaza olmaydi. Tugma o'chiq bo'lsa ham saqlangan karta
+ * va suma ko'rinib turadi — o'chirib turib «Saqlash»'ni bosish ularni yo'q
+ * qilmaydi. O'chiq holatda hech qaysi mijozga ta'sir qilmaydi.
  */
 export const saveDepositCollection = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -872,6 +891,7 @@ export const saveDepositCollection = createServerFn({ method: "POST" })
         enabled: z.boolean(),
         card: z.string().max(40),
         link: z.string().max(300),
+        amount: z.number().min(0).max(1_000_000_000_000),
       })
       .parse(input),
   )
@@ -886,12 +906,18 @@ export const saveDepositCollection = createServerFn({ method: "POST" })
     }
     const card = data.card.trim().slice(0, 40);
     const link = cleanDepositLink(data.link.trim());
+    const amount = Math.round(data.amount);
     if (data.enabled && !card && !link) {
       throw new Error("Avansni yoqish uchun karta raqami yoki to'lov havolasi kerak.");
     }
     const { error } = await context.supabase
       .from("business_settings")
-      .update({ deposit_enabled: data.enabled, deposit_card: card, deposit_link: link })
+      .update({
+        deposit_enabled: data.enabled,
+        deposit_card: card,
+        deposit_link: link,
+        deposit_amount: amount,
+      })
       .eq("business_id", businessId);
     if (error) throw new Error(error.message);
     return { ok: true };

@@ -1958,6 +1958,7 @@ const table: Record<string, string> = {
   "1-qadam: Avansni to'lang": "Step 1: Pay the advance",
   "2-qadam: To'langan skrinshotni yuboring": "Step 2: Send a screenshot of the payment",
   "Avans: {sum}": "Advance: {sum}",
+  "Avans summasi (har bron uchun)": "Advance amount (per booking)",
   "Avval rasmni tanlang.": "Choose an image first.",
   "Chek": "Receipt",
   "Karta raqami": "Card number",
@@ -1973,6 +1974,8 @@ const table: Record<string, string> = {
   "Skrinshotni yuborish": "Send the screenshot",
   "To'lov havolasi": "Payment link",
   "To'lovni ochish": "Open the payment",
+  "Xizmatda «Depozit» qoidasi bo'lmasa mijoz shu summani so'raydi. 0 bo'lsa faqat xizmat qoidasi ishlaydi.":
+    "If the service has no “Deposit” rule, the customer is asked for this amount. With 0, only the service rule applies.",
 
 };
 

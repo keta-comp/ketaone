@@ -17,14 +17,27 @@ export type DepositCollection = {
   enabled: boolean;
   card: string;
   link: string;
+  /** Xizmatda qoida bo'lmasa so'raladigan avans (so'm). 0 — qoida bo'yicha emas. */
+  amount: number;
 };
 
 /** Bayroq o'chiq — sahifa avans qadamini umuman ko'rsatmaydi. */
-const DEPOSIT_OFF: DepositCollection = { enabled: false, card: "", link: "" };
+const DEPOSIT_OFF: DepositCollection = { enabled: false, card: "", link: "", amount: 0 };
 
 /** Karta raqami bilan to'lov havolasining uzunligi — fayllar shu chegarada qoladi. */
 const CARD_MAX = 40;
 const LINK_MAX = 300;
+
+/**
+ * Umumiy avans summasi: faqat musbut butun son va aqlli chegarada. Chetdan
+ * kelgan qiymat (satr, kasr, manfiy, `NaN`) 0 bo'ladi — xato yozilgan
+ * summa mijozdan tasavvurga sig'maydigan pul so'rashiga olib kelmasligi kerak.
+ */
+export function normalizeAvansAmount(value: unknown): number {
+  const amount = Math.round(Number(value));
+  if (!Number.isFinite(amount) || amount <= 0) return 0;
+  return Math.min(amount, 1_000_000_000_000);
+}
 
 /**
  * Sozlamani bazadagi xom qatordan tozalaydi. Ustunlar hali qo'shilmagan bo'lsa
@@ -35,7 +48,7 @@ export function normalizeDepositCollection(row: Record<string, unknown> | null |
   if (!row || row["deposit_enabled"] !== true) return DEPOSIT_OFF;
   const card = String(row["deposit_card"] ?? "").trim().slice(0, CARD_MAX);
   const link = cleanDepositLink(String(row["deposit_link"] ?? "").trim());
-  return { enabled: true, card, link };
+  return { enabled: true, card, link, amount: normalizeAvansAmount(row["deposit_amount"]) };
 }
 
 /** Faqat http(s) havolasi — `javascript:` kabi sxemalar mijoz brauzeriga bormaydi. */
@@ -63,6 +76,21 @@ export async function readDepositCollection(businessId: string): Promise<Deposit
   } catch {
     return DEPOSIT_OFF;
   }
+}
+
+/**
+ * Ega tomonidagi ko'rinish: saqlangan karta, havola va suma bayroq O'CHIQQ
+ * bo'lsa ham ko'rsatiladi. Aks holda tugmani o'chirib turib «Saqlash»'ni bosish
+ * bazadagi karta raqamini jimina tozalab qo'yardi.
+ */
+export function readStoredDepositCollection(row: Record<string, unknown> | null | undefined): DepositCollection {
+  if (!row) return DEPOSIT_OFF;
+  return {
+    enabled: row["deposit_enabled"] === true,
+    card: String(row["deposit_card"] ?? "").trim().slice(0, CARD_MAX),
+    link: cleanDepositLink(String(row["deposit_link"] ?? "").trim()),
+    amount: normalizeAvansAmount(row["deposit_amount"]),
+  };
 }
 
 /* ------------------------------ chek tokeni ------------------------------ */

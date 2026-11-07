@@ -1958,6 +1958,7 @@ const table: Record<string, string> = {
   "1-qadam: Avansni to'lang": "Шаг 1: Оплатите аванс",
   "2-qadam: To'langan skrinshotni yuboring": "Шаг 2: Отправьте скриншот оплаты",
   "Avans: {sum}": "Аванс: {sum}",
+  "Avans summasi (har bron uchun)": "Сумма аванса (на каждую бронь)",
   "Avval rasmni tanlang.": "Сначала выберите изображение.",
   "Chek": "Чек",
   "Karta raqami": "Номер карты",
@@ -1973,6 +1974,8 @@ const table: Record<string, string> = {
   "Skrinshotni yuborish": "Отправить скриншот",
   "To'lov havolasi": "Ссылка для оплаты",
   "To'lovni ochish": "Открыть оплату",
+  "Xizmatda «Depozit» qoidasi bo'lmasa mijoz shu summani so'raydi. 0 bo'lsa faqat xizmat qoidasi ishlaydi.":
+    "Если у услуги нет правила «Депозит», клиенту предлагается эта сумма. При 0 работает только правило услуги.",
 
 };
 
