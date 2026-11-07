@@ -33,6 +33,10 @@ const PUBLIC_WRITE_FNS = new Set([
   "notifications.functions.ts:markAnnouncementRead",
   // Ochiq sahifa: tashqi mijozning qabul yozuvi (token + rate limit bilan).
   "public-booking.functions.ts:createPublicBooking",
+  // Ochiq sahifa: avans skrinshoti. Sessiya yo'q, lekin bron yaratilganda
+  // berilgan bir martalik kalitsiz hech qanday rasm yozilmaydi; chegaralar —
+  // bitta bron soatiga 5, bitta IP soatiga 20 urinish.
+  "public-booking.functions.ts:uploadDepositReceipt",
   // Jamoa ichidagi ish vositasi: har a'zo o'z vazifasini yozadi, biznes chegarasi
   // va bog'langan ID'lar saveTask'ning o'zida tekshiriladi.
   "tasks.functions.ts:setTaskStatus",

@@ -42,6 +42,7 @@ import {
 import { listEmployees } from "@/lib/employees.functions";
 import {
   deleteAppointment,
+  getDepositReceiptUrl,
   listAppointments,
   listFreeSlots,
   listServices,
@@ -90,6 +91,16 @@ function shiftDay(day: string, delta: number): string {
   date.setDate(date.getDate() + delta);
   const pad = (value: number) => String(value).padStart(2, "0");
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+/**
+ * Mijoz yuklagan avans skrinshoti `appointments.data` jsonb ichida saqlanadi.
+ * Bu yerda faqat bor-yo'qligini bilish kifoya — faylning o'zi imzoLangan
+ * manzildan ochiladi, shuning uchun server yordamchisi import qilinmaydi.
+ */
+function hasDepositReceipt(row: { data?: unknown }): boolean {
+  const receipt = (row.data as { deposit_receipt?: { path?: unknown } } | null | undefined)?.deposit_receipt;
+  return typeof receipt?.path === "string" && receipt.path.length > 0;
 }
 
 const STATUS_BADGE: Record<AppointmentStatus, string> = {
@@ -330,6 +341,12 @@ function ScheduleTab() {
       invalidate();
     },
     onError: (error: unknown) => toast.error(friendlyError(error, t("Amalga oshmadi"))),
+  });
+
+  const receiptMutation = useMutation({
+    mutationFn: (id: string) => getDepositReceiptUrl({ data: { id } }),
+    onSuccess: (result) => window.open(result.url, "_blank", "noopener"),
+    onError: (error: unknown) => toast.error(friendlyError(error, t("Skrinshot topilmadi"))),
   });
 
   const employees = (employeesQuery.data ?? []).map((employee) => ({
@@ -785,6 +802,16 @@ function ScheduleTab() {
                           onClick={() => refundMutation.mutate(row.id)}
                         >
                           {t("Qaytarish")}
+                        </Button>
+                      ) : null}
+                      {hasDepositReceipt(row) ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={receiptMutation.isPending}
+                          onClick={() => receiptMutation.mutate(row.id)}
+                        >
+                          {t("Chek")}
                         </Button>
                       ) : null}
                     </div>

@@ -143,26 +143,11 @@ export async function sendBookingCard(
     import("./single-bot.server"),
     import("./telegram-report.server"),
   ]);
-  const { data } = await supabaseAdmin
-    .from("telegram_links")
-    .select("telegram_user_id, telegram_chat_id")
-    .eq("business_id", businessId)
-    .eq("status", "active")
-    .eq("notify_booking", true);
-  const allTargets = (data ?? []) as Array<{ telegram_user_id: string; telegram_chat_id: string }>;
-  const targets = excludeTelegramUserId
-    ? allTargets.filter((row) => row.telegram_user_id !== excludeTelegramUserId)
-    : allTargets;
+  const targets = await bookingTargets(businessId, supabaseAdmin, excludeTelegramUserId);
   if (!targets.length) return 0;
 
   const token = single.singleBotToken();
-  const time = new Date(appointment.startsAt).toLocaleString("ru-RU", {
-    day: "2-digit",
-    month: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: DEFAULT_BUSINESS_TZ,
-  });
+  const time = formatBookingTime(appointment.startsAt);
   const text = [
     "🆕 <b>Yangi qabul</b>",
     "",
@@ -174,23 +159,110 @@ export async function sendBookingCard(
       : []),
     `📝 ${escapeHtml(appointment.source)}`,
   ].join("\n");
-  const markup = {
-    inline_keyboard: [
-      [
-        { text: "✅ Tasdiq", callback_data: `appt:confirm:${appointment.id}` },
-        { text: "❌ Bekor", callback_data: `appt:cancel:${appointment.id}` },
-        { text: "👤 Mijoz", callback_data: `appt:customer:${appointment.id}` },
-      ],
-    ],
-  };
   await Promise.all(
     targets.map((row) =>
-      bot.sendMessage(token, row.telegram_chat_id, text, markup).catch((error: unknown) => {
+      bot.sendMessage(token, row.telegram_chat_id, text, appointmentButtons(appointment.id)).catch((error: unknown) => {
         console.error("[telegram-booking] card send failed", error);
       }),
     ),
   );
   return targets.length;
+}
+
+/**
+ * Mijoz saytdan pul o'tkazish skrinshotini yuklaganda xuddi shu manzillarga
+ * FOTO bo'lib boradi: rasm ostida «Tasdiq / Bekor» tugmalari qoladi, egasi
+ * bosgandan keyin depozit To'lovlar daftariga yoziladi.
+ *
+ * Bu yozuvni ham hech narsa otib tashlamaydi — skrinshot bazada saqlanib
+ * bo'lgandan KEYIN yuboriladi va xato yutiladi.
+ */
+export async function sendDepositReceiptPhoto(
+  businessId: string,
+  receipt: {
+    appointmentId: string;
+    startsAt: string;
+    serviceName: string;
+    employeeName: string | null;
+    customerName: string;
+    customerPhone: string;
+    amount: number;
+    path: string;
+    contentType: string;
+  },
+): Promise<number> {
+  const [{ supabaseAdmin }, single, bot, storage] = await Promise.all([
+    import("@/lib/platform.server"),
+    import("./single-bot.server"),
+    import("./telegram-report.server"),
+    import("./storage.server"),
+  ]);
+  const targets = await bookingTargets(businessId, supabaseAdmin);
+  if (!targets.length) return 0;
+
+  const file = await storage.readObject("crm_attachments", receipt.path);
+  if (!file) return 0;
+
+  const token = single.singleBotToken();
+  const caption = [
+    "🧾 <b>Avans skrinshoti yuborildi</b>",
+    "",
+    `🕓 ${formatBookingTime(receipt.startsAt)}${receipt.employeeName ? ` — ${escapeHtml(receipt.employeeName)}` : ""}`,
+    `🛠 ${escapeHtml(receipt.serviceName)}`,
+    `👤 ${escapeHtml(receipt.customerName)} (${escapeHtml(receipt.customerPhone)})`,
+    `💰 ${receipt.amount.toLocaleString("ru-RU")} so’m — tasdiqlashni kutmoqda`,
+  ].join("\n");
+  const filename = `${receipt.appointmentId.slice(0, 8)}.${PHOTO_SUFFIX[file.contentType] ?? "png"}`;
+  const markup = appointmentButtons(receipt.appointmentId);
+  await Promise.all(
+    targets.map((row) =>
+      bot
+        .sendPhoto(token, row.telegram_chat_id, file.data, filename, caption, file.contentType, markup)
+        .catch((error: unknown) => console.error("[telegram-booking] receipt photo failed", error)),
+    ),
+  );
+  return targets.length;
+}
+
+const PHOTO_SUFFIX: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
+
+/** Qabul bildirishnomasini yoqqan manzillar — sayt kartochkasi va skrinshot bir xil ro'yxatga boradi. */
+async function bookingTargets(
+  businessId: string,
+  supabase: DbClient,
+  excludeTelegramUserId?: string,
+): Promise<Array<{ telegram_user_id: string; telegram_chat_id: string }>> {
+  const { data } = await supabase
+    .from("telegram_links")
+    .select("telegram_user_id, telegram_chat_id")
+    .eq("business_id", businessId)
+    .eq("status", "active")
+    .eq("notify_booking", true);
+  const rows = (data ?? []) as Array<{ telegram_user_id: string; telegram_chat_id: string }>;
+  return excludeTelegramUserId ? rows.filter((row) => row.telegram_user_id !== excludeTelegramUserId) : rows;
+}
+
+/** Kartochka ostidagi tugmalar: tasdiq, bekor va mijoz. */
+function appointmentButtons(appointmentId: string) {
+  return {
+    inline_keyboard: [
+      [
+        { text: "✅ Tasdiq", callback_data: `appt:confirm:${appointmentId}` },
+        { text: "❌ Bekor", callback_data: `appt:cancel:${appointmentId}` },
+        { text: "👤 Mijoz", callback_data: `appt:customer:${appointmentId}` },
+      ],
+    ],
+  };
+}
+
+function formatBookingTime(startsAt: string): string {
+  return new Date(startsAt).toLocaleString("ru-RU", {
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: DEFAULT_BUSINESS_TZ,
+  });
 }
 
 /**

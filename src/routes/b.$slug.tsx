@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { CalendarClock, Clock, Phone, Scissors } from "lucide-react";
+import { CalendarClock, Clock, ExternalLink, Phone, Scissors, Upload } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { LanguageSwitcher } from "@/components/app/LanguageSwitcher";
 import { depositFor } from "@/lib/deposit";
+import type { DepositPaymentInfo } from "@/lib/deposit-collection.server";
 import { APPOINTMENT_STATUS_LABELS, type AppointmentStatus } from "@/lib/booking";
 import {
   createPublicBooking,
@@ -19,6 +20,7 @@ import {
   getPublicBookingPage,
   getPublicBookingStatus,
   getPublicSlots,
+  uploadDepositReceipt,
   type PublicBookingStatus,
 } from "@/lib/public-booking.functions";
 import { intlLocale, t } from "@/lib/i18n";
@@ -83,7 +85,13 @@ function PublicBookingPage() {
   const [date, setDate] = useState(todayIso());
   const [slot, setSlot] = useState<{ starts_at: string; employee_id: string } | null>(null);
   const [form, setForm] = useState({ full_name: "", phone: "", note: "" });
-  const [done, setDone] = useState<{ starts_at: string; ends_at: string; employee_name: string; deposit_amount: number } | null>(null);
+  const [done, setDone] = useState<{
+    starts_at: string;
+    ends_at: string;
+    employee_name: string;
+    deposit_amount: number;
+    deposit: DepositPaymentInfo | null;
+  } | null>(null);
   // «Holatim» — bron oqimidan alohida: mijoz akkauntsiz tasdiqlanganmi-yo'qmi ko'radi.
   const [view, setView] = useState<"book" | "status">("book");
   const [statusPhone, setStatusPhone] = useState("");
@@ -183,7 +191,11 @@ function PublicBookingPage() {
           <p className="mt-4 text-sm text-muted-foreground">
             {t("Administrator siz bilan bog'lanib bronni tasdiqlaydi.")}
           </p>
-          {done.deposit_amount > 0 ? (
+          {/* Avans qadami — faqat egasi tugmani yoqqan biznesda va summa
+              so'ralganda ko'rinadi. O'chiq biznesda mijoz eski panelni ko'radi. */}
+          {done.deposit ? (
+            <DepositStep slug={slug} info={done.deposit} />
+          ) : done.deposit_amount > 0 ? (
             <p className="mt-2 rounded-xl bg-amber-500/10 px-3 py-2 text-sm text-amber-700">
               {t("Depozit: {sum}", { sum: formatMoney(done.deposit_amount) })}
             </p>
@@ -475,6 +487,127 @@ function BookingUnavailableNotice() {
       </div>
     </div>
   );
+}
+
+/**
+ * Avans to'lov qadami. Mijoz pulni o'zi o'tkazadi — bu yerda unga biznes
+ * sozlagan havola/karta ko'rsatiladi va shu bronga tegishli skrinshotni
+ * yuborish maydoni ochiladi. Rasm egasining Telegram'iga foto bo'lib boradi.
+ */
+function DepositStep({ slug, info }: { slug: string; info: DepositPaymentInfo }) {
+  const sendReceipt = useServerFn(uploadDepositReceipt);
+  const [file, setFile] = useState<{ name: string; type: string; base64: string } | null>(null);
+  const [hint, setHint] = useState("");
+  const [sent, setSent] = useState(false);
+
+  const upload = useMutation({
+    mutationFn: () => {
+      if (!file) throw new Error(t("Avval rasmni tanlang."));
+      return sendReceipt({
+        data: {
+          slug,
+          appointmentId: info.appointment_id,
+          token: info.token,
+          contentType: file.type,
+          image: file.base64,
+        },
+      });
+    },
+    onSuccess: () => {
+      setSent(true);
+      toast.success(t("Skrinshot yuborildi"));
+    },
+    onError: (error: unknown) => toast.error(friendlyError(error, t("Amalga oshmadi"))),
+  });
+
+  async function pick(input: HTMLInputElement) {
+    const chosen = input.files?.[0];
+    setSent(false);
+    if (!chosen) {
+      setFile(null);
+      return;
+    }
+    // Chegara serverda ham tekshiriladi — bu yerda mijozga javob tezroq keladi.
+    if (chosen.size > MAX_RECEIPT_BYTES) {
+      setFile(null);
+      setHint(t("Rasm hajmi 2 MB dan oshmasin."));
+      return;
+    }
+    const dataUrl = await readAsDataUrl(chosen);
+    const comma = dataUrl.indexOf(",");
+    if (!dataUrl.startsWith("data:image") || comma < 0) {
+      setFile(null);
+      setHint(t("Rasm o'qilmadi — boshqa faylni tanlab ko'ring."));
+      return;
+    }
+    setHint("");
+    setFile({ name: chosen.name, type: chosen.type, base64: dataUrl.slice(comma + 1) });
+  }
+
+  async function copyCard() {
+    try {
+      await navigator.clipboard.writeText(info.card);
+      toast.success(t("Karta raqami nusxalandi"));
+    } catch {
+      // Clipboard yo'q brauzerda raqam ekranda turibdi — uni qo'lda terish mumkin.
+    }
+  }
+
+  return (
+    <div className="mt-5 rounded-2xl border border-amber-500/30 bg-amber-500/5 p-4 text-left">
+      <p className="text-sm font-medium">{t("1-qadam: Avansni to'lang")}</p>
+      <p className="mt-1 text-sm text-muted-foreground">{t("Avans: {sum}", { sum: formatMoney(info.amount) })}</p>
+      {info.link ? (
+        <Button asChild className="mt-3 w-full" size="sm">
+          <a href={info.link} target="_blank" rel="noreferrer noopener">
+            <ExternalLink className="mr-2 size-4" />
+            {t("To'lovni ochish")}
+          </a>
+        </Button>
+      ) : null}
+      {info.card ? (
+        <div className="mt-3 flex items-center gap-2">
+          <code className="min-w-0 flex-1 truncate rounded-lg bg-muted px-3 py-2 text-sm">{info.card}</code>
+          <Button type="button" variant="outline" size="sm" onClick={copyCard}>
+            {t("Nusxalash")}
+          </Button>
+        </div>
+      ) : null}
+
+      <p className="mt-4 text-sm font-medium">{t("2-qadam: To'langan skrinshotni yuboring")}</p>
+      <label className="mt-2 flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed px-3 py-3 text-sm">
+        <Upload className="size-4" />
+        <span className="min-w-0 truncate">{file ? file.name : t("Rasm tanlash (PNG, JPG, WEBP)")}</span>
+        <input type="file" accept={RECEIPT_TYPES} className="sr-only" onChange={(event) => void pick(event.target)} />
+      </label>
+      {hint ? <p className="mt-2 text-xs text-destructive">{hint}</p> : null}
+      <Button
+        className="mt-3 w-full"
+        size="sm"
+        disabled={!file || upload.isPending}
+        onClick={() => void upload.mutate()}
+      >
+        {upload.isPending ? t("Yuborilmoqda…") : t("Skrinshotni yuborish")}
+      </Button>
+      {sent ? (
+        <p className="mt-2 text-xs text-emerald-600">
+          {t("Rahmat! Skrinshot yuborildi — administrator tasdiqlagach bron tasdiqlanadi.")}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+const MAX_RECEIPT_BYTES = 2 * 1024 * 1024;
+const RECEIPT_TYPES = "image/png,image/jpeg,image/webp";
+
+function readAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result ?? ""));
+    reader.onerror = () => resolve("");
+    reader.readAsDataURL(file);
+  });
 }
 
 /** Status badge tone — tasdiqlangan yashil, kutilayotgan sariq, bekor qilingan qizil. */

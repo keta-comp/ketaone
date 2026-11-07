@@ -105,6 +105,35 @@ export async function sendDocument(
     );
 }
 
+/**
+ * Rasmni foto bo'lib yuboradi — hujjat emas. Mijozning avans skrinshoti
+ * shu bilan chatda kichilgan ko'rinishda ochiladi va ustiga tugmalar qo'yiladi.
+ */
+export async function sendPhoto(
+  token: string,
+  chatId: string | number,
+  bytes: Uint8Array,
+  filename: string,
+  caption: string,
+  contentType: string,
+  replyMarkup?: unknown,
+) {
+  const payload = new Uint8Array(bytes.byteLength);
+  payload.set(bytes);
+  const form = new FormData();
+  form.append("chat_id", String(chatId));
+  form.append("caption", caption);
+  form.append("parse_mode", "HTML");
+  if (replyMarkup) form.append("reply_markup", JSON.stringify(replyMarkup));
+  form.append("photo", new Blob([payload], { type: contentType }), filename);
+  const response = await fetch(`https://api.telegram.org/bot${token}/sendPhoto`, {
+    method: "POST",
+    body: form,
+  });
+  if (!response.ok)
+    throw new Error(`sendPhoto failed: ${response.status} ${scrubTelegramToken(await response.text(), token)}`);
+}
+
 export async function findLink(telegramUserId: string): Promise<TelegramLinkRow | null> {
   const { supabaseAdmin } = await import("@/lib/platform.server");
   const { data } = await supabaseAdmin

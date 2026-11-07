@@ -3,12 +3,26 @@ import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/lib/auth-middleware";
 import { supabaseAdmin } from "@/lib/platform.server";
-import { depositFor } from "./deposit";
+import { depositFor, depositState } from "./deposit";
+import {
+  checkReceiptFile,
+  cleanDepositLink,
+  depositPaymentInfo,
+  issueReceiptToken,
+  normalizeDepositCollection,
+  readDepositCollection,
+  readDepositReceipt,
+  receiptPath,
+  receiptTokenMatches,
+  withReceiptToken,
+  withReceiptUpload,
+  type DepositPaymentInfo,
+} from "./deposit-collection.server";
 import { resolvePresetId } from "./presets";
 import { can, type MemberRole } from "./roles";
 import { requireBusinessId } from "./tenant.server";
 import { canonicalPhone, phoneCore, phoneVariants } from "./phone";
-import { callerKey, rateLimited } from "./rate-limit.server";
+import { callerKey, rateLimited, resetHits } from "./rate-limit.server";
 import { bookingDayWindows, businessWorkWindows } from "./work-hours.server";
 import {
   BOOKED_STATUSES,
@@ -509,13 +523,172 @@ export const createPublicBooking = createServerFn({ method: "POST" })
       }
     }
 
+    // Avans qadami faqat egasi «saytda avans yig'ish» tugmasini yoqqan biznesda
+    // ochiladi. Bayroq o'chiq yoki ustun hali bazada yo'q bo'lsa bu blok mijozni
+    // eskichacha yo'lga qoyadi — bron yaratish hamisha birinchi bo'lib ishlaydi.
+    const depositPayment = await attachDepositToken(business.id, appointmentId, depositAmount);
+
     return {
       ok: true,
       starts_at: data.starts_at,
       ends_at: endsAt,
       employee_name: chosen?.full_name ?? "",
       deposit_amount: depositAmount,
+      deposit: depositPayment,
     };
+  });
+
+/**
+ * Bron yaratilgandan keyingi ixtiyoriy qadam: avans yig'ish yoqilgan bo'lsa,
+ * mijozga bir martalik kalit (token) va to'lov ma'lumoti beriladi, kalitning
+ * hashi esa broning `data` jsonb'ida qoladi. Skrinshot keyin shu kalit bilan
+ * yuklanadi — kalitsiz begona broniga rasm joylab bo'lmaydi.
+ *
+ * Xato bo'lsa bron bekor qilinmaydi: `null` qaytadi va sahifa avans qadamisiz
+ * oldingidek yopiladi.
+ */
+async function attachDepositToken(
+  businessId: string,
+  appointmentId: string | null,
+  amount: number,
+): Promise<DepositPaymentInfo | null> {
+  if (!appointmentId || amount <= 0) return null;
+  try {
+    const collection = await readDepositCollection(businessId);
+    if (!collection.enabled) return null;
+    const token = issueReceiptToken();
+    const { error } = await supabaseAdmin
+      .from("appointments")
+      .update({ data: withReceiptToken(null, token) })
+      .eq("business_id", businessId)
+      .eq("id", appointmentId);
+    if (error) return null;
+    return depositPaymentInfo(collection, amount, appointmentId, token);
+  } catch {
+    return null;
+  }
+}
+
+/* ---------------------------- avans skrinshoti ---------------------------- */
+
+/**
+ * Skrinshot yuklash — sessiyasiz, lekin kalitsiz emas. Chegara ikki tomonlama:
+ * bitta bron soatiga 5 marta (mijoz faylni qayta-qayta yuborib yubormasin) va
+ * bitta IP soatiga 20 marta (raqamni almashtirib begona bronlarni skanerlash).
+ */
+const RECEIPT_WINDOW_MS = 60 * 60_000;
+const RECEIPT_LIMIT_PER_BOOKING = 5;
+const RECEIPT_LIMIT_PER_CALLER = 20;
+
+type ReceiptAppointment = {
+  id: string;
+  status: string;
+  deposit_amount: string | number | null;
+  deposit_paid_at: string | null;
+  data: unknown;
+  starts_at: string;
+  service_name: string | null;
+  customers: { full_name: string; phone: string | null } | null;
+  employees: { full_name: string } | null;
+};
+
+export const uploadDepositReceipt = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        slug: z.string().min(3).max(40),
+        appointmentId: z.string().min(8).max(64),
+        token: z.string().min(16).max(64),
+        contentType: z.string().min(1).max(80),
+        // 2 MB'liq rasm base64'da ~2,8 MB bo'ladi — zod chegarasi shunga qarata.
+        image: z.string().min(32).max(3_000_000),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data }): Promise<{ ok: true }> => {
+    const business = await publicReadBusiness(data.slug);
+    const bookingKey = `${business.id}:${data.appointmentId}`;
+    if (
+      rateLimited(bookingKey, RECEIPT_LIMIT_PER_BOOKING, RECEIPT_WINDOW_MS) ||
+      rateLimited(callerKey("deposit-receipt"), RECEIPT_LIMIT_PER_CALLER, RECEIPT_WINDOW_MS)
+    ) {
+      throw new Error("Juda ko'p urinish — birozdan so'ng qayta urinib ko'ring.");
+    }
+
+    const { data: rowResult } = await supabaseAdmin
+      .from("appointments")
+      .select(
+        "id, status, deposit_amount, deposit_paid_at, data, starts_at, service_name, customers:customer_id(full_name, phone), employees:employee_id(full_name)",
+      )
+      .eq("business_id", business.id)
+      .eq("id", data.appointmentId)
+      .maybeSingle();
+    const row = (rowResult ?? null) as unknown as ReceiptAppointment | null;
+    // Kalit tekshiruvi birinchi: noto'g'ri token bilan broning holatini
+    // so'rovlar orqali aniqlab bo'lmasligi kerak — begona `id` ham xuddi shu
+    // xabarni oladi, shuning uchun bron mavjudligini tekshirib bo'lmaydi.
+    const receipt = readDepositReceipt(row?.data);
+    if (!row || !receiptTokenMatches(data.token, receipt.tokenHash)) {
+      throw new Error("Bu bron uchun to'lov havolasi eskirgan — sahifani yangilab qayta yozilib ko'ring.");
+    }
+    if (row.status === "cancelled" || row.status === "no_show") {
+      throw new Error("Bu bron bekor qilingan — boshqa vaqtga yoziling.");
+    }
+    if (depositState(row) !== "pending") {
+      throw new Error("Bu bron uchun avans skrinshoti yuborilmaydi.");
+    }
+
+    const bytes = Buffer.from(data.image, "base64");
+    const check = checkReceiptFile(bytes, data.contentType);
+    if ("error" in check) throw new Error(check.error);
+
+    const path = receiptPath(business.id, row.id, check.kind);
+    const { writeChunk } = await import("./storage.server");
+    await writeChunk({
+      bucket: "crm_attachments",
+      path,
+      contentType: data.contentType,
+      offset: 0,
+      total: bytes.length,
+      chunk: bytes,
+    });
+
+    const uploadedAt = new Date().toISOString();
+    const { error } = await supabaseAdmin
+      .from("appointments")
+      .update({
+        data: withReceiptUpload(row.data, {
+          path,
+          contentType: data.contentType,
+          bytes: bytes.length,
+          uploadedAt,
+        }),
+      })
+      .eq("business_id", business.id)
+      .eq("id", row.id);
+    if (error) throw new Error("Skrinshot saqlanmadi — qayta urinib ko'ring.");
+
+    resetHits(bookingKey);
+
+    // Rasm egasining Telegram'iga foto bo'lib boradi. Bildirishnoma bron uchun
+    // xavf emas: barcha xato yutiladi va yuklash baribir muvaffaqiyatli hisoblanadi.
+    try {
+      const { sendDepositReceiptPhoto } = await import("./telegram-appointments.server");
+      await sendDepositReceiptPhoto(business.id, {
+        appointmentId: row.id,
+        startsAt: row.starts_at,
+        serviceName: row.service_name ?? "Xizmat",
+        employeeName: row.employees?.full_name ?? null,
+        customerName: row.customers?.full_name ?? "Nomaʼlum mijoz",
+        customerPhone: row.customers?.phone ?? "—",
+        amount: Number(row.deposit_amount ?? 0),
+        path,
+        contentType: data.contentType,
+      });
+    } catch {
+      // Bildirishnoma bor-masligi skrinshotni yo'q qilmaydi.
+    }
+    return { ok: true };
   });
 
 export type PublicBookingStatus =
@@ -662,6 +835,14 @@ export const getMyBookingLink = createServerFn({ method: "GET" })
       .eq("business_id", businessId)
       .eq("is_active", true);
     const activeStaff = staffCount ?? 0;
+    // Avans bayrog'i `business_settings`da. `select("*")`: ustunlar hali
+    // migratsiya qilinmagan bazada so'rov xato bermaydi va qatlam «o'chiq» qaytadi.
+    const { data: settingsRow } = await context.supabase
+      .from("business_settings")
+      .select("*")
+      .eq("business_id", businessId)
+      .limit(1)
+      .maybeSingle();
     return {
       slug,
       enabled: business?.booking_enabled ?? false,
@@ -669,7 +850,51 @@ export const getMyBookingLink = createServerFn({ method: "GET" })
       activeStaff,
       // `null` — migratsiya hali qo'llanilmagan: sozlama maydoni ko'rsatilmaydi.
       leadMinutes: await readLeadMinutes(businessId),
+      deposit: normalizeDepositCollection(settingsRow as Record<string, unknown> | null),
+      // Ustunlar hali qo'shilmagan bazada tugma ko'rsatilmaydi: sozlamani
+      // saqlash urinishi xato bermaydi, egasi esa «nima bo'ldi?» deb qolmaydi.
+      depositReady: Boolean(settingsRow) && Object.hasOwn(settingsRow as object, "deposit_enabled"),
     };
+  });
+
+/**
+ * «Saytda avans yig'ish» tugmasi, karta raqami va to'lov havolasi.
+ *
+ * Manzil faqat tugma yoqilganda tekshiriladi: avans so'ralib, to'lov joyi
+ * bo'lmasa mijoz pul o'tkaza olmaydi. O'chiq holatda maydonlar
+ * bo'sh qoliveradi — hech qaysi mijozga ta'sir qilmaydi.
+ */
+export const saveDepositCollection = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        enabled: z.boolean(),
+        card: z.string().max(40),
+        link: z.string().max(300),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }): Promise<{ ok: true }> => {
+    const businessId = await requireBusinessId(context.supabase);
+    const { data: role, error: roleError } = await context.supabase.rpc("business_role", {
+      _business_id: businessId,
+    });
+    if (roleError) throw new Error(roleError.message);
+    if (!can(role as MemberRole | null, "members.manage")) {
+      throw new Error("To'lov sozlamalarini faqat egasi yoki admin o'zgartiradi.");
+    }
+    const card = data.card.trim().slice(0, 40);
+    const link = cleanDepositLink(data.link.trim());
+    if (data.enabled && !card && !link) {
+      throw new Error("Avansni yoqish uchun karta raqami yoki to'lov havolasi kerak.");
+    }
+    const { error } = await context.supabase
+      .from("business_settings")
+      .update({ deposit_enabled: data.enabled, deposit_card: card, deposit_link: link })
+      .eq("business_id", businessId);
+    if (error) throw new Error(error.message);
+    return { ok: true };
   });
 
 export const setBookingLeadMinutes = createServerFn({ method: "POST" })

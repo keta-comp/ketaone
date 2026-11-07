@@ -11,8 +11,9 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { getMyBookingLink, setBookingLeadMinutes, setMyBookingEnabled } from "@/lib/public-booking.functions";
+import { getMyBookingLink, saveDepositCollection, setBookingLeadMinutes, setMyBookingEnabled } from "@/lib/public-booking.functions";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/friendly-error";
 
@@ -21,6 +22,7 @@ export function BookingLinkCard() {
   const fetchLink = useServerFn(getMyBookingLink);
   const setEnabled = useServerFn(setMyBookingEnabled);
   const setLead = useServerFn(setBookingLeadMinutes);
+  const saveDeposit = useServerFn(saveDepositCollection);
   const [leadValue, setLeadValue] = useState<string | null>(null);
 
   const link = useQuery({ queryKey: ["booking-link"], queryFn: () => fetchLink() });
@@ -46,10 +48,19 @@ export function BookingLinkCard() {
       toast.error(friendlyError(error, t("Saqlash amalga oshmadi"))),
   });
 
+  const depositMutation = useMutation({
+    mutationFn: (input: { enabled: boolean; card: string; link: string }) => saveDeposit({ data: input }),
+    onSuccess: () => {
+      toast.success(t("Saqlandi"));
+      void queryClient.invalidateQueries({ queryKey: ["booking-link"] });
+    },
+    onError: (error: unknown) =>
+      toast.error(friendlyError(error, t("Saqlash amalga oshmadi"))),
+  });
+
   if (link.isPending || !link.data) return null;
 
-  const url = `${window.location.origin}/b/${link.data.slug}`;
-  return (
+  const url = `${window.location.origin}/b/${link.data.slug}`;  return (
     <section className="clay-panel space-y-3 p-5">
       <h2 className="font-display text-lg font-semibold">{t("Onlayn qabul havolasi")}</h2>
       <p className="text-sm text-muted-foreground">
@@ -108,6 +119,72 @@ export function BookingLinkCard() {
           </p>
         </div>
       ) : null}
+      {link.data.depositReady ? (
+        <DepositBlock
+          key={`${link.data.deposit.enabled}-${link.data.deposit.card}-${link.data.deposit.link}`}
+          initial={link.data.deposit}
+          saving={depositMutation.isPending}
+          onSave={(values) => depositMutation.mutate(values)}
+        />
+      ) : null}
     </section>
+  );
+}
+
+/**
+ * Avans yig'ish — mijoz bronni o'zi to'laydi va skrinshotni yuboradi.
+ * Tugma O'CHIQQ holata hech qaysi mijozda avans qadami ko'rinmaydi, shuning
+ * uchun uni yoqish hozirgi foydalanuvchilarga tegmaydi.
+ */
+function DepositBlock({
+  initial,
+  saving,
+  onSave,
+}: {
+  initial: { enabled: boolean; card: string; link: string };
+  saving: boolean;
+  onSave: (values: { enabled: boolean; card: string; link: string }) => void;
+}) {
+  const [enabled, setEnabled] = useState(initial.enabled);
+  const [card, setCard] = useState(initial.card);
+  const [payLink, setPayLink] = useState(initial.link);
+
+  return (
+    <div className="space-y-3 rounded-2xl border border-dashed p-3">
+      <label className="flex items-center gap-3 text-sm">
+        <Switch checked={enabled} onCheckedChange={setEnabled} disabled={saving} />
+        <span>{t("Mijoz avansni o'zi to'lab, skrinshotini yuborsin")}</span>
+      </label>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div>
+          <Label htmlFor="deposit-card">{t("Karta raqami")}</Label>
+          <Input
+            id="deposit-card"
+            value={card}
+            onChange={(event) => setCard(event.target.value)}
+            placeholder="8600 1234 5678 9012"
+            maxLength={40}
+          />
+        </div>
+        <div>
+          <Label htmlFor="deposit-link">{t("To'lov havolasi")}</Label>
+          <Input
+            id="deposit-link"
+            value={payLink}
+            onChange={(event) => setPayLink(event.target.value)}
+            placeholder="https://…"
+            maxLength={300}
+          />
+        </div>
+      </div>
+      <Button variant="outline" size="sm" disabled={saving} onClick={() => onSave({ enabled, card, link: payLink })}>
+        {t("Saqlash")}
+      </Button>
+      <p className="text-xs text-muted-foreground">
+        {t(
+          "Skrinshot Telegram'ingizga rasm bo'lib keladi — pastidagi «Tasdiq» tugmasi broni rasmiylashtiradi.",
+        )}
+      </p>
+    </div>
   );
 }

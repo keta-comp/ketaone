@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/lib/auth-middleware";
 import { requirePermission } from "./guards.server";
+import { readDepositReceipt } from "./deposit-collection.server";
 import { DEPOSIT_METHODS, DEPOSIT_TYPES, depositFor, depositState } from "@/lib/deposit";
 import {
   DEFAULT_BUSINESS_TZ,
@@ -580,6 +581,35 @@ function conflictError(error: { code?: string; message: string }): Error {
 }
 
 /* -------------------------------- deposits -------------------------------- */
+
+/**
+ * Mijoz yuborgan avans skrinshotini ochish havolasi.
+ *
+ * Yo'l broning `data` jsonb'ida yotadi — qatorni RLS klienti o'qigani uchun
+ * begona biznesning skrinshoti bu yerda ko'rinmaydi, faylning o'zi esa qisqa
+ * muddatli imzolangan manzildan beriladi.
+ */
+export const getDepositReceiptUrl = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ id: z.string() }).parse(input))
+  .handler(async ({ data, context }): Promise<{ url: string }> => {
+    const businessId = await requirePermission(
+      context.supabase,
+      "appointments.manage",
+      "Cheklarni faqat qabul xodimi, menejer, admin yoki egasi ko'radi.",
+    );
+    const { data: appointment, error } = await context.supabase
+      .from("appointments")
+      .select("data")
+      .eq("id", data.id)
+      .eq("business_id", businessId)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    const receipt = readDepositReceipt((appointment as { data: unknown } | null)?.data);
+    if (!receipt.path) throw new Error("Bu bron uchun skrinshot yuborilmagan.");
+    const { signedDownloadUrl } = await import("./storage.server");
+    return { url: await signedDownloadUrl("crm_attachments", receipt.path, 600) };
+  });
 
 /**
  * Depozitni qabul qilish: qabulda holat yoziladi, pul esa To'lovlar daftariga
