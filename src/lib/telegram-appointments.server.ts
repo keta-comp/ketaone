@@ -17,7 +17,9 @@ import {
   zonedParts,
   type AppointmentStatus,
 } from "./booking";
-import { depositFor } from "./deposit";
+import { depositFor, depositState } from "./deposit";
+import { readDepositReceipt } from "./deposit-collection.server";
+import { recordDepositPayment } from "./deposit-settlement.server";
 import type { DbClient } from "./pg-rest.server";
 import { escapeHtml, removeInlineButtons, replaceMessageHeadline } from "./telegram.server";
 import { resolveRange, zoneOffsetMinutes } from "./report-service.server";
@@ -343,6 +345,48 @@ async function setStatus(link: TelegramLinkRow, id: string, status: AppointmentS
   if (error) throw new Error(error.message);
 }
 
+/**
+ * Skrinshot yuborilgan bronda «Tasdiq» avansni ham qabul qilingan deb yozadi —
+ * pul To'lovlar daftariga tushadi. Skrinshot bo'lmasa tugma avvalgiday faqat
+ * bron holatini almashtradi: tasdiqlash bilan daftarga o'zi-zi kirim tushmaydi.
+ *
+ * Xato jim o'tkaziladi. Holat qatori allaqachon yozilgan, shuning uchun pul
+ * qatorini dashboard'dan yozish mumkin — Tasdiq tugmasi egaga «xatolik»
+ * ko'rsatib, ishlagan amalni buzib ko'rsatmasin.
+ */
+async function settleAvansOnConfirm(link: TelegramLinkRow, appointmentId: string): Promise<string | null> {
+  try {
+    const client = await rlsClient(link);
+    const { data, error } = await client
+      .from("appointments")
+      .select("data, deposit_amount, deposit_paid_at, deposit_refunded_at")
+      .eq("id", appointmentId)
+      .eq("business_id", link.business_id)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    const row = data as {
+      data: unknown;
+      deposit_amount: unknown;
+      deposit_paid_at: unknown;
+      deposit_refunded_at: unknown;
+    } | null;
+    if (!row || depositState(row) !== "pending") return null;
+    if (!readDepositReceipt(row.data).path) return null;
+
+    const result = await recordDepositPayment({
+      client,
+      businessId: link.business_id,
+      appointmentId,
+      method: "transfer",
+      actorUserId: link.user_id,
+    });
+    return result.status === "recorded" ? result.amount.toLocaleString("ru-RU") : null;
+  } catch (settlementError) {
+    console.error("[telegram] avans settlement failed", settlementError);
+    return null;
+  }
+}
+
 async function sendCustomerCard(token: string, link: TelegramLinkRow, row: AppointmentRow) {
   const customer = row.customers;
   if (!customer) {
@@ -420,12 +464,14 @@ export async function handleAppointmentCallback(input: {
 
   const status: AppointmentStatus = action === "confirm" ? "confirmed" : "cancelled";
   await setStatus(link, id, status);
+  const avans = action === "confirm" ? await settleAvansOnConfirm(link, id) : null;
   const headline = action === "confirm" ? "✅ <b>Qabul tasdiqlangan</b>" : "❌ <b>Qabul bekor qilindi</b>";
   await replaceMessageHeadline(
     token,
     chatId,
     messageId,
-    `${headline}\n${clock(row.starts_at, link.timezone)} · ${escapeHtml(row.customers?.full_name ?? "Mijoz")}`,
+    `${headline}\n${clock(row.starts_at, link.timezone)} · ${escapeHtml(row.customers?.full_name ?? "Mijoz")}` +
+      (avans ? `\n💰 <b>Avans qabul qilindi:</b> ${avans} so’m — To‘lovlar daftariga yozildi` : ""),
   );
   await removeInlineButtons(token, chatId, messageId);
   return true;

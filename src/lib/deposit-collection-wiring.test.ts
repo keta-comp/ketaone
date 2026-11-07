@@ -195,6 +195,33 @@ describe("Tasdiq tugmasi skrinshot fotosida ham ishlaydi", () => {
   });
 });
 
+describe("Tasdiq avansni To'lovlar daftariga yozadi", () => {
+  const appt = source(TG_APPTS);
+  const settle = sliceBetween(appt, "async function settleAvansOnConfirm(", "async function sendCustomerCard(");
+
+  test("faqat skrinshoty bor va avansi kutilayotgan bron yoziladi", () => {
+    expect(settle).toContain('if (!row || depositState(row) !== "pending") return null;');
+    expect(settle).toContain("if (!readDepositReceipt(row.data).path) return null;");
+    expect(settle).toContain("await recordDepositPayment({");
+  });
+
+  test("pul yozuvi xatosi Tasdiqni buzmaydi — jim log'ga yoziladi", () => {
+    expect(settle).toContain("try {");
+    expect(settle).toContain('console.error("[telegram] avans settlement failed"');
+  });
+
+  test("avans faqat tasdiqda yoziladi, bekor qilishda emas", () => {
+    const confirm = sliceBetween(appt, "await setStatus(link, id, status);", "tez qabul yaratish");
+    expect(confirm).toContain('action === "confirm" ? await settleAvansOnConfirm(link, id) : null');
+    expect(confirm).toContain("Avans qabul qilindi:");
+  });
+
+  test("daftarga yozish bitta joyda — bot pul yozuvini nusxa qilmaydi", () => {
+    expect(appt).not.toContain('from("payments")');
+    expect(appt).toContain('from "./deposit-settlement.server"');
+  });
+});
+
 describe("qoraqalpoqcha matn", () => {
   test("avans yozuvlari qoraqalpoqcha tarjimaga ega, o'zbekcha kalitga qaytmaydi", () => {
     const kaaKeys = [

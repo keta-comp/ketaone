@@ -5,6 +5,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/lib/auth-middleware";
 import { requirePermission } from "./guards.server";
 import { readDepositReceipt } from "./deposit-collection.server";
+import { recordDepositPayment } from "./deposit-settlement.server";
 import { DEPOSIT_METHODS, DEPOSIT_TYPES, depositFor, depositState } from "@/lib/deposit";
 import {
   DEFAULT_BUSINESS_TZ,
@@ -632,82 +633,28 @@ export const recordDeposit = createServerFn({ method: "POST" })
       "appointments.manage",
       "Qabullarni faqat qabul xodimi, menejer, admin yoki egasi boshqaradi.",
     );
-    const { data: appointment, error } = await context.supabase
-      .from("appointments")
-      .select("id, customer_id, service_name, deposit_amount, deposit_paid_at, deposit_refunded_at")
-      .eq("id", data.id)
-      .eq("business_id", businessId)
-      .maybeSingle();
-    if (error) throw new Error(error.message);
-    if (!appointment) throw new Error("Qabul topilmadi.");
-
-    const state = depositState(appointment);
-    if (state === "none") throw new Error("Bu qabul uchun depozit belgilanmagan.");
-    if (state === "paid") throw new Error("Depozit allaqachon qabul qilingan.");
-
-    const required = Number(appointment.deposit_amount ?? 0) || 0;
-    // Mijoz kamroq berdi — o'sha qabul qilingan pul yoziladi, talab qilingan summa emas.
-    const amount = Math.round(data.amount && data.amount > 0 ? data.amount : required);
-    const now = new Date().toISOString();
-    const depositNote = `Depozit · ${appointment.service_name || "Qabul"}`;
-
-    // Holat bir marta o'zgarishi kerak: ikki xodim bir zumda «qabul qilindi» bossa,
-    // birinchisi qatorni band qiladi, ikkinchisi WHERE shartiga uchramaydi. Shunda
-    // ikkinchi `payments` yozumi (ikki marta kirim) umuman paydo bo'lmaydi.
-    const { data: claimed, error: updateError } = await context.supabase
-      .from("appointments")
-      .update({
-        deposit_paid_at: now,
-        deposit_paid_amount: amount,
-        deposit_method: data.method,
-        deposit_refunded_at: null,
-      })
-      .eq("id", appointment.id)
-      .eq("business_id", businessId)
-      .is("deposit_paid_at", null)
-      .is("deposit_refunded_at", null)
-      .select("id")
-      .maybeSingle();
-    if (updateError) throw new Error(updateError.message);
-    if (!claimed) throw new Error("Depozit allaqachon qabul qilingan — sahifani yangilang.");
-
-    const { error: ledgerError } = await context.supabase.from("payments").insert({
-      business_id: businessId,
-      customer_id: appointment.customer_id ?? null,
-      appointment_id: appointment.id,
-      amount,
+    const result = await recordDepositPayment({
+      client: context.supabase,
+      businessId,
+      appointmentId: data.id,
       method: data.method,
-      status: "paid",
-      paid_at: now,
-      note: depositNote,
-      created_by: context.userId,
+      actorUserId: context.userId,
+      amount: data.amount,
     });
-    if (ledgerError) {
-      // Pul daftariga yozib bo'lmasa, band qilingan holatni orqaga qaytaramiz: aks
-      // holda qabul «to'langan» ko'rinadi, lekin hisob-kitobda pul yo'q.
-      await context.supabase
-        .from("appointments")
-        .update({
-          deposit_paid_at: null,
-          deposit_paid_amount: null,
-          deposit_method: "",
-          deposit_refunded_at: null,
-        })
-        .eq("id", appointment.id)
-        .eq("business_id", businessId)
-        .eq("deposit_paid_at", now)
-        .eq("deposit_paid_amount", amount);
-      throw new Error(ledgerError.message);
-    }
+    // Xabarlar saqlanadi: egasi «qabul qilindi» tugmasi nega ishlamaganini bilsin.
+    if (result.status === "missing") throw new Error("Qabul topilmadi.");
+    if (result.status === "no-deposit") throw new Error("Bu qabul uchun depozit belgilanmagan.");
+    if (result.status === "already-paid") throw new Error("Depozit allaqachon qabul qilingan.");
+    if (result.status === "race-lost") throw new Error("Depozit allaqachon qabul qilingan — sahifani yangilang.");
 
     const { notifyCurrentBusiness } = await import("./telegram-notify.server");
     await notifyCurrentBusiness(
       context.supabase as never,
       "payment",
-      `💰 <b>Depozit qabul qilindi</b> — ${amount.toLocaleString("ru-RU")} so’m\n${depositNote}`,
+      `💰 <b>Depozit qabul qilindi</b> — ${result.amount.toLocaleString("ru-RU")} so’m\n${result.note}`,
     );
 
-    return { ok: true as const, amount };
+    return { ok: true as const, amount: result.amount };
   });
 
 /**

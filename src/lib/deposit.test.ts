@@ -137,23 +137,27 @@ describe("belgilar", () => {
 });
 
 describe("depozit holati bir marta o'zgaradi (poyga)", () => {
-  const source = readFileSync("src/lib/appointments.functions.ts", "utf8");
-  const record = sliceBetween(source, "export const recordDeposit", "export const refundDeposit");
-  const refund = source.slice(source.indexOf("export const refundDeposit"));
+  const settle = readFileSync("src/lib/deposit-settlement.server.ts", "utf8");
+  const functions = readFileSync("src/lib/appointments.functions.ts", "utf8");
+  const record = sliceBetween(functions, "export const recordDeposit", "export const refundDeposit");
+  const refund = functions.slice(functions.indexOf("export const refundDeposit"));
 
   test("qabul qilish holatni faqat «to'lanmagan» qatordan oladi", () => {
-    expect(record).toContain('.is("deposit_paid_at", null)');
-    expect(record).toContain('.is("deposit_refunded_at", null)');
+    expect(settle).toContain('.is("deposit_paid_at", null)');
+    expect(settle).toContain('.is("deposit_refunded_at", null)');
     // Band qilish `payments` yozuvidan oldin bo'lsa — ikkinchi kirim yozilmaydi.
-    expect(record.indexOf('.is("deposit_paid_at", null)')).toBeLessThan(
-      record.indexOf('from("payments")'),
-    );
+    expect(settle.indexOf('.is("deposit_paid_at", null)')).toBeLessThan(settle.indexOf('from("payments")'));
   });
 
   test("daftarga yozib bo'lmasa, band qilingan holat orqaga qaytariladi", () => {
-    expect(record).toContain("if (ledgerError)");
-    const afterFailure = record.slice(record.indexOf("if (ledgerError)"));
+    expect(settle).toContain("if (ledgerError)");
+    const afterFailure = settle.slice(settle.indexOf("if (ledgerError)"));
     expect(afterFailure).toContain("deposit_paid_at: null");
+  });
+
+  test("pul yozuvi bitta joyda yoziladi — dashboard nusxa qilmaydi", () => {
+    expect(record).toContain("recordDepositPayment(");
+    expect(record).not.toContain('from("payments")');
   });
 
   test("qaytarish faqat «to'langan» holatni bosadi", () => {
