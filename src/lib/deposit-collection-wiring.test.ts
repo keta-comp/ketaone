@@ -12,6 +12,7 @@ const PUBLIC_FNS = "src/lib/public-booking.functions.ts";
 const APPT_FNS = "src/lib/appointments.functions.ts";
 const TG_APPTS = "src/lib/telegram-appointments.server.ts";
 const TG_REPORT = "src/lib/telegram-report.server.ts";
+const TG_SERVER = "src/lib/telegram.server.ts";
 
 function source(path: string): string {
   return readFileSync(path, "utf8");
@@ -169,6 +170,28 @@ describe("avans sozlamalarini saqlash", () => {
     const pageData = sliceBetween(fn, "export const getPublicBookingPage", "export const createPublicBooking");
     expect(pageData).not.toContain("depositCard");
     expect(pageData).toContain("depositEnabled: avans.enabled");
+  });
+});
+
+describe("Tasdiq tugmasi skrinshot fotosida ham ishlaydi", () => {
+  test("foto xabarda matn emas caption tahrirlanadi va ko'rinish xatosi yutiladi", () => {
+    const tg = source(TG_SERVER);
+    const headline = sliceBetween(tg, "export async function replaceMessageHeadline(", "/** Xabar ostidagi tugmalarni");
+    expect(headline).toContain("await editMessageText(token, chatId, messageId, text);");
+    expect(headline).toContain("await editMessageCaption(token, chatId, messageId, text);");
+    expect(headline).toContain('console.error("[telegram] replaceMessageHeadline failed"');
+    // Caption so'rovi Telegram'ning `editMessageCaption` metodiga boradi.
+    expect(tg).toContain('telegramCall(token, "editMessageCaption"');
+    expect(tg).toContain("caption: text,");
+    // Qabul kartochkasi endi shu yordamchi orqali yangilanadi: 400 xato egasiga
+    // «Hisobotni yaratishda xatolik» bo'lib chiqmasligi uchun.
+    const appt = source(TG_APPTS);
+    expect(appt).toContain("await replaceMessageHeadline(");
+    expect(appt).not.toContain("await editMessageText(");
+    // Baza yozuvi tahrirdan oldin: tugma ishlasa status almashgan bo'ladi.
+    const confirm = sliceBetween(appt, "await setStatus(link, id, status);", "tez qabul yaratish");
+    expect(confirm).toContain("await replaceMessageHeadline(");
+    expect(confirm).toContain("await removeInlineButtons(");
   });
 });
 

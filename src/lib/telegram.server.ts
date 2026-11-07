@@ -110,6 +110,46 @@ export async function editMessageText(
   });
 }
 
+/** Foto xabarlarda `editMessageText` ishlamaydi — Telegram 400 «there is no text in the
+ *  message to edit» deydi. Ular uchun tagdagi yozuv (caption) almashtiriladi. */
+export async function editMessageCaption(
+  token: string,
+  chatId: string | number,
+  messageId: string | number,
+  text: string,
+) {
+  return telegramCall(token, "editMessageCaption", {
+    chat_id: chatId,
+    message_id: Number(messageId),
+    caption: text,
+    parse_mode: "HTML",
+  });
+}
+
+/**
+ * Kartochkaning sarlavhasini yangilaydi — oddiy xabar bo'lsa matn, skrinshot
+ * foto bo'lsa caption. Xato yutiladi: baza yozuvi allaqachon bo'lgan, ko'rinish
+ * bo'lmasa egasi «amal bajarilmadi» deb qayta bosmasligi kerak.
+ */
+export async function replaceMessageHeadline(
+  token: string,
+  chatId: string | number,
+  messageId: string | number,
+  text: string,
+): Promise<void> {
+  try {
+    await editMessageText(token, chatId, messageId, text);
+    return;
+  } catch {
+    // Foto kartochka — caption'ga o'tamiz.
+  }
+  try {
+    await editMessageCaption(token, chatId, messageId, text);
+  } catch (error) {
+    console.error("[telegram] replaceMessageHeadline failed", error);
+  }
+}
+
 /** Xabar ostidagi tugmalarni o'chiradi (amallar bajarilgandan keyin qayta bosilmasligi uchun). */
 export async function removeInlineButtons(token: string, chatId: string | number, messageId: string | number) {
   try {

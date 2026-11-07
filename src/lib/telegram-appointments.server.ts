@@ -19,7 +19,7 @@ import {
 } from "./booking";
 import { depositFor } from "./deposit";
 import type { DbClient } from "./pg-rest.server";
-import { editMessageText, escapeHtml, removeInlineButtons } from "./telegram.server";
+import { escapeHtml, removeInlineButtons, replaceMessageHeadline } from "./telegram.server";
 import { resolveRange, zoneOffsetMinutes } from "./report-service.server";
 import { isMainMenuText, sendMenu, sendMessage, type TelegramLinkRow } from "./telegram-report.server";
 import { clearBotState, getBotState, setBotState, type BotBookingDraft } from "./telegram-bot-state.server";
@@ -421,7 +421,7 @@ export async function handleAppointmentCallback(input: {
   const status: AppointmentStatus = action === "confirm" ? "confirmed" : "cancelled";
   await setStatus(link, id, status);
   const headline = action === "confirm" ? "✅ <b>Qabul tasdiqlangan</b>" : "❌ <b>Qabul bekor qilindi</b>";
-  await editMessageText(
+  await replaceMessageHeadline(
     token,
     chatId,
     messageId,
