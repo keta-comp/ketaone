@@ -3798,6 +3798,14 @@ ALTER TABLE public.business_settings
   ADD COLUMN IF NOT EXISTS deposit_amount NUMERIC(14,2) NOT NULL DEFAULT 0
     CHECK (deposit_amount >= 0);
 
+-- ============ 2026-11-08: narx reestri — oy/yil muddati ============
+-- Fatura qaysi davr uchun to'langanini o'zida saqlaydi: activateInvoice va
+-- Super Admin'ning qo'lda faollashtirishi shu ustundan 30 kun yoki 365 kun
+-- beradi. Eski yozuvlar `month` deb o'qiladi.
+ALTER TABLE public.billing_invoices
+  ADD COLUMN IF NOT EXISTS period TEXT NOT NULL DEFAULT 'month'
+    CHECK (period IN ('month', 'year'));
+
 -- ============ epilogue ============
 -- Migratsiyalar yaratgan barcha ketma-ketliklarga huquq (default privileges
 -- faqat keyingi obyektlarga ta'sir qiladi). Jadval huquqlari har migratsiyada

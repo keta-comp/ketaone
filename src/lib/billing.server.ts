@@ -27,7 +27,11 @@ export async function activateInvoice(admin: Admin, invoiceId: string) {
     .eq("id", invoiceId);
   await admin
     .from("businesses")
-    .update({ plan: inv.plan, subscription_ends_at: extendSubscription(biz?.subscription_ends_at) })
+    .update({
+      plan: inv.plan,
+      // Muddat faturada yozilgan muddat bilan uzayadi: yillik to'lov 12 oy beradi.
+      subscription_ends_at: extendSubscription(biz?.subscription_ends_at, inv.period === "year" ? "year" : "month"),
+    })
     .eq("id", inv.business_id);
 }
 

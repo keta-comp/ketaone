@@ -309,6 +309,8 @@ export async function getOrganizationDetail(businessId: string) {
       createdAt: business.created_at,
       suspendedAt: business.suspended_at,
       suspendReason: business.suspend_reason,
+      subscriptionEndsAt: business.subscription_ends_at ?? null,
+      trialEndsAt: business.trial_ends_at ?? null,
     },
     owner: owner
       ? { id: owner.id, name: owner.full_name, email: owner.email, phone: owner.phone }

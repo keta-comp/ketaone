@@ -20,8 +20,18 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ErrorState, LoadingState, PageHeader } from "@/components/app/primitives";
 import { DataTable, Field, NoData, Panel, Pill, fmtDate, fmtMoney, fmtNumber } from "@/components/app/super-admin-ui";
-import { getOrganization, setOrganizationPlan, setOrganizationStatus } from "@/lib/super-admin.functions";
-import { PLAN_IDS } from "@/lib/billing";
+import { getOrganization, grantOrganizationSubscription, setOrganizationPlan, setOrganizationStatus } from "@/lib/super-admin.functions";
+import {
+  daysLeft,
+  limitsFor,
+  meterLabels,
+  PLAN_IDS,
+  priceFamilyOf,
+  priceOf,
+  PRICE_FAMILIES,
+  type PeriodKey,
+  type PlanKey,
+} from "@/lib/billing";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/friendly-error";
 
@@ -40,6 +50,8 @@ export const Route = createFileRoute("/_authenticated/super-admin/organizations/
 });
 
 const PLANS = PLAN_IDS;
+const SELLABLE_PLANS = ["start", "pro", "max"] as const;
+const SELLABLE_PERIODS: PeriodKey[] = ["month", "year"];
 
 function OrganizationDetailPage() {
   const { id } = Route.useParams();
@@ -47,6 +59,7 @@ function OrganizationDetailPage() {
   const load = useServerFn(getOrganization);
   const statusFn = useServerFn(setOrganizationStatus);
   const planFn = useServerFn(setOrganizationPlan);
+  const grantFn = useServerFn(grantOrganizationSubscription);
   const [confirmSuspend, setConfirmSuspend] = useState(false);
   const [reason, setReason] = useState("");
 
@@ -76,6 +89,15 @@ function OrganizationDetailPage() {
     mutationFn: (plan: (typeof PLANS)[number]) => planFn({ data: { id, plan } }),
     onSuccess: () => {
       toast.success(t("Plan o‘zgartirildi"));
+      invalidate();
+    },
+    onError: (e) => toast.error(friendlyError(e, t("Amal bajarilmadi"))),
+  });
+
+  const grant = useMutation({
+    mutationFn: (input: { plan: PlanKey; period: PeriodKey }) => grantFn({ data: { id, ...input } }),
+    onSuccess: () => {
+      toast.success(t("To‘lov yozildi va muddat uzaytirildi"));
       invalidate();
     },
     onError: (e) => toast.error(friendlyError(e, t("Amal bajarilmadi"))),
@@ -145,6 +167,15 @@ function OrganizationDetailPage() {
           </div>
         </Panel>
       </div>
+
+      <SubscriptionPanel
+        industry={data.industry}
+        plan={data.business.plan}
+        subscriptionEndsAt={data.business.subscriptionEndsAt}
+        trialEndsAt={data.business.trialEndsAt}
+        busy={grant.isPending}
+        onGrant={(period) => grant.mutate({ plan: data.business.plan as PlanKey, period })}
+      />
 
       <Tabs defaultValue="users">
         <TabsList className="flex-wrap">
@@ -266,5 +297,76 @@ function OrganizationDetailPage() {
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+/** Pilot sotuvi paneli: narx va limitlar reestrdan, muddat — tugmadan.
+ *  `setOrganizationPlan` muddatni uzaytirmaydi, shuning uchun qo'lda olingan
+ *  to'lovni yozadigan yagona joy shu yer. */
+function SubscriptionPanel({
+  industry,
+  plan,
+  subscriptionEndsAt,
+  trialEndsAt,
+  busy,
+  onGrant,
+}: {
+  industry: string | null;
+  plan: string;
+  subscriptionEndsAt: string | null;
+  trialEndsAt: string | null;
+  busy: boolean;
+  onGrant: (period: PeriodKey) => void;
+}) {
+  const family = priceFamilyOf(industry);
+  const sellable = (SELLABLE_PLANS as readonly string[]).includes(plan);
+  const active = plan as PlanKey;
+  const limits = sellable ? limitsFor(industry, active) : null;
+  const meters = meterLabels(industry);
+
+  return (
+    <Panel title={t("Tarif, narx va muddat")}>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Field label={t("Narx oilasi")} value={t(PRICE_FAMILIES[family].name)} />
+        <Field
+          label={t("Muddat tugaydi")}
+          value={
+            subscriptionEndsAt
+              ? `${fmtDate(subscriptionEndsAt)} · ${t("{n} kun qoldi", { n: daysLeft(subscriptionEndsAt) })}`
+              : "—"
+          }
+        />
+        <Field label={t("Bepul sinov")} value={trialEndsAt ? fmtDate(trialEndsAt) : "—"} />
+        <Field
+          label={t("Chegaralar")}
+          value={
+            limits
+              ? `${t(meters.staff)}: ${limits.staff ?? t("cheksiz")} · ${t(meters.records)}: ${limits.records ?? t("cheksiz")}`
+              : "—"
+          }
+        />
+      </div>
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        {SELLABLE_PERIODS.map((period) => (
+          <Button
+            key={period}
+            size="sm"
+            variant={period === "month" ? "default" : "outline"}
+            disabled={!sellable || busy}
+            onClick={() => onGrant(period)}
+          >
+            {period === "month" ? t("+1 oy") : t("+1 yil")} · {fmtMoney(priceOf(family, active, period), t("so‘m"))}
+          </Button>
+        ))}
+      </div>
+      {!sellable ? (
+        <p className="mt-2 text-sm text-muted-foreground">
+          {t("Avval yuqoridan sotiladigan tarifni tanlang — «free» tarifiga to‘lov yozib bo‘lmaydi.")}
+        </p>
+      ) : null}
+      <p className="mt-2 text-sm text-muted-foreground">
+        {t("Tugma to‘lovni qo‘lda olganimizni yozadi: fatura darhol «paid» holatida yaratiladi.")}
+      </p>
+    </Panel>
   );
 }

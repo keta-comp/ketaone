@@ -147,6 +147,91 @@ export const setOrganizationPlan = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** Pilot sotuvi uchun qo'lda faollashtirish: karta o'tkazmasi olingan biznesning
+ *  tarifi SHU yerda yoziladi, muddati tanlangan davrga uzayadi va to'langan
+ *  fatura yaratiladi — hisob-kitob narx reestridan, so'rovdan emas.
+ *
+ *  `setOrganizationPlan`dan farqi: plan o'zgarishi muddatni hech qachon
+ *  uzaytirmaydi, shuning uchun `VITE_BILLING_ENFORCED="true"` bo'lgan build'da
+ *  faqat shu funksiha mijozni haqiqiy «faol» holatga chiqara oladi. */
+export const grantOrganizationSubscription = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        id: z.string().uuid(),
+        plan: z.enum(["start", "pro", "max"]),
+        period: z.enum(["month", "year"]),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const actor = await requireSuperAdmin(context);
+    const { supabaseAdmin } = await import("@/lib/platform.server");
+    const { logAudit } = await import("./audit.server");
+    const { extendSubscription, priceFamilyOf, priceOf } = await import("./billing");
+
+    const { data: business, error: readError } = await supabaseAdmin
+      .from("businesses")
+      .select("name, plan, subscription_ends_at")
+      .eq("id", data.id)
+      .maybeSingle();
+    if (readError) throw new Error(readError.message);
+    if (!business) throw new Error("Organization topilmadi");
+
+    const { data: config } = await supabaseAdmin
+      .from("crm_configs")
+      .select("industry")
+      .eq("business_id", data.id)
+      .maybeSingle();
+    const family = priceFamilyOf(config?.industry as string | null | undefined);
+    const amount = priceOf(family, data.plan, data.period);
+    const endsAt = extendSubscription(business.subscription_ends_at as string | null, data.period);
+
+    const { error: subError } = await supabaseAdmin
+      .from("businesses")
+      .update({ plan: data.plan, subscription_ends_at: endsAt })
+      .eq("id", data.id);
+    if (subError) throw new Error(subError.message);
+
+    const { data: invoice, error: invoiceError } = await supabaseAdmin
+      .from("billing_invoices")
+      .insert({
+        business_id: data.id,
+        plan: data.plan,
+        amount,
+        period: data.period,
+        provider: "manual",
+        status: "paid",
+        perform_time: new Date().toISOString(),
+        created_by: context.userId,
+      })
+      .select("id, invoice_no")
+      .single();
+    if (invoiceError) throw new Error(invoiceError.message);
+
+    await logAudit({
+      actorUserId: context.userId,
+      actorEmail: actor.email,
+      actorKind: "super_admin",
+      action: "subscription_granted",
+      targetType: "organization",
+      targetId: data.id,
+      targetLabel: business?.name ?? null,
+      businessId: data.id,
+      metadata: {
+        plan: data.plan,
+        period: data.period,
+        amount,
+        family,
+        endsAt,
+        invoiceNo: invoice?.invoice_no ?? null,
+        from: business?.plan ?? null,
+      },
+    });
+    return { ok: true, amount, endsAt, invoiceNo: invoice?.invoice_no ?? null };
+  });
+
 export const listUsersFn = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) =>

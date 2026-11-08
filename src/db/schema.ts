@@ -1463,6 +1463,7 @@ export const billingInvoices = pgTable("billing_invoices", {
 	plan: text().notNull(),
 	amount: numeric({ precision: 14, scale:  2 }).notNull(),
 	provider: text().notNull(),
+	period: text().default('month').notNull(),
 	status: text().default('pending').notNull(),
 	providerTxnId: text("provider_txn_id"),
 	providerState: integer("provider_state"),
@@ -1492,6 +1493,7 @@ export const billingInvoices = pgTable("billing_invoices", {
 	pgPolicy("billing_invoices tenant read", { as: "permissive", for: "select", to: ["app_user"] }),
 	check("billing_invoices_amount_check", sql`amount >= (0)::numeric`),
 	check("billing_invoices_status_check", sql`status = ANY (ARRAY['pending'::text, 'paid'::text, 'cancelled'::text, 'refunded'::text])`),
+	check("billing_invoices_period_check", sql`period = ANY (ARRAY['month'::text, 'year'::text])`),
 ]);
 
 export const notificationReads = pgTable("notification_reads", {
