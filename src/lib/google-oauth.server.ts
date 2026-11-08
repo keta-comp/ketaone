@@ -24,7 +24,9 @@ import {
   encryptSecret,
   machinePassword,
   normalizeEmail,
+  openStoredPassword,
   safeNext,
+  sealStoredPassword,
 } from "./external-login.server";
 
 const AUTHORIZE_URL = "https://accounts.google.com/o/oauth2/v2/auth";
@@ -253,10 +255,10 @@ export async function completeGoogleSignIn(
     return { ok: false, notice: "failed" };
   }
   if (stored) {
-    const password = decryptSecret(secrets.linkKey, stored.secret);
-    if (!password) return { ok: false, notice: "failed" };
+    const current = openStoredPassword(secrets.linkKey, stored.secret);
+    if (!current) return { ok: false, notice: "failed" };
     try {
-      const session = await resolveSessionByPassword({ email: stored.email, password });
+      const session = await resolveSessionByPassword({ email: stored.email, password: current.password });
       void touchLastLogin(identity.sub);
       return { ok: true, userId: session.userId, cookie: session.cookie };
     } catch {
@@ -284,7 +286,7 @@ export async function completeGoogleSignIn(
   try {
     await ownerSql()`
       insert into public.google_identities (google_sub, user_id, email, auth_secret)
-      values (${identity.sub}, ${created.userId}, ${identity.email}, ${encryptSecret(secrets.linkKey, password)})
+      values (${identity.sub}, ${created.userId}, ${identity.email}, ${sealStoredPassword(secrets.linkKey, password, "machine")})
     `;
   } catch {
     // Ikkinchi urinish bir vaqtda hisob ochgan bo'lishi mumkin — qatorni qayta o'qiymiz.

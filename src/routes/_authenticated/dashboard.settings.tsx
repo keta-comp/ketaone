@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 
 import { BookingLinkCard } from "@/components/app/booking-link-card";
+import { AccountPasswordCard } from "@/components/app/AccountPasswordCard";
 import { ErrorState, LoadingState, PageHeader } from "@/components/app/primitives";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -73,6 +74,8 @@ function SettingsPage() {
   return (
     <>
       <PageHeader title={t("Sozlamalar")} description={t("Biznes bilimlari, brend va bron havolasi sozlamalari.")} />
+
+      <AccountPasswordCard />
 
       <PresetCard isAdmin={settings.data.isAdmin} />
 

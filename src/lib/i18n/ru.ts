@@ -1977,6 +1977,15 @@ const table: Record<string, string> = {
   "Xizmatda «Depozit» qoidasi bo'lmasa mijoz shu summani so'raydi. 0 bo'lsa faqat xizmat qoidasi ishlaydi.":
     "Если у услуги нет правила «Депозит», клиенту предлагается эта сумма. При 0 работает только правило услуги.",
 
+
+  "Hisob paroli": "Пароль аккаунта",
+  "Parol o‘rnatish": "Задать пароль",
+  "Parol o'rnatilmadi": "Пароль не установлен",
+  "Parol o'rnatildi. Endi email va parol bilan Telegram botiga kira olasiz.": "Пароль установлен. Теперь можно войти в Telegram-бота по email и паролю.",
+  "Parol o'rnatildi, lekin biror kirish ma’lumoti yangilanmadi — Telegram orqali qayta kirib bo'lmasa keta.comp.dev@gmail.com manziliga yozing.": "Пароль установлен, но одна запись о входе не обновилась — если не сможете войти через Telegram, напишите на keta.comp.dev@gmail.com.",
+  "Hisobingiz Telegram yoki Google orqali ochilgan — unda siz biladigan parol yo‘q. Parolni bir marotaba o‘rnatsangiz, email va parol bilan ham kira olasiz.": "Ваш аккаунт создан через Telegram или Google — пароля, который вы знали бы, у него нет. Один раз задайте свой пароль, и сможете входить также по email и паролю.",
+  "Telegram botida «🔑 Email va parol bilan kirish» tugmasi aynan shu parolni so‘raydi.": "Кнопка «🔑 Вход по email и паролю» в Telegram-боте спрашивает именно этот пароль.",
+
 };
 
 export default table;

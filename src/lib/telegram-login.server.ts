@@ -21,7 +21,14 @@ import { createHash, createHmac, hkdfSync, randomBytes, timingSafeEqual } from "
 
 import { ownerSql } from "./db";
 import { getMe } from "./telegram.server";
-import { decryptSecret, encryptSecret, machinePassword, normalizeEmail } from "./external-login.server";
+import {
+  decryptSecret,
+  encryptSecret,
+  machinePassword,
+  normalizeEmail,
+  openStoredPassword,
+  sealStoredPassword,
+} from "./external-login.server";
 
 const PENDING_COOKIE = "keta_telegram_pending";
 const PENDING_MAX_AGE = 10 * 60;
@@ -362,10 +369,10 @@ export async function completeTelegramSignIn(
   }
   if (!stored) return { status: "needs_email" };
 
-  const password = decryptSecret(secrets.linkKey, stored.secret);
-  if (!password) return { status: "failed", notice: "failed", reason: "secret" };
+  const current = openStoredPassword(secrets.linkKey, stored.secret);
+  if (!current) return { status: "failed", notice: "failed", reason: "secret" };
   try {
-    const session = await resolveSessionByPassword({ email: stored.email, password });
+    const session = await resolveSessionByPassword({ email: stored.email, password: current.password });
     void touchLastLogin(identity.telegramId);
     return { status: "signed_in", userId: session.userId, cookie: session.cookie };
   } catch {
@@ -419,7 +426,7 @@ export async function finishTelegramSignUp(
         (telegram_id, user_id, email, auth_secret, telegram_username)
       values
         (${pending.telegramId}, ${created.userId}, ${normalized},
-         ${encryptSecret(secrets.linkKey, password)}, ${pending.username})
+         ${sealStoredPassword(secrets.linkKey, password, "machine")}, ${pending.username})
     `;
   } catch {
     // Ikkinchi urinish bir vaqtda hisob ochgan bo'lishi mumkin — qatorni qayta o'qiymiz.

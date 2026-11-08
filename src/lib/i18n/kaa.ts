@@ -1977,6 +1977,15 @@ const table: Record<string, string> = {
   "Xizmatda «Depozit» qoidasi bo'lmasa mijoz shu summani so'raydi. 0 bo'lsa faqat xizmat qoidasi ishlaydi.":
     "Xızmette «Depozit» qag'ıdası bolmasa, mıyzer usı somanı tólewi kerek. 0 bolğanda tek ğana xızmet qag'ıdası isleydi.",
 
+
+  "Hisob paroli": "Akkaunt paroli",
+  "Parol o‘rnatish": "Parol qoyıw",
+  "Parol o'rnatilmadi": "Parol qoyılmadı",
+  "Parol o'rnatildi. Endi email va parol bilan Telegram botiga kira olasiz.": "Parol qoyıldı. Endi email hám parol arqalı Telegram-botqa kire alasız.",
+  "Parol o'rnatildi, lekin biror kirish ma’lumoti yangilanmadi — Telegram orqali qayta kirib bo'lmasa keta.comp.dev@gmail.com manziliga yozing.": "Parol qoyıldı, biraq kirgiz maǵlıwmatınıń biri jańalanbadı — Telegram arqalı qaytadan kire almasańız, keta.comp.dev@gmail.com mánziline jazıń.",
+  "Hisobingiz Telegram yoki Google orqali ochilgan — unda siz biladigan parol yo‘q. Parolni bir marotaba o‘rnatsangiz, email va parol bilan ham kira olasiz.": "Akkauntıńız Telegram yamasa Google arqalı ashılǵan — siz biler parol onda joq. Paroldı bir márte ózińiz qoyıń, email hám parol arqalı da kire alasız.",
+  "Telegram botida «🔑 Email va parol bilan kirish» tugmasi aynan shu parolni so‘raydi.": "Telegram-bottaǵı «🔑 Email hám parol arqalı kiriw» túymesi nanıq usı paroldi soraydı.",
+
 };
 
 export default table;

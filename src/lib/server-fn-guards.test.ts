@@ -31,6 +31,10 @@ const PUBLIC_WRITE_FNS = new Set([
   // O'z profiliga bog'langan amallar: biznes emas, foydalanuvchi qatori.
   "telegram-link.functions.ts:getTelegramLinkRequest",
   "notifications.functions.ts:markAnnouncementRead",
+  // Hisob paroli qadami: so'rovda identifikator yo'q — funksiya faqat sessiya
+  // egasining `context.userId`i bilan ishlaydi va o'z ijtimoiy yozuvlarini
+  // yangilaydi (biznes emas, odamning o'z qatori).
+  "account-password.functions.ts:setAccountPassword",
   // Ochiq sahifa: tashqi mijozning qabul yozuvi (token + rate limit bilan).
   "public-booking.functions.ts:createPublicBooking",
   // Ochiq sahifa: avans skrinshoti. Sessiya yo'q, lekin bron yaratilganda
