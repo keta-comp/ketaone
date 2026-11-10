@@ -1,16 +1,20 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 
 import { bindServerLangReader, type Lang } from "./i18n";
+import { LEGAL_KINDS, LEGAL_PATHS } from "./legal";
 
 const store = new AsyncLocalStorage<{ lang: Lang }>();
 
 bindServerLangReader(() => store.getStore()?.lang ?? null);
 
 /**
- * Google qoraqalpoqcha ko'rsin deb: ommaviy sahifalarning (`/` va `/b/<slug>`)
- * server HTML'i `kaa` bilan quriladi, kabinet esa avvalgidek o'zbekcha qoladi.
+ * Google qoraqalpoqcha ko'rsin deb: ommaviy sahifalarning (`/`, `/b/<slug>` va
+ * huquqiy hujjatlar) server HTML'i `kaa` bilan quriladi, kabinet esa avvalgidek
+ * o'zbekcha qoladi.
  */
-const PUBLIC_KAA_PATHS = /^\/(?:b\/[^/]+)?$/;
+const PUBLIC_KAA_PATHS = new RegExp(
+  `^\\/(?:b\\/[^/]+|${LEGAL_KINDS.map((kind) => LEGAL_PATHS[kind].slice(1)).join("|")})?$`,
+);
 
 const KNOWN_LANGS: Lang[] = ["uz", "kaa", "ru", "en"];
 

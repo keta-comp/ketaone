@@ -12,6 +12,7 @@ import { recordFailedLogin, recordLogin, recordRegistration } from "@/lib/sessio
 import { t, useLang, type Lang } from "@/lib/i18n";
 import { LanguageSwitcher } from "@/components/app/LanguageSwitcher";
 import { friendlyError } from "@/lib/friendly-error";
+import { LEGAL_LABELS, LEGAL_PATHS } from "@/lib/legal";
 import { seoTags } from "@/lib/seo";
 import {
   parseTgAuthResult,
@@ -387,6 +388,18 @@ function TelegramEmailStep({ notice }: { notice?: string | undefined }) {
               required
             />
           </div>
+          <p className="text-xs leading-5 text-muted-foreground">
+            {t("Ro‘yxatdan o‘tish orqali quyidagi hujjatlar shartlarini qabul qilasiz:")}{" "}
+            <a href={LEGAL_PATHS.terms} className="underline underline-offset-2 hover:text-foreground">
+              {t(LEGAL_LABELS.terms)}
+            </a>
+            ,{" "}
+            <a href={LEGAL_PATHS.privacy} className="underline underline-offset-2 hover:text-foreground">
+              {t(LEGAL_LABELS.privacy)}
+            </a>
+            .{" "}
+            {t("Shu bilan siz KetaOne’ga shaxsiy ma’lumotlaringizni ushbu siyosatlarga muvofiq qayta ishlashga ruxsat berasiz.")}
+          </p>
           <Button type="submit" className="w-full">
             {t("Hisobni ochish")}
           </Button>
@@ -679,6 +692,20 @@ function AuthPage() {
           {mode === "recover" && !resetToken && (
             <p className="text-sm text-destructive">
               {t("Tiklash havolasi topilmadi. Email orqali tiklash sozlanmagan — administrator bilan bog‘laning.")}
+            </p>
+          )}
+          {mode === "register" && (
+            <p className="text-xs leading-5 text-muted-foreground">
+              {t("Ro‘yxatdan o‘tish orqali quyidagi hujjatlar shartlarini qabul qilasiz:")}{" "}
+              <a href={LEGAL_PATHS.terms} className="underline underline-offset-2 hover:text-foreground">
+                {t(LEGAL_LABELS.terms)}
+              </a>
+              ,{" "}
+              <a href={LEGAL_PATHS.privacy} className="underline underline-offset-2 hover:text-foreground">
+                {t(LEGAL_LABELS.privacy)}
+              </a>
+              .{" "}
+              {t("Shu bilan siz KetaOne’ga shaxsiy ma’lumotlaringizni ushbu siyosatlarga muvofiq qayta ishlashga ruxsat berasiz.")}
             </p>
           )}
           <Button type="submit" className="w-full" disabled={busy}>

@@ -51,6 +51,7 @@ import { t } from "@/lib/i18n";
 import { BRAND_DESCRIPTION, BRAND_TITLE, landingJsonLd, seoTags } from "@/lib/seo";
 import { LanguageSwitcher } from "@/components/app/LanguageSwitcher";
 import { INDUSTRIES } from "@/lib/presets";
+import { LEGAL_KINDS, LEGAL_LABELS, LEGAL_PATHS } from "@/lib/legal";
 import { CountUp, Reveal } from "@/components/landing/reveal";
 import { DashboardPreview } from "@/components/landing/dashboard-preview";
 import { FeedbackPanel } from "@/components/landing/feedback-panel";
@@ -435,7 +436,17 @@ function Landing() {
               </ul>
             </div>
           </div>
-          <div className="mt-10 flex flex-col gap-2 border-t border-border pt-6 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+          <nav
+            className="mt-8 flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted-foreground"
+            aria-label={t("Huquqiy sahifalar")}
+          >
+            {LEGAL_KINDS.map((kind) => (
+              <a key={kind} href={LEGAL_PATHS[kind]} className="hover:text-foreground">
+                {t(LEGAL_LABELS[kind])}
+              </a>
+            ))}
+          </nav>
+          <div className="mt-6 flex flex-col gap-2 border-t border-border pt-6 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
             <p>{t("© 2026 KetaOne — keta.one. Barcha huquqlar himoyalangan.")}</p>
             <p>
               {t("KetaOne —")}{" "}

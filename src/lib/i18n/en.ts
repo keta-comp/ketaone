@@ -2018,6 +2018,20 @@ const table: Record<string, string> = {
   "Oylik tashrif": "Visits per month",
   "Faol xodim": "Active staff",
   "Oylik loyiha": "Projects per month",
+  "Maxfiylik siyosati": "Privacy policy",
+  "Foydalanish shartlari": "Terms of use",
+  "Cookie siyosati": "Cookie policy",
+  "Amaldagi sana": "Effective date",
+  "Huquqiy ma'lumot": "Legal",
+  "Huquqiy sahifalar": "Legal pages",
+  "Boshqa huquqiy sahifalar": "Other legal pages",
+  "Savollar bo‘yicha:": "Questions:",
+  "Ro‘yxatdan o‘tish orqali quyidagi hujjatlar shartlarini qabul qilasiz:":
+    "By registering you accept the terms of these documents:",
+  "Shu bilan siz KetaOne’ga shaxsiy ma’lumotlaringizni ushbu siyosatlarga muvofiq qayta ishlashga ruxsat berasiz.":
+    "This also means you allow KetaOne to process your personal data in line with these policies.",
+  "Yozilish orqali ko‘rsatilgan ma’lumotlaringizni ushbu biznesga qabulga yozilish uchun berishga rozilik berasiz.":
+    "By booking you agree to share the details above with this business so it can schedule your appointment.",
 
 };
 

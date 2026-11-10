@@ -24,6 +24,7 @@ import {
   type PublicBookingStatus,
 } from "@/lib/public-booking.functions";
 import { intlLocale, t } from "@/lib/i18n";
+import { LEGAL_LABELS, LEGAL_PATHS } from "@/lib/legal";
 import { canonicalPhone } from "@/lib/phone";
 import { serviceTermsForPreset } from "@/lib/presets";
 import { formatMoney } from "@/lib/types";
@@ -450,6 +451,16 @@ function PublicBookingPage() {
             <Button type="submit" size="lg" disabled={bookMutation.isPending || !slot || !activeService}>
               {bookMutation.isPending ? t("Yuborilmoqda…") : t("Yozilish")}
             </Button>
+            <p className="text-center text-[11px] leading-5 text-muted-foreground">
+              {t("Yozilish orqali ko‘rsatilgan ma’lumotlaringizni ushbu biznesga qabulga yozilish uchun berishga rozilik berasiz.")}{" "}
+              <a href={LEGAL_PATHS.privacy} className="underline underline-offset-2 hover:text-foreground">
+                {t(LEGAL_LABELS.privacy)}
+              </a>
+              ,{" "}
+              <a href={LEGAL_PATHS.cookies} className="underline underline-offset-2 hover:text-foreground">
+                {t(LEGAL_LABELS.cookies)}
+              </a>
+            </p>
             <p className="text-center text-xs text-muted-foreground">
               {activeService
                 ? `${activeService.name} · ${activeService.duration_minutes} ${t("min")} · ${formatMoney(Number(activeService.price))}`

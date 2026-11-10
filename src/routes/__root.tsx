@@ -16,6 +16,8 @@ import { Toaster } from "@/components/ui/sonner";
 import { Button } from "@/components/ui/button";
 import { LanguageProvider } from "@/lib/i18n";
 import { getLang, t } from "@/lib/i18n";
+import { AnalyticsScripts } from "@/components/app/analytics";
+import { verificationMeta } from "@/lib/analytics";
 import {
   BRAND_DESCRIPTION,
   BRAND_TITLE,
@@ -100,6 +102,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: "og:image:alt", content: OG_IMAGE_ALT },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:image", content: OG_IMAGE_URL },
+      // Bo'sh muhitda massiv band bo'lmaydi — Google tasdiq kaliti sozlangandagina chiqadi.
+      ...verificationMeta(),
     ],
     links: [
       {
@@ -127,6 +131,7 @@ function RootShell({ children }: { children: ReactNode }) {
     <html lang={getLang()}>
       <head>
         <HeadContent />
+        <AnalyticsScripts />
       </head>
       <body>
         {children}

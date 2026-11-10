@@ -2018,6 +2018,20 @@ const table: Record<string, string> = {
   "Oylik tashrif": "Ayına keliwler",
   "Faol xodim": "Faol xızmetkerler",
   "Oylik loyiha": "Ayına joybarlar",
+  "Maxfiylik siyosati": "Jeke málimlemelerdiń qúpiyalıǵı",
+  "Foydalanish shartlari": "Paydalanıw shártleri",
+  "Cookie siyosati": "Cookie siyosatı",
+  "Amaldagi sana": "Kuymi sana",
+  "Huquqiy ma'lumot": "Nızamlıq maǵlıwmat",
+  "Huquqiy sahifalar": "Nızamlıq betler",
+  "Boshqa huquqiy sahifalar": "Basqa nızamlıq betler",
+  "Savollar bo‘yicha:": "Sorawlar boyınsha:",
+  "Ro‘yxatdan o‘tish orqali quyidagi hujjatlar shartlarini qabul qilasiz:":
+    "Esap ashıw arqalı tómendegi hújjetler shártlerin qabıl etesiz:",
+  "Shu bilan siz KetaOne’ga shaxsiy ma’lumotlaringizni ushbu siyosatlarga muvofiq qayta ishlashga ruxsat berasiz.":
+    "Bul arqalı siz jeke málimlemelerińizdi bul siyosatlarǵa sáykes qayta islew ushın KetaOne ǵa ruxsat berasız.",
+  "Yozilish orqali ko‘rsatilgan ma’lumotlaringizni ushbu biznesga qabulga yozilish uchun berishga rozilik berasiz.":
+    "Jazılıw arqalı kórsetilgen málimlemelerińizdi bul bizneske qabılǵa jazılıw ushın beriwge ruxsat beresiz.",
 
 };
 
