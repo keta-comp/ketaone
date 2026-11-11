@@ -2033,6 +2033,116 @@ const table: Record<string, string> = {
   "Yozilish orqali ko‘rsatilgan ma’lumotlaringizni ushbu biznesga qabulga yozilish uchun berishga rozilik berasiz.":
     "By booking you agree to share the details above with this business so it can schedule your appointment.",
 
+  "Fayl o‘qilmadi": "Could not read the file",
+  "Xato": "Error",
+  "Mavjud o‘quvchi": "Existing student",
+  "Faylda takror": "Repeated in file",
+  "{created} ta o‘quvchi qo‘shildi, {assigned} tasi guruhga biriktirildi":
+    "{created} students added, {assigned} assigned to a group",
+  "Import qilib bo‘lmadi": "Import failed",
+  "Fayl 2 MB dan katta — o‘quvchilarni bir nechta faylga bo‘lib yuklang.":
+    "The file is larger than 2 MB — split the students into several files.",
+  "O‘quvchilarni import qilish": "Import students",
+  "Excel yoki CSV fayldan ro‘yxatni yuklang — avval ko‘rib chiqasiz, keyin tasdiqlaysiz.":
+    "Upload the list from an Excel or CSV file — you review it first, then confirm.",
+  "Yangi o‘quvchi": "New students",
+  "Mavjud edi": "Already existed",
+  "O‘tmadi": "Failed",
+  "E'tibor talab qiladigan qatorlar": "Rows that need attention",
+  "Qator": "Row",
+  "Boshqa fayl": "Another file",
+  "Fayl tanlash": "Choose file",
+  "Namuna fayl": "Sample file",
+  "Fayl o‘qilmoqda…": "Reading the file…",
+  "Bunday guruh yo‘q": "No such group",
+  "Yana {count} qator bor — hammasi import qilinadi.":
+    "{count} more rows — all of them will be imported.",
+  "Guruh ko‘rsatilmagan qatorlar qaysi guruhga tushsin?":
+    "Which group should rows without a group go to?",
+  "Biriktirilmasin": "Do not assign",
+  "joy": "seats",
+  "Bir xil raqamli o‘quvchini ham yangi yozuv qilish":
+    "Create a new record even for a student with the same number",
+  "O‘chirilgan bo‘lsa, mavjud o‘quvchi o‘zgartirilmaydi — faqat guruhga bog‘lanadi.":
+    "When off, an existing student is not changed — they are only linked to the group.",
+  "Import qilinmoqda…": "Importing…",
+  "Import qilish ({count})": "Import ({count})",
+  "Guruhlar — KetaOne": "Groups — KetaOne",
+  "Kurs, o‘qituvchi, sig‘im va oylik narx — bitta guruhda.":
+    "Course, teacher, capacity and monthly price — in one group.",
+  "Guruh saqlandi": "Group saved",
+  "Guruh nomi va kursni tanlang.": "Enter a group name and choose a course.",
+  "{many} shu guruhga birinadi — davomat va oylik guruh bo‘yicha yuritiladi.":
+    "{many} are assigned to this group — attendance and monthly fees are tracked per group.",
+  "Yangi guruh": "New group",
+  "Kurs bo‘yicha filtr": "Filter by course",
+  "Barchasi kurslar": "All courses",
+  "Oylik davri": "Fee period",
+  "Guruh, kurs yoki o‘qituvchi…": "Group, course or teacher…",
+  "Yig‘ilgan oylik": "Fees collected",
+  "Ustozlarga": "To teachers",
+  "Sof daromad": "Net revenue",
+  "{period} — to‘langan oylikdan hisoblanadi. Sof daromad: yig‘ilgan oylik minus ustoz ulushi (ijara va reklama kirmaydi).":
+    "{period} — calculated from paid fees. Net revenue: collected fees minus the teacher share (rent and advertising are not included).",
+  "Hozircha guruhlar yo‘q": "No groups yet",
+  "Avval kurs yarating, keyin guruhni oching — o‘quvchilar shu guruhga birinadi.":
+    "Create a course first, then open a group — students are assigned to that group.",
+  "Masalan: A2 — 1-guruh": "For example: A2 — group 1",
+  "Kursni tanlang": "Choose a course",
+  "Belgilanmagan": "Not set",
+  "Oylik narx": "Monthly price",
+  "Bo‘sh qolsa kurs narxi ishlatiladi.": "If left empty, the course price is used.",
+  "Sig‘im (0 = cheksiz)": "Capacity (0 = unlimited)",
+  "Dars kunlari": "Lesson days",
+  "Guruh ochish": "Create group",
+  "O‘rin": "Seats",
+  "Kunlar": "Days",
+  "Reja": "Planned",
+  "Ustozga ({percent}%)": "To teacher ({percent}%)",
+  "Guruh to‘lgan": "Group is full",
+  "A‘zolar ({count})": "Members ({count})",
+  "Ustoz ulushi saqlandi": "Teacher share saved",
+  "Ustoz foizi": "Teacher percent",
+  "Bu kurs uchun foiz Xodimlar bo‘limida belgilangan — o‘sha yerdan o‘zgartiring.":
+    "The percent for this course is set in the Staff section — change it there.",
+  "Foiz (0–100)": "Percent (0–100)",
+  "{period}: {count} ta oylik hisoblandi ({amount}).":
+    "{period}: {count} monthly fees calculated ({amount}).",
+  "{period}: yangi oylik yo‘q — {skipped} ta allaqachon hisoblangan.":
+    "{period}: no new fees — {skipped} were already calculated.",
+  "Hisoblab bo‘lmadi": "Could not calculate",
+  "Oylikni hisoblash": "Calculate fees",
+  "Barcha guruhlar oyligi": "Fees for all groups",
+  "O‘quvchi qo‘shildi": "Student added",
+  "Qo‘shib bo‘lmadi": "Could not add",
+  "Guruhdan olib tashlandi": "Removed from the group",
+  "A‘zolar": "Members",
+  "O‘quvchini qidirib qo‘shish": "Search and add a student",
+  "Ism yoki telefon…": "Name or phone…",
+  "O‘quvchi topilmadi": "No student found",
+  "Bu guruhda hozircha o‘quvchi yo‘q — yuqoridagi qidiruvdan qo‘shing.":
+    "This group has no students yet — add them using the search above.",
+  "{period} uchun jami qoldiq: {amount}": "Total balance for {period}: {amount}",
+  "Import": "Import",
+  "{many} yuklanmoqda…": "Loading {many}…",
+  "{many} topilmadi": "No {many} found",
+  "Filtrni o‘zgartiring yoki yangi {term} qo‘shing.": "Change the filter or add a new {term}.",
+  "Ism bo‘sh": "Name is empty",
+  "Telefon raqami noto‘g‘ri": "Phone number is invalid",
+  "Email noto‘g‘ri": "Email is invalid",
+  "Tug‘ilgan sana noto‘g‘ri": "Birth date is invalid",
+  "Oylik narx noto‘g‘ri": "Monthly price is invalid",
+  "Fayl bo‘sh": "The file is empty",
+  "Sarlavhada «Ism» ustuni topilmadi — namunadagi ko‘rinishdan foydalaning.":
+    "No «Name» column found in the header — use the format from the sample file.",
+  "Fayl o‘qilmadi — .xlsx, .xls yoki .csv yuklang.":
+    "Could not read the file — upload .xlsx, .xls or .csv.",
+  "Faylda varaqlar topilmadi.": "No sheets found in the file.",
+  "Yozuv yaratilmadi": "Record was not created",
+  "Guruh topilmadi — ro‘yxatdan qayta tanlang.": "Group not found — choose again from the list.",
+  "Guruh topilmadi: {group}": "Group not found: {group}",
+  "“{group}” guruhida joy qolmadi": "No seats left in “{group}”",
+  "Guruhga biriktirilmadi: {reason}": "Not assigned to the group: {reason}",
 };
 
 export default table;

@@ -2,10 +2,11 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { Pencil, Plus } from "lucide-react";
+import { Pencil, Plus, Upload } from "lucide-react";
 
 import { EmptyState, ErrorState, LoadingState, PageHeader, StatusBadge } from "@/components/app/primitives";
 import { CustomerDialog, usePickers } from "@/components/app/crm-dialogs";
+import { StudentImportDialog } from "@/components/app/StudentImportDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -19,6 +20,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useSectionVisibility } from "@/lib/section-visibility";
 import { crmLabel, CUSTOMER_SOURCES, CUSTOMER_STATUSES } from "@/lib/crm-core";
 import { listCrmCustomers } from "@/lib/customers.functions";
+import { isEducationPreset } from "@/lib/presets";
 import { useSectionTitle, useTerminology } from "@/lib/terminology";
 import { formatMoney } from "@/lib/types";
 import { t } from "@/lib/i18n";
@@ -50,10 +52,13 @@ function CustomersPage() {
   const [sort, setSort] = useState<"recent" | "name" | "spent">("recent");
   const [editing, setEditing] = useState<CustomerRow | null>(null);
   const [open, setOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
 
   const { isHidden } = useSectionVisibility();
-  const { term } = useTerminology();
+  const { term, presetId } = useTerminology();
   const person = term("customers");
+  // Fayldan import faqat o'quv markazida: boshqa sohalarning mijoz bazasi o'zgarmaydi.
+  const canImport = isEducationPreset(presetId);
   const query = useQuery({
     queryKey: ["crm-customers", search, status, source, memberId, sort],
     queryFn: () => fetchCustomers({ data: { search, status, source, memberId, sort } }),
@@ -70,16 +75,28 @@ function CustomersPage() {
         title={person.many}
         description={t("Qidiruv, filtr va saralash bilan bazani boshqaring.")}
         actions={
-          <Button
-            size="sm"
-            className="gap-1"
-            onClick={() => {
-              setEditing(null);
-              setOpen(true);
-            }}
-          >
-            <Plus className="size-4" /> {t("Yangi")}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {canImport ? (
+              <Button
+                size="sm"
+                variant="outline"
+                className="gap-1"
+                onClick={() => setImportOpen(true)}
+              >
+                <Upload className="size-4" /> {t("Import")}
+              </Button>
+            ) : null}
+            <Button
+              size="sm"
+              className="gap-1"
+              onClick={() => {
+                setEditing(null);
+                setOpen(true);
+              }}
+            >
+              <Plus className="size-4" /> {t("Yangi")}
+            </Button>
+          </div>
         }
       />
 
@@ -314,6 +331,10 @@ function CustomersPage() {
         }
         suggestNextSteps
       />
+
+      {canImport ? (
+        <StudentImportDialog open={importOpen} onOpenChange={setImportOpen} />
+      ) : null}
     </>
   );
 }

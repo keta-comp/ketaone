@@ -259,6 +259,69 @@ export const savePayrollRule = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/**
+ * Guruh kartasidagi «ustoz foizi» — xodimning komissiya foizini o'zgartiradi.
+ * Qolgan maosh maydonlari (stavka, soat, o'quvchi) saqlanadi: bu yerda faqat
+ * oylikdan tegadigan ulush boshqariladi.
+ */
+export const setTeacherPercent = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        employeeId: z.string().uuid(),
+        percent: z.number().min(0).max(100),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const businessId = await requirePayrollAdmin(context.supabase);
+    const { data: employee, error: employeeError } = await context.supabase
+      .from("employees")
+      .select("id, full_name")
+      .eq("id", data.employeeId)
+      .eq("business_id", businessId)
+      .maybeSingle();
+    if (employeeError) throw new Error(employeeError.message);
+    if (!employee) throw new Error("Xodim topilmadi.");
+
+    const { data: existing, error: ruleError } = await context.supabase
+      .from("payroll_rules")
+      .select("id")
+      .eq("business_id", businessId)
+      .eq("employee_id", data.employeeId)
+      .maybeSingle();
+    if (ruleError) throw new Error(ruleError.message);
+
+    if (existing) {
+      const { error } = await context.supabase
+        .from("payroll_rules")
+        .update({ commission_percent: data.percent })
+        .eq("id", existing.id)
+        .eq("business_id", businessId);
+      if (error) throw new Error(error.message);
+    } else {
+      const { error } = await context.supabase.from("payroll_rules").insert({
+        business_id: businessId,
+        employee_id: data.employeeId,
+        base_salary: 0,
+        commission_percent: data.percent,
+        hourly_rate: 0,
+        per_student_rate: 0,
+      });
+      if (error) throw new Error(error.message);
+    }
+
+    await logActivity(context.supabase, {
+      entityType: "payroll_rule",
+      entityId: existing?.id ?? data.employeeId,
+      action: "teacher_percent_updated",
+      detail: `${employee.full_name}: oylikdan ustoz ulushi ${data.percent}%`,
+      actorUserId: context.userId,
+    });
+    return { ok: true as const, percent: data.percent };
+  });
+
 /* ----------------------------- payroll statements ------------------------- */
 
 const STATEMENT_SELECT = "*, employees(id, full_name)";

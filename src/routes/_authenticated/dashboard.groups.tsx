@@ -10,7 +10,7 @@ import { Fragment, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, Navigate, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { Plus, Users, Wallet, X } from "lucide-react";
+import { Percent, Plus, Users, Wallet, X } from "lucide-react";
 import { toast } from "sonner";
 import { z } from "zod";
 
@@ -26,6 +26,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { listEmployees } from "@/lib/employees.functions";
+import { getTeam } from "@/lib/members.functions";
+import { setTeacherPercent } from "@/lib/payroll.functions";
+import { can } from "@/lib/roles";
 import { listServices } from "@/lib/appointments.functions";
 import { listCrmCustomers } from "@/lib/customers.functions";
 import {
@@ -138,6 +141,7 @@ function GroupsPage() {
   const fetchGroups = useServerFn(listStudyGroups);
   const fetchCourses = useServerFn(listServices);
   const fetchTeachers = useServerFn(listEmployees);
+  const fetchTeam = useServerFn(getTeam);
   const save = useServerFn(saveStudyGroup);
 
   const [form, setForm] = useState(EMPTY_FORM);
@@ -146,6 +150,7 @@ function GroupsPage() {
   const [courseFilter, setCourseFilter] = useState(ANY_COURSE);
   const [search, setSearch] = useState("");
   const [membersFor, setMembersFor] = useState<string | null>(prefill.group ?? null);
+  const [period, setPeriod] = useState(monthKey());
 
   useSectionTitle(t("Guruhlar"));
   const { loading, offers } = useSectionVisibility();
@@ -153,8 +158,8 @@ function GroupsPage() {
   const person = term("customers");
 
   const groups = useQuery({
-    queryKey: ["study-groups"],
-    queryFn: () => fetchGroups({ data: { includeArchived: false } }),
+    queryKey: ["study-groups", period],
+    queryFn: () => fetchGroups({ data: { includeArchived: false, period } }),
   });
   const courses = useQuery({
     queryKey: ["services", "all"],
@@ -164,6 +169,9 @@ function GroupsPage() {
     queryKey: ["employees"],
     queryFn: () => fetchTeachers({ data: { includeInactive: false } }),
   });
+  const team = useQuery({ queryKey: ["team"], queryFn: () => fetchTeam() });
+  // Foizni o'zgartirish maosh qoidasini yozadi — hisob-kitob bilan bir xil ruxsat.
+  const mayEditPercent = can(team.data?.myRole, "finance.view");
 
   const rows = useMemo(() => {
     const all = groups.data ?? [];
@@ -176,6 +184,24 @@ function GroupsPage() {
           `${group.name} ${group.course_name} ${group.teacher_name}`.toLowerCase().includes(query),
       );
   }, [groups.data, courseFilter, search]);
+
+  // Ko'rsatilayotgan guruhlar bo'yicha jami. O'qituvchida daromad yashirin
+  // (null) — faqat o'z ulushi yig'iladi.
+  const totals = useMemo(() => {
+    let collected = 0;
+    let teacher = 0;
+    let net = 0;
+    let moneyVisible = false;
+    for (const row of rows) {
+      teacher += row.teacher_amount;
+      if (row.collected_sum !== null) {
+        collected += row.collected_sum;
+        moneyVisible = true;
+      }
+      if (row.net_amount !== null) net += row.net_amount;
+    }
+    return { collected, teacher, net, moneyVisible };
+  }, [rows]);
 
   const saveMutation = useMutation({
     mutationFn: (input: { id?: string } & typeof EMPTY_FORM) =>
@@ -291,13 +317,37 @@ function GroupsPage() {
           </SelectContent>
         </Select>
         <Input
+          type="month"
+          className="w-40"
+          value={period}
+          onChange={(event) => setPeriod(event.target.value || monthKey())}
+          aria-label={t("Oylik davri")}
+        />
+        <Input
           className="h-9 w-full sm:ml-auto sm:w-60"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
           placeholder={t("Guruh, kurs yoki o‘qituvchi…")}
         />
-        <TuitionButton period={monthKey()} />
+        <TuitionButton period={period} />
       </div>
+
+      {rows.length > 0 ? (
+        <div className="clay-panel grid gap-3 p-4 sm:grid-cols-3">
+          {totals.moneyVisible ? (
+            <SummaryTile label={t("Yig‘ilgan oylik")} value={formatMoney(totals.collected)} />
+          ) : null}
+          <SummaryTile label={t("Ustozlarga")} value={formatMoney(totals.teacher)} />
+          {totals.moneyVisible ? (
+            <SummaryTile label={t("Sof daromad")} value={formatMoney(totals.net)} />
+          ) : null}
+          <p className="text-xs text-muted-foreground sm:col-span-3">
+            {t("{period} — to‘langan oylikdan hisoblanadi. Sof daromad: yig‘ilgan oylik minus ustoz ulushi (ijara va reklama kirmaydi).", {
+              period: monthLabel(period),
+            })}
+          </p>
+        </div>
+      ) : null}
 
       {groups.isLoading ? (
         <LoadingState label={t("Guruhlar yuklanmoqda…")} />
@@ -322,8 +372,14 @@ function GroupsPage() {
               key={group.id}
               group={group}
               selected={membersFor === group.id}
+              mayEditPercent={mayEditPercent}
               onSelect={() => setMembersFor((current) => (current === group.id ? null : group.id))}
               onEdit={() => startEdit(group)}
+              onPercentSaved={() => {
+                void queryClient.invalidateQueries({ queryKey: ["study-groups"] });
+                void queryClient.invalidateQueries({ queryKey: ["payroll-rules"] });
+                void queryClient.invalidateQueries({ queryKey: ["payroll-tuition"] });
+              }}
             />
           ))}
         </div>
@@ -332,6 +388,7 @@ function GroupsPage() {
       {membersFor ? (
         <MembersPanel
           groupId={membersFor}
+          initialPeriod={period}
           onClose={() => setMembersFor(null)}
           onSaved={() => void queryClient.invalidateQueries({ queryKey: ["study-groups"] })}
         />
@@ -537,13 +594,17 @@ function GroupForm({
 function GroupCard({
   group,
   selected,
+  mayEditPercent,
   onSelect,
   onEdit,
+  onPercentSaved,
 }: {
   group: GroupRow;
   selected: boolean;
+  mayEditPercent: boolean;
   onSelect: () => void;
   onEdit: () => void;
+  onPercentSaved: () => void;
 }) {
   const left = seatsLeft(group.capacity, group.member_count);
   const days = lessonDaysLabel(group.lesson_days);
@@ -585,10 +646,26 @@ function GroupCard({
         />
         <Detail label={t("Kunlar")} value={days || t("Belgilanmagan")} />
         <Detail label={t("Reja")} value={formatMoney(group.planned_sum)} />
+        <Detail
+          label={t("Ustozga ({percent}%)", { percent: group.teacher_percent })}
+          value={formatMoney(group.teacher_amount)}
+        />
+        {group.net_amount !== null ? (
+          <Detail label={t("Sof daromad")} value={formatMoney(group.net_amount)} />
+        ) : null}
       </dl>
 
       {left !== null && left <= 0 ? (
         <p className="text-xs font-medium text-destructive">{t("Guruh to‘lgan")}</p>
+      ) : null}
+
+      {mayEditPercent && group.teacher_id ? (
+        <TeacherPercent
+          teacherId={group.teacher_id}
+          percent={group.teacher_percent}
+          overridden={group.percent_overridden}
+          onSaved={onPercentSaved}
+        />
       ) : null}
 
       <div className="flex flex-wrap gap-2">
@@ -600,6 +677,97 @@ function GroupCard({
           {t("Tahrirlash")}
         </Button>
       </div>
+    </div>
+  );
+}
+
+function SummaryTile({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <p className="text-xs uppercase text-muted-foreground">{label}</p>
+      <p className="text-lg font-semibold tabular-nums text-foreground">{value}</p>
+    </div>
+  );
+}
+
+/**
+ * Ustoz ulushi — maosh qoidasidagi foiz. O'zgartirish shu zahoti guruh
+ * kartasidagi «Ustozga» summasini qayta hisoblaydi.
+ */
+function TeacherPercent({
+  teacherId,
+  percent,
+  overridden,
+  onSaved,
+}: {
+  teacherId: string;
+  percent: number;
+  overridden: boolean;
+  onSaved: () => void;
+}) {
+  const savePercent = useServerFn(setTeacherPercent);
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState(String(percent));
+
+  const mutation = useMutation({
+    mutationFn: () => savePercent({ data: { employeeId: teacherId, percent: Number(draft) } }),
+    onSuccess: () => {
+      toast.success(t("Ustoz ulushi saqlandi"));
+      setOpen(false);
+      onSaved();
+    },
+    onError: (error: unknown) => toast.error(friendlyError(error, t("Saqlanmadi"))),
+  });
+
+  const value = Number(draft);
+  const valid = Number.isFinite(value) && value >= 0 && value <= 100;
+
+  return (
+    <div className="grid gap-2">
+      <Button
+        variant="outline"
+        size="sm"
+        className="w-fit"
+        disabled={overridden || mutation.isPending}
+        onClick={() => {
+          setDraft(String(percent));
+          setOpen((current) => !current);
+        }}
+      >
+        <Percent className="size-4" />
+        {t("Ustoz foizi")}
+      </Button>
+      {overridden ? (
+        <p className="text-xs text-muted-foreground">
+          {t("Bu kurs uchun foiz Xodimlar bo‘limida belgilangan — o‘sha yerdan o‘zgartiring.")}
+        </p>
+      ) : null}
+      {open && !overridden ? (
+        <div className="clay-inset flex flex-wrap items-end gap-2 rounded-2xl p-3">
+          <div className="w-32">
+            <Label htmlFor={`teacher-percent-${teacherId}`}>{t("Foiz (0–100)")}</Label>
+            <Input
+              id={`teacher-percent-${teacherId}`}
+              type="number"
+              min="0"
+              max="100"
+              step="1"
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+            />
+          </div>
+          <Button
+            size="sm"
+            disabled={!valid || mutation.isPending}
+            onClick={() => mutation.mutate()}
+          >
+            {t("Saqlash")}
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>
+            {t("Bekor qilish")}
+          </Button>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -728,10 +896,12 @@ function AssignStudent({
 
 function MembersPanel({
   groupId,
+  initialPeriod,
   onClose,
   onSaved,
 }: {
   groupId: string;
+  initialPeriod: string;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -740,7 +910,7 @@ function MembersPanel({
   const add = useServerFn(addStudyGroupMembers);
   const drop = useServerFn(removeStudyGroupMember);
 
-  const [period, setPeriod] = useState(monthKey());
+  const [period, setPeriod] = useState(initialPeriod);
   const [search, setSearch] = useState("");
 
   const members = useQuery({

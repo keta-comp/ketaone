@@ -2033,6 +2033,116 @@ const table: Record<string, string> = {
   "Yozilish orqali ko‘rsatilgan ma’lumotlaringizni ushbu biznesga qabulga yozilish uchun berishga rozilik berasiz.":
     "Jazılıw arqalı kórsetilgen málimlemelerińizdi bul bizneske qabılǵa jazılıw ushın beriwge ruxsat beresiz.",
 
+  "Fayl o‘qilmadi": "Fayldı oqıp bolmadı",
+  "Xato": "Qátelik",
+  "Mavjud o‘quvchi": "Bar oqıwshı",
+  "Faylda takror": "Faylda qaytalanǵan",
+  "{created} ta o‘quvchi qo‘shildi, {assigned} tasi guruhga biriktirildi":
+    "{created} oqıwshı qosıldı, {assigned} toparǵa biriktirildi",
+  "Import qilib bo‘lmadi": "Import etip bolmadı",
+  "Fayl 2 MB dan katta — o‘quvchilarni bir nechta faylga bo‘lib yuklang.":
+    "Fayl 2 MB tan úlken — oqıwshılardı bir neshe faylǵa bólip júkleń.",
+  "O‘quvchilarni import qilish": "Oqıwshılardı import etiw",
+  "Excel yoki CSV fayldan ro‘yxatni yuklang — avval ko‘rib chiqasiz, keyin tasdiqlaysiz.":
+    "Excel yaki CSV fayldan dizimdi júkleń — áwel kórip shıǵasız, keyin tastıyıqlaysız.",
+  "Yangi o‘quvchi": "Jańa oqıwshılar",
+  "Mavjud edi": "Aldınan bar edi",
+  "O‘tmadi": "Ótpedi",
+  "E'tibor talab qiladigan qatorlar": "Dıqqat talap etetuǵın qatarlar",
+  "Qator": "Qatar",
+  "Boshqa fayl": "Basqa fayl",
+  "Fayl tanlash": "Fayl tańlaw",
+  "Namuna fayl": "Úlgi fayl",
+  "Fayl o‘qilmoqda…": "Fayl oqılmaqta…",
+  "Bunday guruh yo‘q": "Bunday topar joq",
+  "Yana {count} qator bor — hammasi import qilinadi.":
+    "Jáne {count} qatar bar — hámmesi import etiledi.",
+  "Guruh ko‘rsatilmagan qatorlar qaysi guruhga tushsin?":
+    "Topar kórsetilmegen qatarlar qaysı toparǵa tússin?",
+  "Biriktirilmasin": "Biriktirilmesin",
+  "joy": "orın",
+  "Bir xil raqamli o‘quvchini ham yangi yozuv qilish":
+    "Birdey nomerli oqıwshını da jańa jazıw etiw",
+  "O‘chirilgan bo‘lsa, mavjud o‘quvchi o‘zgartirilmaydi — faqat guruhga bog‘lanadi.":
+    "Óshirilgen bolsa, bar oqıwshı ózgertilmeydi — tek toparǵa baylanadı.",
+  "Import qilinmoqda…": "Import etilmekte…",
+  "Import qilish ({count})": "Import etiw ({count})",
+  "Guruhlar — KetaOne": "Toparlar — KetaOne",
+  "Kurs, o‘qituvchi, sig‘im va oylik narx — bitta guruhda.":
+    "Kurs, oqıtıwshı, sıyımdılıq hám aylıq baha — bir toparda.",
+  "Guruh saqlandi": "Topar saqlandı",
+  "Guruh nomi va kursni tanlang.": "Topar atın hám kurstı tańlań.",
+  "{many} shu guruhga birinadi — davomat va oylik guruh bo‘yicha yuritiladi.":
+    "{many} usı toparǵa beriledi — dawamat hám aylıq topar boyınsha júrgiziledi.",
+  "Yangi guruh": "Jańa topar",
+  "Kurs bo‘yicha filtr": "Kurs boyınsha filtr",
+  "Barchasi kurslar": "Barlıq kurslar",
+  "Oylik davri": "Aylıq dáwiri",
+  "Guruh, kurs yoki o‘qituvchi…": "Topar, kurs yaki oqıtıwshı…",
+  "Yig‘ilgan oylik": "Jıynalǵan aylıq",
+  "Ustozlarga": "Oqıtıwshılarǵa",
+  "Sof daromad": "Taza dáramat",
+  "{period} — to‘langan oylikdan hisoblanadi. Sof daromad: yig‘ilgan oylik minus ustoz ulushi (ijara va reklama kirmaydi).":
+    "{period} — tólenilgen aylıqtan esaplanadı. Taza dáramat: jıynalǵan aylıq minus oqıtıwshı úlesi (ijara hám reklama kirmeydi).",
+  "Hozircha guruhlar yo‘q": "Házirshe toparlar joq",
+  "Avval kurs yarating, keyin guruhni oching — o‘quvchilar shu guruhga birinadi.":
+    "Áwel kurs jaratıń, keyin topar ashıń — oqıwshılar usı toparǵa beriledi.",
+  "Masalan: A2 — 1-guruh": "Mısalı: A2 — 1-topar",
+  "Kursni tanlang": "Kurstı tańlań",
+  "Belgilanmagan": "Belgilenbegen",
+  "Oylik narx": "Aylıq baha",
+  "Bo‘sh qolsa kurs narxi ishlatiladi.": "Bos qalsa, kurs bahası qollanıladı.",
+  "Sig‘im (0 = cheksiz)": "Sıyımdılıq (0 = sheksiz)",
+  "Dars kunlari": "Sabaq kúnleri",
+  "Guruh ochish": "Topar ashıw",
+  "O‘rin": "Orın",
+  "Kunlar": "Kúnler",
+  "Reja": "Reje",
+  "Ustozga ({percent}%)": "Oqıtıwshıǵa ({percent}%)",
+  "Guruh to‘lgan": "Topar tolǵan",
+  "A‘zolar ({count})": "Aǵzalar ({count})",
+  "Ustoz ulushi saqlandi": "Oqıtıwshı úlesi saqlandı",
+  "Ustoz foizi": "Oqıtıwshı piyizi",
+  "Bu kurs uchun foiz Xodimlar bo‘limida belgilangan — o‘sha yerdan o‘zgartiring.":
+    "Bul kurs ushın piyiz Xızmetkerler bóliminde belgilengen — sol jerden ózgertiń.",
+  "Foiz (0–100)": "Piyiz (0–100)",
+  "{period}: {count} ta oylik hisoblandi ({amount}).":
+    "{period}: {count} aylıq esaplandı ({amount}).",
+  "{period}: yangi oylik yo‘q — {skipped} ta allaqachon hisoblangan.":
+    "{period}: jańa aylıq joq — {skipped} aldınan esaplanǵan.",
+  "Hisoblab bo‘lmadi": "Esaplap bolmadı",
+  "Oylikni hisoblash": "Aylıqtı esaplaw",
+  "Barcha guruhlar oyligi": "Barlıq toparlar aylıǵı",
+  "O‘quvchi qo‘shildi": "Oqıwshı qosıldı",
+  "Qo‘shib bo‘lmadi": "Qosıp bolmadı",
+  "Guruhdan olib tashlandi": "Topardan alıp taslandı",
+  "A‘zolar": "Aǵzalar",
+  "O‘quvchini qidirib qo‘shish": "Oqıwshını izlep qosıw",
+  "Ism yoki telefon…": "Atı yaki telefon…",
+  "O‘quvchi topilmadi": "Oqıwshı tabılmadı",
+  "Bu guruhda hozircha o‘quvchi yo‘q — yuqoridagi qidiruvdan qo‘shing.":
+    "Bul toparda házirshe oqıwshı joq — joqarıdaǵı izlewden qosıń.",
+  "{period} uchun jami qoldiq: {amount}": "{period} ushın jámi qaldıq: {amount}",
+  "Import": "Import",
+  "{many} yuklanmoqda…": "{many} júklewde…",
+  "{many} topilmadi": "{many} tabılmadı",
+  "Filtrni o‘zgartiring yoki yangi {term} qo‘shing.": "Filtrdi ózgertiń yaki jańa {term} qosıń.",
+  "Ism bo‘sh": "Atı bos",
+  "Telefon raqami noto‘g‘ri": "Telefon nomeri qáte",
+  "Email noto‘g‘ri": "Email qáte",
+  "Tug‘ilgan sana noto‘g‘ri": "Tuwılǵan sáne qáte",
+  "Oylik narx noto‘g‘ri": "Aylıq baha qáte",
+  "Fayl bo‘sh": "Fayl bos",
+  "Sarlavhada «Ism» ustuni topilmadi — namunadagi ko‘rinishdan foydalaning.":
+    "Sarlavhada «Atı» ustunı tabılmadı — úlgidegi kórinisten paydalanıń.",
+  "Fayl o‘qilmadi — .xlsx, .xls yoki .csv yuklang.":
+    "Fayl oqılmadı — .xlsx, .xls yaki .csv júkleń.",
+  "Faylda varaqlar topilmadi.": "Faylda varaqalar tabılmadı.",
+  "Yozuv yaratilmadi": "Jazıw jaratılmadı",
+  "Guruh topilmadi — ro‘yxatdan qayta tanlang.": "Topar tabılmadı — dizimnen qayta tańlań.",
+  "Guruh topilmadi: {group}": "Topar tabılmadı: {group}",
+  "“{group}” guruhida joy qolmadi": "“{group}” toparında orın qalmadı",
+  "Guruhga biriktirilmadi: {reason}": "Toparǵa biriktirilmadi: {reason}",
 };
 
 export default table;

@@ -224,6 +224,27 @@ export function summariseTuition(
   };
 }
 
+/**
+ * Guruhdan yig'ilgan oylikning ustozga tegadigan ulushi va qolgan sof daromad.
+ * Foiz 0–100 oralig'iga qisiladi: noto'g'ri qiymat manfiy haq bermasin.
+ * Sof daromad — faqat shu guruhning oyligidan ustoz ulushi ayrilgani; ijara,
+ * reklama kabi boshqa xarajatlar bu yerda hisobga olinmaydi.
+ */
+export function teacherShare(
+  collected: number,
+  percent: number | null | undefined,
+): { percent: number; teacherAmount: number; netAmount: number } {
+  const safeCollected = Math.max(Number(collected) || 0, 0);
+  const raw = Number(percent);
+  const safePercent = Number.isFinite(raw) ? Math.min(Math.max(raw, 0), 100) : 0;
+  const teacherAmount = roundMoney((safeCollected * safePercent) / 100);
+  return {
+    percent: safePercent,
+    teacherAmount,
+    netAmount: roundMoney(safeCollected - teacherAmount),
+  };
+}
+
 /** Inclusive calendar-month bounds as YYYY-MM-DD strings. */
 export function monthPeriod(year: number, month: number): { period_start: string; period_end: string } {
   const pad = (value: number) => String(value).padStart(2, "0");

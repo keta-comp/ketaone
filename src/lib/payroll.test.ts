@@ -11,6 +11,7 @@ import {
   monthPeriod,
   roundMoney,
   summariseTuition,
+  teacherShare,
   tuitionWindow,
 } from "./payroll";
 
@@ -359,5 +360,109 @@ describe("summariseTuition + dars yuklamasi", () => {
     const summary = summariseTuition(groups, [], window);
     expect(summary.hours).toBe(0);
     expect(summary.students).toBe(0);
+  });
+});
+
+describe("teacherShare — ustozga va sof daromad", () => {
+  test("yig'ilgan oylikning foizi ustozga, qolgani sof daromad", () => {
+    expect(teacherShare(1_000_000, 30)).toEqual({
+      percent: 30,
+      teacherAmount: 300_000,
+      netAmount: 700_000,
+    });
+  });
+
+  test("0% — hammasi biznesda, 100% — hammasi ustozda", () => {
+    expect(teacherShare(500_000, 0)).toEqual({ percent: 0, teacherAmount: 0, netAmount: 500_000 });
+    expect(teacherShare(500_000, 100)).toEqual({ percent: 100, teacherAmount: 500_000, netAmount: 0 });
+  });
+
+  test("foiz 0–100 oralig'iga qisiladi", () => {
+    expect(teacherShare(100_000, 150).teacherAmount).toBe(100_000);
+    expect(teacherShare(100_000, -20).teacherAmount).toBe(0);
+    expect(teacherShare(100_000, -20).netAmount).toBe(100_000);
+  });
+
+  test("foiz yo'q yoki buzilgan — haq chiqmaydi, daromad kamaymaydi", () => {
+    for (const percent of [null, undefined, Number.NaN, "abc"]) {
+      expect(teacherShare(400_000, percent)).toEqual({
+        percent: 0,
+        teacherAmount: 0,
+        netAmount: 400_000,
+      });
+    }
+  });
+
+  test("manfiy yoki noma'lum summa nolinan hisoblanadi", () => {
+    expect(teacherShare(-5_000, 30).teacherAmount).toBe(0);
+    expect(teacherShare(Number.NaN, 30).netAmount).toBe(0);
+  });
+
+  test("PostgREST matn bo'lib qaytargan sonlar ham hisoblanadi", () => {
+    expect(teacherShare("1000000", "30")).toEqual({
+      percent: 30,
+      teacherAmount: 300_000,
+      netAmount: 700_000,
+    });
+  });
+
+  test("yaxlitlashda pul yo'qolmaydi: ustoz + sof = yig'ilgan", () => {
+    const share = teacherShare(333_333, 33.33);
+    expect(share.teacherAmount).toBe(111_099.89);
+    expect(share.netAmount).toBe(222_233.11);
+    expect(share.teacherAmount + share.netAmount).toBe(333_333);
+  });
+});
+
+describe("guruh oyligi hisob-kitob varaqasi bilan bir xil chiqadi", () => {
+  const window = tuitionWindow("2026-11-01", "2026-11-30");
+  const groups = [{ id: "g1", name: "Ingliz tili A1", course_id: "c1" }];
+  const paid = (amount, paidAt = "2026-11-08T10:00:00+05:00", status = "paid") => ({
+    group_id: "g1",
+    amount,
+    status,
+    paid_at: paidAt,
+    created_at: null,
+    period_month: "2026-11",
+  });
+
+  test("komissiya summasi teacherShare bilan teng", () => {
+    const summary = summariseTuition(groups, [paid(350_000), paid(350_000, "2026-11-09T10:00:00+05:00", "partial")], window);
+    const statement = computeStatement({
+      rows: summary.rows,
+      overrides: [],
+      ruleCommissionPercent: 40,
+    });
+    const share = teacherShare(summary.collected, 40);
+    expect(summary.collected).toBe(700_000);
+    expect(statement.commissionAmount).toBe(share.teacherAmount);
+    expect(share.teacherAmount).toBe(280_000);
+    expect(share.netAmount).toBe(420_000);
+  });
+
+  test("xizmat bo'yicha foiz qoida foizidan ustun — ikki joyda ham", () => {
+    const summary = summariseTuition(groups, [paid(1_000_000)], window);
+    const overrides = [{ service_id: "c1", commission_percent: 25 }];
+    const statement = computeStatement({ rows: summary.rows, overrides, ruleCommissionPercent: 40 });
+    const share = teacherShare(summary.collected, 25);
+    expect(statement.commissionAmount).toBe(250_000);
+    expect(share.teacherAmount).toBe(statement.commissionAmount);
+  });
+
+  test("qarzdor (pending) oylik ustoz haqini oshirmaydi", () => {
+    const summary = summariseTuition(groups, [paid(350_000), paid(350_000, null, "pending")], window);
+    expect(summary.collected).toBe(350_000);
+    expect(summary.planned).toBe(350_000);
+    expect(teacherShare(summary.collected, 40).teacherAmount).toBe(140_000);
+  });
+
+  test("oydan tashqari to'lov shu oyning haqiga kirmaydi", () => {
+    const summary = summariseTuition(
+      groups,
+      [paid(350_000), paid(900_000, "2026-12-01T00:00:00+05:00"), paid(900_000, "2026-10-31T23:59:59+05:00")],
+      window,
+    );
+    expect(summary.collected).toBe(350_000);
+    expect(teacherShare(summary.collected, 40).netAmount).toBe(210_000);
   });
 });

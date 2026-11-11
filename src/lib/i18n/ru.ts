@@ -2033,6 +2033,116 @@ const table: Record<string, string> = {
   "Yozilish orqali ko‘rsatilgan ma’lumotlaringizni ushbu biznesga qabulga yozilish uchun berishga rozilik berasiz.":
     "Отправляя запись, вы соглашаетесь передать указанные данные этому бизнесу, чтобы он оформил вашу запись на приём.",
 
+  "Fayl o‘qilmadi": "Не удалось прочитать файл",
+  "Xato": "Ошибка",
+  "Mavjud o‘quvchi": "Существующий ученик",
+  "Faylda takror": "Повтор в файле",
+  "{created} ta o‘quvchi qo‘shildi, {assigned} tasi guruhga biriktirildi":
+    "Добавлено учеников: {created}, назначено в группу: {assigned}",
+  "Import qilib bo‘lmadi": "Не удалось импортировать",
+  "Fayl 2 MB dan katta — o‘quvchilarni bir nechta faylga bo‘lib yuklang.":
+    "Файл больше 2 МБ — разделите учеников на несколько файлов.",
+  "O‘quvchilarni import qilish": "Импорт учеников",
+  "Excel yoki CSV fayldan ro‘yxatni yuklang — avval ko‘rib chiqasiz, keyin tasdiqlaysiz.":
+    "Загрузите список из файла Excel или CSV — сначала просмотрите, затем подтвердите.",
+  "Yangi o‘quvchi": "Новые ученики",
+  "Mavjud edi": "Уже были",
+  "O‘tmadi": "Не удалось",
+  "E'tibor talab qiladigan qatorlar": "Строки, требующие внимания",
+  "Qator": "Строка",
+  "Boshqa fayl": "Другой файл",
+  "Fayl tanlash": "Выбрать файл",
+  "Namuna fayl": "Образец файла",
+  "Fayl o‘qilmoqda…": "Чтение файла…",
+  "Bunday guruh yo‘q": "Такой группы нет",
+  "Yana {count} qator bor — hammasi import qilinadi.":
+    "Ещё строк: {count} — все будут импортированы.",
+  "Guruh ko‘rsatilmagan qatorlar qaysi guruhga tushsin?":
+    "В какую группу добавить строки без указанной группы?",
+  "Biriktirilmasin": "Не назначать",
+  "joy": "мест",
+  "Bir xil raqamli o‘quvchini ham yangi yozuv qilish":
+    "Создавать новую запись даже для ученика с тем же номером",
+  "O‘chirilgan bo‘lsa, mavjud o‘quvchi o‘zgartirilmaydi — faqat guruhga bog‘lanadi.":
+    "Если выключено, существующий ученик не изменяется — только привязывается к группе.",
+  "Import qilinmoqda…": "Импорт…",
+  "Import qilish ({count})": "Импортировать ({count})",
+  "Guruhlar — KetaOne": "Группы — KetaOne",
+  "Kurs, o‘qituvchi, sig‘im va oylik narx — bitta guruhda.":
+    "Курс, преподаватель, вместимость и месячная цена — в одной группе.",
+  "Guruh saqlandi": "Группа сохранена",
+  "Guruh nomi va kursni tanlang.": "Укажите название группы и выберите курс.",
+  "{many} shu guruhga birinadi — davomat va oylik guruh bo‘yicha yuritiladi.":
+    "{many} закрепляются за этой группой — посещаемость и оплата ведутся по группе.",
+  "Yangi guruh": "Новая группа",
+  "Kurs bo‘yicha filtr": "Фильтр по курсу",
+  "Barchasi kurslar": "Все курсы",
+  "Oylik davri": "Период оплаты",
+  "Guruh, kurs yoki o‘qituvchi…": "Группа, курс или преподаватель…",
+  "Yig‘ilgan oylik": "Собрано оплаты",
+  "Ustozlarga": "Преподавателям",
+  "Sof daromad": "Чистый доход",
+  "{period} — to‘langan oylikdan hisoblanadi. Sof daromad: yig‘ilgan oylik minus ustoz ulushi (ijara va reklama kirmaydi).":
+    "{period} — рассчитано из оплаченных взносов. Чистый доход: собранная оплата минус доля преподавателя (аренда и реклама не учитываются).",
+  "Hozircha guruhlar yo‘q": "Групп пока нет",
+  "Avval kurs yarating, keyin guruhni oching — o‘quvchilar shu guruhga birinadi.":
+    "Сначала создайте курс, затем откройте группу — ученики закрепляются за этой группой.",
+  "Masalan: A2 — 1-guruh": "Например: A2 — 1-группа",
+  "Kursni tanlang": "Выберите курс",
+  "Belgilanmagan": "Не указано",
+  "Oylik narx": "Месячная цена",
+  "Bo‘sh qolsa kurs narxi ishlatiladi.": "Если оставить пустым, используется цена курса.",
+  "Sig‘im (0 = cheksiz)": "Вместимость (0 = без ограничений)",
+  "Dars kunlari": "Дни занятий",
+  "Guruh ochish": "Создать группу",
+  "O‘rin": "Мест",
+  "Kunlar": "Дни",
+  "Reja": "План",
+  "Ustozga ({percent}%)": "Преподавателю ({percent}%)",
+  "Guruh to‘lgan": "Группа заполнена",
+  "A‘zolar ({count})": "Участники ({count})",
+  "Ustoz ulushi saqlandi": "Доля преподавателя сохранена",
+  "Ustoz foizi": "Процент преподавателя",
+  "Bu kurs uchun foiz Xodimlar bo‘limida belgilangan — o‘sha yerdan o‘zgartiring.":
+    "Процент для этого курса задан в разделе «Сотрудники» — измените его там.",
+  "Foiz (0–100)": "Процент (0–100)",
+  "{period}: {count} ta oylik hisoblandi ({amount}).":
+    "{period}: начислено месячных оплат: {count} ({amount}).",
+  "{period}: yangi oylik yo‘q — {skipped} ta allaqachon hisoblangan.":
+    "{period}: новых начислений нет — {skipped} уже рассчитано.",
+  "Hisoblab bo‘lmadi": "Не удалось рассчитать",
+  "Oylikni hisoblash": "Начислить оплату",
+  "Barcha guruhlar oyligi": "Оплата по всем группам",
+  "O‘quvchi qo‘shildi": "Ученик добавлен",
+  "Qo‘shib bo‘lmadi": "Не удалось добавить",
+  "Guruhdan olib tashlandi": "Удалён из группы",
+  "A‘zolar": "Участники",
+  "O‘quvchini qidirib qo‘shish": "Найти и добавить ученика",
+  "Ism yoki telefon…": "Имя или телефон…",
+  "O‘quvchi topilmadi": "Ученик не найден",
+  "Bu guruhda hozircha o‘quvchi yo‘q — yuqoridagi qidiruvdan qo‘shing.":
+    "В этой группе пока нет учеников — добавьте через поиск выше.",
+  "{period} uchun jami qoldiq: {amount}": "Общий остаток за {period}: {amount}",
+  "Import": "Импорт",
+  "{many} yuklanmoqda…": "Загрузка: {many}…",
+  "{many} topilmadi": "{many} не найдены",
+  "Filtrni o‘zgartiring yoki yangi {term} qo‘shing.": "Измените фильтр или добавьте нового {term}.",
+  "Ism bo‘sh": "Имя не заполнено",
+  "Telefon raqami noto‘g‘ri": "Неверный номер телефона",
+  "Email noto‘g‘ri": "Неверный email",
+  "Tug‘ilgan sana noto‘g‘ri": "Неверная дата рождения",
+  "Oylik narx noto‘g‘ri": "Неверная месячная цена",
+  "Fayl bo‘sh": "Файл пуст",
+  "Sarlavhada «Ism» ustuni topilmadi — namunadagi ko‘rinishdan foydalaning.":
+    "В заголовке не найден столбец «Имя» — используйте формат из образца.",
+  "Fayl o‘qilmadi — .xlsx, .xls yoki .csv yuklang.":
+    "Не удалось прочитать файл — загрузите .xlsx, .xls или .csv.",
+  "Faylda varaqlar topilmadi.": "В файле не найдены листы.",
+  "Yozuv yaratilmadi": "Запись не создана",
+  "Guruh topilmadi — ro‘yxatdan qayta tanlang.": "Группа не найдена — выберите заново из списка.",
+  "Guruh topilmadi: {group}": "Группа не найдена: {group}",
+  "“{group}” guruhida joy qolmadi": "В группе «{group}» не осталось мест",
+  "Guruhga biriktirilmadi: {reason}": "Не назначен в группу: {reason}",
 };
 
 export default table;

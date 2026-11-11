@@ -4,7 +4,8 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/lib/auth-middleware";
 import { requirePermission } from "./guards.server";
 import { planTuitionPayment } from "./education";
-import { GROUP_STATUSES, isFull, lastDayOfMonth, monthLabel, tuitionPrice } from "./groups";
+import { GROUP_STATUSES, isFull, lastDayOfMonth, monthKey, monthLabel, tuitionPrice } from "./groups";
+import { monthPeriod, summariseTuition, teacherShare, tuitionWindow, type TuitionPayment } from "./payroll";
 import { filterScopedGroups, scopeAllows, scopeDeniedMessage } from "./teacher-scope";
 import { studyScopeFor } from "./teacher-scope.server";
 import { requireBusinessId } from "./tenant.server";
@@ -56,15 +57,22 @@ const groupInput = z.object({
 /**
  * Guruhlar ro'yxati. Kurs va o'qituvchi nomlari alohida so'rov bilan yig'iladi:
  * shima ichida murakkab bog'lanish yo'q, lekin natija bir xil tartibda qaytadi.
+ * `period` oyida yig'ilgan oylikdan ustoz ulushi va sof daromad ham qaytadi.
  */
 export const listStudyGroups = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) =>
-    z.object({ includeArchived: z.boolean().optional() }).parse(input ?? {}),
+    z
+      .object({ includeArchived: z.boolean().optional(), period: MONTH.optional() })
+      .parse(input ?? {}),
   )
   .handler(async ({ data, context }) => {
     const businessId = await requireBusinessId(context.supabase);
     const scope = await studyScopeFor(context.supabase, businessId, context.userId);
+    const month = data.period ?? monthKey();
+    const monthParts = month.split("-");
+    const bounds = monthPeriod(Number(monthParts[0]), Number(monthParts[1]));
+    const periodWindow = tuitionWindow(bounds.period_start, bounds.period_end);
 
     const groupsQuery = data.includeArchived
       ? context.supabase.from("study_groups").select("*").eq("business_id", businessId)
@@ -109,14 +117,94 @@ export const listStudyGroups = createServerFn({ method: "GET" })
       perGroup.set(row.group_id, { count: current.count + 1, sum: current.sum + amount });
     }
 
-    return groups.map((group) => ({
-      ...group,
-      course_name: courseById.get(group.course_id)?.name ?? "",
-      course_price: Number(courseById.get(group.course_id)?.price ?? 0) || 0,
-      teacher_name: group.teacher_id ? (teacherById.get(group.teacher_id)?.full_name ?? "") : "",
-      member_count: perGroup.get(group.id)?.count ?? 0,
-      planned_sum: perGroup.get(group.id)?.sum ?? 0,
-    }));
+    const groupIds = groups.map((group) => group.id);
+    const teacherIds = [
+      ...new Set(
+        groups.map((group) => group.teacher_id).filter((id): id is string => Boolean(id)),
+      ),
+    ];
+
+    // Ustoz haqi TO'LANGAN oylikdan hisoblanadi va hisob-kitob varaqasi bilan bir
+    // xil oynada (paid_at) yig'iladi — ikki joyda ikki xil summa chiqmasin.
+    const [tuitionResult, rulesResult, overridesResult] = await Promise.all([
+      groupIds.length
+        ? context.supabase
+            .from("payments")
+            .select("group_id, amount, status, paid_at, created_at, period_month")
+            .eq("business_id", businessId)
+            .in("group_id", groupIds)
+            .in("status", ["paid", "partial"])
+            .gte("paid_at", periodWindow.from)
+            .lt("paid_at", periodWindow.to)
+            .limit(20000)
+        : { data: [], error: null },
+      teacherIds.length
+        ? context.supabase
+            .from("payroll_rules")
+            .select("employee_id, commission_percent")
+            .eq("business_id", businessId)
+            .in("employee_id", teacherIds)
+        : { data: [], error: null },
+      teacherIds.length
+        ? context.supabase
+            .from("employee_services")
+            .select("employee_id, service_id, commission_percent")
+            .eq("business_id", businessId)
+            .in("employee_id", teacherIds)
+            .not("commission_percent", "is", null)
+        : { data: [], error: null },
+    ]);
+    if (tuitionResult.error) throw new Error(tuitionResult.error.message);
+    if (rulesResult.error) throw new Error(rulesResult.error.message);
+    if (overridesResult.error) throw new Error(overridesResult.error.message);
+
+    const tuition = summariseTuition(
+      groups.map((group) => ({ id: group.id, name: group.name, course_id: group.course_id })),
+      (tuitionResult.data ?? []) as TuitionPayment[],
+      periodWindow,
+    );
+    const collectedByGroup = new Map(tuition.groups.map((row) => [row.id, row.collected]));
+    const percentByTeacher = new Map(
+      ((rulesResult.data ?? []) as { employee_id: string; commission_percent: Money }[]).map(
+        (row) => [row.employee_id, Number(row.commission_percent ?? 0)],
+      ),
+    );
+    // Xizmat bo'yicha komissiya qoida foizidan ustun (computeStatement shunday).
+    const overrideByKey = new Map(
+      (
+        (overridesResult.data ?? []) as {
+          employee_id: string;
+          service_id: string;
+          commission_percent: Money;
+        }[]
+      ).map((row) => [`${row.employee_id}|${row.service_id}`, Number(row.commission_percent ?? 0)]),
+    );
+
+    return groups.map((group) => {
+      const collected = collectedByGroup.get(group.id) ?? 0;
+      const override = group.teacher_id
+        ? overrideByKey.get(`${group.teacher_id}|${group.course_id}`)
+        : undefined;
+      const share = teacherShare(
+        collected,
+        override ?? (group.teacher_id ? (percentByTeacher.get(group.teacher_id) ?? 0) : 0),
+      );
+      return {
+        ...group,
+        course_name: courseById.get(group.course_id)?.name ?? "",
+        course_price: Number(courseById.get(group.course_id)?.price ?? 0) || 0,
+        teacher_name: group.teacher_id ? (teacherById.get(group.teacher_id)?.full_name ?? "") : "",
+        member_count: perGroup.get(group.id)?.count ?? 0,
+        planned_sum: perGroup.get(group.id)?.sum ?? 0,
+        period_month: month,
+        // O'qituvchi biznes daromadini ko'rmaydi — faqat o'z ulushi.
+        collected_sum: scope.unrestricted ? collected : null,
+        teacher_percent: share.percent,
+        percent_overridden: override !== undefined,
+        teacher_amount: share.teacherAmount,
+        net_amount: scope.unrestricted ? share.netAmount : null,
+      };
+    });
   });
 
 export const saveStudyGroup = createServerFn({ method: "POST" })
