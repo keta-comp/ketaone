@@ -89,7 +89,6 @@ describe("Sozlamalar sahifasi", () => {
     expect(page).toContain("saveBrandName");
     expect(page).toContain("<BookingHeaderPreview");
     expect(page).toContain("initialName={settings.data.brandName || business.business_name}");
-    expect(page).toContain("hours={business.working_hours}");
   });
 
   test("ko'rinish bron sarlavhasi bilan bir xil matnni ko'rsatadi", () => {

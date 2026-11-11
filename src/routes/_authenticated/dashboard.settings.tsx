@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { Clock, Phone, Scissors } from "lucide-react";
+import { Phone, Scissors } from "lucide-react";
 import { toast } from "sonner";
 
 import { BookingLinkCard } from "@/components/app/booking-link-card";
@@ -102,7 +102,6 @@ function SettingsPage() {
           initialName={settings.data.brandName || business.business_name}
           initialPhone={business.phone}
           initialLogoPath={business.logo_path}
-          hours={business.working_hours}
         />
       ) : null}
     </>
@@ -411,12 +410,10 @@ function BrandingCard({
   initialName,
   initialPhone,
   initialLogoPath,
-  hours,
 }: {
   initialName: string;
   initialPhone: string;
   initialLogoPath: string;
-  hours: string;
 }) {
   const queryClient = useQueryClient();
   const save = useServerFn(saveBranding);
@@ -595,7 +592,6 @@ function BrandingCard({
         <BookingHeaderPreview
           name={cleanBrandName(name)}
           phone={phone.trim()}
-          hours={hours.trim()}
           logoUrl={logoPath ? (logoUrl.data?.url ?? "") : ""}
         />
       </div>
@@ -607,12 +603,10 @@ function BrandingCard({
 function BookingHeaderPreview({
   name,
   phone,
-  hours,
   logoUrl,
 }: {
   name: string;
   phone: string;
-  hours: string;
   logoUrl: string;
 }) {
   return (
@@ -638,12 +632,6 @@ function BookingHeaderPreview({
           <p className="mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-primary">
             <Phone className="size-4" />
             {phone}
-          </p>
-        ) : null}
-        {hours ? (
-          <p className="mt-1 flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
-            <Clock className="size-3.5" />
-            {hours}
           </p>
         ) : null}
       </div>
