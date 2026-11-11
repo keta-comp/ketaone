@@ -1960,15 +1960,15 @@ const table: Record<string, string> = {
   "so'm": "so'm",
   "{v0} belgi": "{v0} belgi",
   "Raqamlar bizneslar qo‘shilgani sari bu yerda paydo bo‘ladi.": "Sanlar bul jayda jańa bizneslar qosılǵan sayın payda boladı.",
-  "1-qadam: Avansni to'lang": "1-qadem: Alshaqtı tóleń",
+  "1-qadam: Avansni to'lang": "1-qadem: Avanstı tóleń",
   "2-qadam: To'langan skrinshotni yuboring": "2-qadem: Tólegennen keyin skrinshottı jiberiń",
-  "Avans: {sum}": "Alshaq: {sum}",
-  "Avans summasi (har bron uchun)": "Alshaq soması (hár bir bronǵa)",
+  "Avans: {sum}": "Avans: {sum}",
+  "Avans summasi (har bron uchun)": "Avans soması (hár bir bronǵa)",
   "Avval rasmni tanlang.": "Aldınen surawdı tańlań.",
   "Chek": "Chek",
   "Karta raqami": "Karta nomeri",
   "Karta raqami nusxalandi": "Karta nomeri nusqalandı",
-  "Mijoz avansni o'zi to'lab, skrinshotini yuborsin": "Mıyzer alshaqtı ózi tólep, skrinshotin jibersin",
+  "Mijoz avansni o'zi to'lab, skrinshotini yuborsin": "Klient avanstı ózi tólep, skrinshotin jibersin",
   "Rahmat! Skrinshot yuborildi — administrator tasdiqlagach bron tasdiqlanadi.": "Rahmet! Skrinshot jiberildi — administrator tastıyıqlaǵannan keyin bron tastıyıqlanadı.",
   "Rasm hajmi 2 MB dan oshmasin.": "Suraw kólemi 2 MB dan aslamasın.",
   "Rasm o'qilmadi — boshqa faylni tanlab ko'ring.": "Suraw oqılmadı — basqa fayldı tańlap kóriń.",
@@ -1980,7 +1980,7 @@ const table: Record<string, string> = {
   "To'lov havolasi": "Tólem siltemesi",
   "To'lovni ochish": "Tólemdi ashıw",
   "Xizmatda «Depozit» qoidasi bo'lmasa mijoz shu summani so'raydi. 0 bo'lsa faqat xizmat qoidasi ishlaydi.":
-    "Xızmette «Depozit» qag'ıdası bolmasa, mıyzer usı somanı tólewi kerek. 0 bolğanda tek ğana xızmet qag'ıdası isleydi.",
+    "Xızmette «Depozit» qag'ıdası bolmasa, klient usı somanı tólewi kerek. 0 bolğanda tek ğana xızmet qag'ıdası isleydi.",
 
 
   "Hisob paroli": "Akkaunt paroli",

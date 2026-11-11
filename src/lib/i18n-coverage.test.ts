@@ -84,3 +84,22 @@ describe("import va guruhlar sahifasi to'liq tarjima qilingan", () => {
     expect(text).not.toMatch(/noteIssue\([^)]*`/);
   });
 });
+
+describe("avans atamasi qoraqalpoqcha eganing so'zi bilan", () => {
+  test("«alshaq» va «mıyzer» butun lug'atda yo'q", () => {
+    for (const value of Object.values(kaa)) {
+      const lower = value.toLowerCase();
+      expect(lower).not.toContain("alshaq");
+      expect(lower).not.toContain("mıyzer");
+    }
+  });
+
+  test("bron avansi «avans», mijoz «klient» deb yoziladi", () => {
+    expect(kaa["1-qadam: Avansni to'lang"]).toBe("1-qadem: Avanstı tóleń");
+    expect(kaa["Avans: {sum}"]).toBe("Avans: {sum}");
+    expect(kaa["Avans summasi (har bron uchun)"]).toBe("Avans soması (hár bir bronǵa)");
+    expect(kaa["Mijoz avansni o'zi to'lab, skrinshotini yuborsin"]).toBe(
+      "Klient avanstı ózi tólep, skrinshotin jibersin",
+    );
+  });
+});
