@@ -62,6 +62,9 @@
   --color-warning-foreground: var(--warning-foreground);
   --color-info: var(--info);
   --color-info-foreground: var(--info-foreground);
+  --color-price-xizmat: var(--price-xizmat);
+  --color-price-biznes: var(--price-biznes);
+  --color-price-tibbiyot: var(--price-tibbiyot);
   --shadow-clay: var(--shadow-clay);
   --shadow-clay-sm: var(--shadow-clay-sm);
   --shadow-clay-lg: var(--shadow-clay-lg);
@@ -108,6 +111,16 @@
   --sidebar-accent-foreground: oklch(0.17 0 0);
   --sidebar-border: oklch(0.9 0 0);
   --sidebar-ring: oklch(0.35 0 0);
+
+  /*
+   * Narx oilalari. Asosiy palitra oq/qora/metall bo'lib qoladi; bu uch rang faqat
+   * tarif sahifasida soha guruhini tanitadi — qorong'i temadagi chart ranglaridan
+   * olingan, shuning uchun saytning o'z rangi, begona palitra emas.
+   */
+  --price-xizmat: oklch(0.55 0.13 70);
+  --price-biznes: oklch(0.52 0.16 258);
+  --price-tibbiyot: oklch(0.5 0.1 180);
+  --price-accent: var(--price-xizmat);
 
   --shadow-clay-sm: 4px 4px 12px oklch(0.5 0 0 / 14%), -3px -3px 10px oklch(1 0 0 / 85%);
   --shadow-clay: 10px 10px 26px oklch(0.5 0 0 / 16%), -8px -8px 22px oklch(1 0 0 / 90%),
@@ -156,6 +169,11 @@
   --sidebar-accent-foreground: oklch(0.97 0.006 260);
   --sidebar-border: oklch(0.33 0.03 265);
   --sidebar-ring: oklch(0.68 0.15 172);
+
+  --price-xizmat: oklch(0.82 0.14 78);
+  --price-biznes: oklch(0.75 0.13 258);
+  --price-tibbiyot: oklch(0.8 0.11 180);
+  --price-accent: var(--price-xizmat);
 
   --shadow-clay-sm: 4px 4px 12px oklch(0.1 0.02 265 / 55%), -3px -3px 10px oklch(1 0 0 / 5%);
   --shadow-clay: 10px 10px 26px oklch(0.1 0.02 265 / 60%), -8px -8px 22px oklch(1 0 0 / 6%),
@@ -373,14 +391,171 @@
   }
 }
 
+/*
+ * Narx sahifasi — clay palitrasi ustida soha oilasining rangi. `--price-accent`
+ * guruh/kartochka darajasida almashtiriladi, shuning uchun bitta klass uchta
+ * oilada ham to'g'ri rangni oladi.
+ */
+@utility price-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, var(--price-accent) 50%, var(--color-border)) transparent;
+  &::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  &::-webkit-scrollbar-track {
+    background: color-mix(in oklab, var(--color-muted) 65%, transparent);
+    border-radius: 999px;
+  }
+  &::-webkit-scrollbar-thumb {
+    background: color-mix(in oklab, var(--price-accent) 42%, var(--color-border));
+    border-radius: 999px;
+  }
+  &::-webkit-scrollbar-thumb:hover {
+    background: color-mix(in oklab, var(--price-accent) 72%, var(--color-foreground));
+  }
+}
+
+@utility price-chip {
+  border-radius: 999px;
+  border: 1px solid color-mix(in oklab, var(--color-border) 70%, transparent);
+  background-color: var(--color-card);
+  box-shadow: var(--shadow-clay-sm);
+  transition:
+    transform 150ms ease,
+    box-shadow 150ms ease,
+    border-color 150ms ease,
+    background-color 150ms ease;
+  &:hover {
+    transform: translateY(-1px);
+    border-color: color-mix(in oklab, var(--price-accent) 45%, transparent);
+  }
+  &:active {
+    transform: translateY(0) scale(0.985);
+  }
+}
+
+@utility price-chip-active {
+  border-color: color-mix(in oklab, var(--price-accent) 65%, transparent);
+  background-color: color-mix(in oklab, var(--price-accent) 12%, var(--color-card));
+  box-shadow:
+    0 0 0 1px color-mix(in oklab, var(--price-accent) 35%, transparent),
+    var(--shadow-clay-sm);
+}
+
+@utility price-soft {
+  background-color: color-mix(in oklab, var(--price-accent) 9%, var(--color-card));
+}
+
+@utility price-ink {
+  color: color-mix(in oklab, var(--price-accent) 85%, var(--color-foreground));
+}
+
+@utility price-featured {
+  border-color: color-mix(in oklab, var(--price-accent) 55%, transparent);
+  box-shadow:
+    0 0 0 1px color-mix(in oklab, var(--price-accent) 30%, transparent),
+    0 18px 44px -22px color-mix(in oklab, var(--price-accent) 60%, transparent),
+    var(--shadow-clay);
+}
+
+@utility price-bar {
+  overflow: hidden;
+  border-radius: 999px;
+  background-color: color-mix(in oklab, var(--color-muted) 75%, var(--color-card));
+}
+
+@utility price-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background-image: linear-gradient(
+    90deg,
+    color-mix(in oklab, var(--price-accent) 55%, var(--color-card)),
+    var(--price-accent)
+  );
+  transition: width 520ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes price-pop {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@utility price-pop {
+  animation: price-pop 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes price-drift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(2%, -3%, 0) scale(1.07);
+  }
+}
+
+@utility price-aurora {
+  background-image:
+    radial-gradient(
+      38% 42% at 18% 22%,
+      color-mix(in oklab, var(--price-xizmat) 26%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      34% 40% at 80% 16%,
+      color-mix(in oklab, var(--price-biznes) 24%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      42% 46% at 55% 90%,
+      color-mix(in oklab, var(--price-tibbiyot) 22%, transparent),
+      transparent 72%
+    );
+  filter: blur(30px);
+  animation: price-drift 20s ease-in-out infinite;
+}
+
+@utility price-grain {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
+  opacity: 0.04;
+}
+
+@utility price-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  & > div {
+    overflow: hidden;
+  }
+}
+
+@utility price-collapse-open {
+  grid-template-rows: 1fr;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .landing-rise,
   .landing-draw,
-  .landing-sheen::after {
+  .landing-sheen::after,
+  .price-pop,
+  .price-aurora {
     animation: none;
   }
 
   .landing-tilted {
+    transition: none;
+  }
+
+  .price-bar-fill,
+  .price-collapse,
+  .price-chip {
     transition: none;
   }
 }

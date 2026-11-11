@@ -3,7 +3,9 @@
  * nexora-crm.uz 308 orqali shu domenga yo'naltirilgani uchun barcha havolalar ham
  * shu manzilga yoziladi, aks holda Google har bir domenni alohida sahifa deb hisoblaydi.
  */
+import { PLAN_KEYS, PLANS, PRICE_FAMILIES, TRIAL_DAYS, priceOf } from "./billing";
 import { getLang, t, type Lang } from "./i18n";
+import { FAMILY_ORDER, PERIODS, PRICING_FAQ, familyFromPrice, formatPrice } from "./pricing";
 
 export const SITE_ORIGIN = "https://keta.one";
 export const SITE_NAME = "KetaOne";
@@ -113,6 +115,69 @@ export function landingJsonLd(): string {
       description: t(BRAND_DESCRIPTION),
       url: `${SITE_ORIGIN}/`,
       offers: { "@type": "Offer", price: "0", priceCurrency: "UZS", description: "Bepul boshlash" },
+    },
+  ]);
+}
+
+export const PRICING_TITLE = "Tariflar va narxlar — KetaOne";
+
+/** «…dan» narxi ham reestrdan olinadi — sayt bilan meta-teg bir xil raqamni aytadi. */
+export function pricingDescription(): string {
+  return t(
+    "Sohangizga mos CRM tarifi: oyiga {v0} so‘mdan, {n} kun bepul sinov. Yillik to‘lovda 2 oy bepul.",
+    { v0: formatPrice(familyFromPrice("xizmat")), n: TRIAL_DAYS },
+  );
+}
+
+/**
+ * Narx sahifasining strukturali ma'lumoti. Offerlar `billing.ts` reestridan
+ * quriladi va sahifada haqiqatan ko'rinadigan summalar bilan bir xil — Google
+ * uchun «fake rich result» bo'lmaydi. FAQ ham sahifadagi matnning o'zi.
+ */
+export function pricingJsonLd(): string {
+  const url = absoluteUrl("/pricing");
+  const offers = FAMILY_ORDER.flatMap((family) =>
+    PLAN_KEYS.flatMap((plan) =>
+      PERIODS.map((period) => ({
+        "@type": "Offer",
+        name: `${PLANS[plan].name} — ${t(PRICE_FAMILIES[family].name)}`,
+        price: String(priceOf(family, plan, period)),
+        priceCurrency: "UZS",
+        category: period === "month" ? t("Oylik to‘lov") : t("Yillik to‘lov"),
+        availability: "https://schema.org/InStock",
+        url,
+      })),
+    ),
+  );
+  const prices = offers.map((offer) => Number(offer.price));
+  return JSON.stringify([
+    {
+      "@context": "https://schema.org",
+      "@type": "SoftwareApplication",
+      name: SITE_NAME,
+      operatingSystem: "Web, Android",
+      applicationCategory: "BusinessApplication",
+      description: pricingDescription(),
+      url,
+      inLanguage: getLang(),
+      offers: {
+        "@type": "AggregateOffer",
+        priceCurrency: "UZS",
+        lowPrice: String(Math.min(...prices)),
+        highPrice: String(Math.max(...prices)),
+        offerCount: offers.length,
+        offers,
+      },
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      inLanguage: getLang(),
+      mainEntity: PRICING_FAQ.map((item) => ({
+        "@type": "Question",
+        name: t(item.q),
+        acceptedAnswer: { "@type": "Answer", text: t(item.a) },
+      })),
     },
   ]);
 }

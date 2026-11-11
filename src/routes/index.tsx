@@ -51,10 +51,12 @@ import { t } from "@/lib/i18n";
 import { BRAND_DESCRIPTION, BRAND_TITLE, landingJsonLd, seoTags } from "@/lib/seo";
 import { LanguageSwitcher } from "@/components/app/LanguageSwitcher";
 import { INDUSTRIES } from "@/lib/presets";
+import { familyFromPrice, formatPrice } from "@/lib/pricing";
 import { LEGAL_KINDS, LEGAL_LABELS, LEGAL_PATHS } from "@/lib/legal";
 import { CountUp, Reveal } from "@/components/landing/reveal";
 import { DashboardPreview } from "@/components/landing/dashboard-preview";
 import { FeedbackPanel } from "@/components/landing/feedback-panel";
+import { PricingPlans } from "@/components/landing/pricing";
 
 const TITLE = BRAND_TITLE;
 const DESCRIPTION = BRAND_DESCRIPTION;
@@ -68,6 +70,7 @@ const NAV = [
   { href: "#about", label: "Biz haqimizda" },
   { href: "#features", label: "Imkoniyatlar" },
   { href: "#industries", label: "Sohalar" },
+  { href: "#pricing", label: "Tariflar" },
   { href: "#stats", label: "Statistika" },
   { href: "#contact", label: "Aloqa" },
 ];
@@ -207,6 +210,13 @@ function Landing() {
               </li>
             ))}
           </ul>
+          <Link
+            to="/pricing"
+            className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground"
+          >
+            {t("Narxlar: oyiga {v0} so‘mdan", { v0: formatPrice(familyFromPrice("xizmat")) })}
+            <ArrowRight className="size-4" />
+          </Link>
         </div>
 
         <div id="demo">
@@ -319,6 +329,24 @@ function Landing() {
               ))}
             </div>
           </Reveal>
+        </div>
+      </section>
+
+      {/* Narxlar — bitta interaktiv bo'lim: soha tanlanadi, narx reestrdan keladi */}
+      <section id="pricing" className="mx-auto w-full max-w-6xl scroll-mt-24 px-4 py-12">
+        <Reveal className="max-w-2xl">
+          <p className="text-sm font-medium text-muted-foreground">{t("Narxlar")}</p>
+          <h2 className="mt-2 font-display text-2xl font-semibold text-foreground sm:text-3xl">
+            {t("Sohangizni tanlang — narx o'zi moslashadi")}
+          </h2>
+          <p className="mt-3 text-sm text-muted-foreground">
+            {t(
+              "Uchta narx oilasi: xizmat ko'rsatish, o'suvchi biznes, tibbiyot va ta'lim. Har birida Start, Pro va Max tariflari bor.",
+            )}
+          </p>
+        </Reveal>
+        <div className="mt-8">
+          <PricingPlans variant="section" />
         </div>
       </section>
 

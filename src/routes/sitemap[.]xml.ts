@@ -15,6 +15,7 @@ export const Route = createFileRoute("/sitemap.xml")({
       GET: async () => {
         const entries: SitemapEntry[] = [
           { path: "/", lastmod: new Date().toISOString() },
+          { path: "/pricing", lastmod: new Date().toISOString() },
           ...LEGAL_KINDS.map((kind) => ({ path: LEGAL_PATHS[kind], lastmod: LEGAL_UPDATED })),
         ];
         try {
