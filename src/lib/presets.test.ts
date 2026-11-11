@@ -641,6 +641,22 @@ describe("preset registry", () => {
     }
   });
 
+  test("ecommerce, SMM, qurilish va universal: to'lovlar bitta bo'lim, eski havola ishlaydi", () => {
+    for (const id of ["ecommerce", "smm", "qurilish", "universal"]) {
+      const menu = menuForPreset(id);
+      expect(menu.filter((item) => item.to === "/dashboard/payments").length).toBe(1);
+      expect(menu.some((item) => item.to === "/dashboard/crm/tolovlar")).toBe(false);
+      expect(isModuleEnabled(id, "tolovlar")).toBe(false);
+      // Modul sahifasiga to'g'ridan-to'g'ri kirgan eski biznes haqiqiy daftariga tushadi.
+      expect(crmConfigForPreset(id).modules.find((m) => m.key === "tolovlar")?.link).toBe(
+        "/dashboard/payments",
+      );
+      expect(new Set(menu.map((item) => item.label)).size).toBe(menu.length);
+    }
+    expect(coreTerm("smm", "payments").many).toBe("Oylik to‘lovlar");
+    expect(coreTerm("qurilish", "payments").many).toBe("Avanslar va to‘lovlar");
+  });
+
   test("sahifasi bo'lmagan (yashirin) modulga bog'lanish qolmaydi", () => {
     // Bog'lanish yashirin modulga qolsa, forma eski yozuvni ko'rsatadi-yu, tezkor
     // "yangi qo'shish" "Modul o'chirilgan" xatosi bilan qaytadi.

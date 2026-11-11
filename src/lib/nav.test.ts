@@ -2,7 +2,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { buildNavItems, mobileTabsForNav } from "@/lib/nav";
-import { enabledModuleKeys, isClubPreset, menuForPreset, PRESETS } from "@/lib/presets";
+import { crmConfigForPreset, enabledModuleKeys, isClubPreset, menuForPreset, PRESETS } from "@/lib/presets";
 
 function crm(overrides = {}) {
   return {
@@ -97,17 +97,53 @@ describe("sidebar navigation", () => {
     expect(items.map((i) => i.to)).toContain("/dashboard/employees");
   });
 
+  test("to'lovlar faqat yadro sahifasida turadi — eski saqlangan modul ham qaytmaydi", () => {
+    for (const presetId of ["ecommerce", "smm", "qurilish", "universal"]) {
+      const items = buildNavItems(
+        crm({
+          industry: presetId,
+          config: { presetId, modules: [{ key: "tolovlar", label: "To‘lovlar" }] },
+        }),
+      );
+      expect(items.filter((i) => i.to === "/dashboard/payments").length).toBe(1);
+      expect(items.some((i) => i.to === "/dashboard/crm/tolovlar")).toBe(false);
+    }
+    // Soha o'z nomini saqlaydi: bitta bo'lim, lekin SMM/qurilish atamasi bilan.
+    const label = (id) =>
+      buildNavItems(crm({ industry: id, config: { presetId: id, modules: [] } })).find(
+        (i) => i.to === "/dashboard/payments",
+      )?.label;
+    expect(label("ecommerce")).toBe("To‘lovlar");
+    expect(label("smm")).toBe("Oylik to‘lovlar");
+    expect(label("qurilish")).toBe("Avanslar va to‘lovlar");
+  });
+
+  test("hech bir presetda to'lovlar ikkita bo'lib chiqmaydi", () => {
+    for (const presetId of Object.keys(PRESETS)) {
+      const items = buildNavItems(
+        crm({
+          industry: presetId,
+          config: { presetId, modules: crmConfigForPreset(presetId).modules },
+        }),
+      );
+      const entries = items.filter(
+        (i) => i.to === "/dashboard/payments" || i.to === "/dashboard/crm/tolovlar",
+      );
+      expect(entries.length).toBeLessThanOrEqual(1);
+    }
+  });
+
   test("a CRM module sharing a built-in name is suffixed, not hidden", () => {
     const items = buildNavItems(
       crm({
-        industry: "ecommerce",
-        config: { presetId: "ecommerce", modules: [{ key: "tolovlar", label: "To‘lovlar" }] },
+        industry: "universal",
+        config: { presetId: "universal", modules: [{ key: "mijozlar_crm", label: "Mijozlar" }] },
       }),
     );
-    const payments = items.filter((i) => i.label.startsWith("To‘lovlar"));
-    expect(payments.map((i) => i.to)).toContain("/dashboard/payments");
-    expect(payments.map((i) => i.to)).toContain("/dashboard/crm/tolovlar");
-    expect(payments.find((i) => i.to === "/dashboard/crm/tolovlar")?.label).toBe("To‘lovlar (CRM)");
+    const customers = items.filter((i) => i.label.startsWith("Mijozlar"));
+    expect(customers.map((i) => i.to)).toContain("/dashboard/customers");
+    expect(customers.map((i) => i.to)).toContain("/dashboard/crm/mijozlar_crm");
+    expect(customers.find((i) => i.to === "/dashboard/crm/mijozlar_crm")?.label).toBe("Mijozlar (CRM)");
   });
 });
 

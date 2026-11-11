@@ -153,7 +153,7 @@ export interface IndustryPreset {
   singles?: Partial<Record<CoreKey, string>>;
   /** One entry per dynamic (non-linked) module of the industry config. */
   industryItems: PresetMenuItem[];
-  /** Industry modules this preset does not use at all. */
+  /** Industry modules this preset does not use at all — also drop their `industryItems` entry. */
   hiddenModuleKeys: string[];
   /** Core sections this preset never shows — menu, cross-page links and the pages themselves. */
   hiddenCoreKeys?: CoreKey[];
@@ -410,9 +410,6 @@ const CLUB_ONLY_ROUTES: string[] = [
 function dynamicItem(key: string, label: string, icon: string): PresetMenuItem {
   return { to: `/dashboard/crm/${key}`, label, icon, section: "industry" };
 }
-
-/** Payment module label differs per industry; the payload is shared. */
-const paymentsItem = (label = "To‘lovlar") => dynamicItem("tolovlar", label, "wallet");
 
 /** Patient-data modules: hidden from roles without `medical.view` (server enforces too). */
 const medicalItem = (key: string, label: string, icon: string): PresetMenuItem => ({
@@ -722,8 +719,8 @@ const PRESET_LIST: IndustryPreset[] = [
     singles: { products: "Mahsulot" },
     customerForm: FORM_SHOP,
     customerNextSteps: NEXT_SHOP,
-    industryItems: [paymentsItem()],
-    hiddenModuleKeys: [],
+    industryItems: [],
+    hiddenModuleKeys: ["tolovlar"],
     reports: ["revenue", "expenses", "profit", "customers", "stock"],
     defaults: DEFAULTS,
   },
@@ -869,16 +866,19 @@ const PRESET_LIST: IndustryPreset[] = [
       "payroll",
       "team",
     ],
-    labels: { orders: "Bajarilgan ishlar", products: "Ishlar va materiallar" },
+    labels: {
+      orders: "Bajarilgan ishlar",
+      products: "Ishlar va materiallar",
+      payments: "Avanslar va to‘lovlar",
+    },
     singles: { orders: "Bajarilgan ish", products: "Ish yoki material" },
     customerForm: FORM_PROJECT,
     customerNextSteps: NEXT_PROJECT,
     industryItems: [
       dynamicItem("loyihalar", "Loyihalar", "building"),
       dynamicItem("pudratchilar", "Pudratchilar", "user"),
-      paymentsItem("Avanslar va to‘lovlar"),
     ],
-    hiddenModuleKeys: [],
+    hiddenModuleKeys: ["tolovlar"],
     reports: ["revenue", "expenses", "profit", "customers", "staff", "stock"],
     defaults: DEFAULTS,
   },
@@ -919,15 +919,12 @@ const PRESET_LIST: IndustryPreset[] = [
     description: "Mijozlar, loyihalar, kontent vazifalari va oylik to‘lovlar.",
     bookingType: "project_meeting",
     extraCoreKeys: ["pipeline", "tasks", "payments", "finance", "employees", "team"],
-    labels: { products: "Xizmat paketlari" },
+    labels: { products: "Xizmat paketlari", payments: "Oylik to‘lovlar" },
     singles: { products: "Xizmat paketi" },
     customerForm: FORM_AGENCY,
     customerNextSteps: NEXT_AGENCY,
-    industryItems: [
-      dynamicItem("loyihalar", "Loyihalar", "building"),
-      paymentsItem("Oylik to‘lovlar"),
-    ],
-    hiddenModuleKeys: [],
+    industryItems: [dynamicItem("loyihalar", "Loyihalar", "building")],
+    hiddenModuleKeys: ["tolovlar"],
     reports: ["revenue", "expenses", "profit", "customers", "pipeline", "staff"],
     defaults: DEFAULTS,
   },
@@ -991,8 +988,8 @@ const PRESET_LIST: IndustryPreset[] = [
     labels: {},
     customerForm: FORM_UNIVERSAL,
     customerNextSteps: NEXT_GENERIC,
-    industryItems: [paymentsItem()],
-    hiddenModuleKeys: [],
+    industryItems: [],
+    hiddenModuleKeys: ["tolovlar"],
     reports: ["revenue", "expenses", "profit", "customers", "pipeline", "appointments"],
     defaults: DEFAULTS,
   },

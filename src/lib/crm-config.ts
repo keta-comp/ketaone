@@ -207,7 +207,7 @@ const GENERIC_MODULES: CrmModule[] = [
   { key: "mijozlar", label: "Mijozlar", icon: "users", link: "/dashboard/customers" },
   { key: "buyurtmalar", label: "Buyurtmalar", icon: "cart", link: "/dashboard/orders" },
   { key: "mahsulotlar", label: "Mahsulotlar / Xizmatlar", icon: "package", link: "/dashboard/products" },
-  paymentModule(),
+  paymentModule("To‘lovlar", "/dashboard/payments"),
 ];
 
 export const GENERIC_PRESET: CrmConfigData = preset({
@@ -384,7 +384,7 @@ const BASE_PRESETS: Record<string, CrmConfigData> = {
       { key: "mijozlar", label: "Mijozlar", icon: "users", link: "/dashboard/customers" },
       { key: "mahsulotlar", label: "Mahsulotlar", icon: "package", link: "/dashboard/products" },
       { key: "ombor", label: "Ombor", icon: "boxes", link: "/dashboard/inventory" },
-      paymentModule(),
+      paymentModule("To‘lovlar", "/dashboard/payments"),
     ],
     pipelineStages: ["Yangi buyurtma", "Tasdiqlandi", "Tayyorlanmoqda", "Yetkazilmoqda", "Yetkazildi", "Yakunlandi"],
     terminology: { customer: "Mijoz", lead: "Buyurtma", order: "Buyurtma" },
@@ -565,7 +565,7 @@ const BASE_PRESETS: Record<string, CrmConfigData> = {
         icon: "user",
         fields: [textField("ism", "Ism"), phoneField(), textField("mutaxassislik", "Mutaxassislik"), noteField()],
       },
-      paymentModule(),
+      paymentModule("To‘lovlar", "/dashboard/payments"),
     ],
     pipelineStages: ["Yangi murojaat", "Smeta", "Shartnoma", "Ishlanmoqda", "To‘lov", "Yakunlandi"],
     terminology: { customer: "Mijoz", lead: "Murojaat", order: "Loyiha" },
@@ -613,7 +613,7 @@ const BASE_PRESETS: Record<string, CrmConfigData> = {
           noteField(),
         ],
       },
-      paymentModule(),
+      paymentModule("To‘lovlar", "/dashboard/payments"),
     ],
     pipelineStages: ["Yangi murojaat", "Prezentatsiya", "Shartnoma", "Ishlanmoqda", "To‘lov", "Yakunlandi"],
     terminology: { customer: "Mijoz", lead: "Murojaat", order: "Proyekt" },
