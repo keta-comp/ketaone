@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
+import { Clock, Phone, Scissors } from "lucide-react";
 import { toast } from "sonner";
 
 import { BookingLinkCard } from "@/components/app/booking-link-card";
@@ -30,8 +31,10 @@ import {
   issueLogoUploadUrl,
   removeBrandingLogo,
   saveBranding,
+  saveBrandName,
   saveBusinessSettings,
 } from "@/lib/settings.functions";
+import { BRAND_NAME_MAX, cleanBrandName } from "@/lib/brand-name";
 import { cn } from "@/lib/utils";
 import { t } from "@/lib/i18n";
 import { uploadToStorage } from "@/lib/storage-upload";
@@ -83,7 +86,8 @@ function SettingsPage() {
 
       {business ? (
         <BusinessForm
-          key={business.id}
+          // Nom «Brend va aloqa»da o'zgarsa, bu forma eski nomni qayta yozib yubormasin.
+          key={`${business.id}-${business.business_name}`}
           initial={business}
           onSave={(values) => businessMutation.mutate(values as never)}
           saving={businessMutation.isPending}
@@ -94,9 +98,11 @@ function SettingsPage() {
 
       {business ? (
         <BrandingCard
-          key={`${settings.data.businessId}-${business.logo_path}`}
+          key={`${settings.data.businessId}-${business.logo_path}-${settings.data.brandName}`}
+          initialName={settings.data.brandName || business.business_name}
           initialPhone={business.phone}
           initialLogoPath={business.logo_path}
+          hours={business.working_hours}
         />
       ) : null}
     </>
@@ -402,14 +408,20 @@ const LOGO_TYPES: Record<string, string> = {
 };
 
 function BrandingCard({
+  initialName,
   initialPhone,
   initialLogoPath,
+  hours,
 }: {
+  initialName: string;
   initialPhone: string;
   initialLogoPath: string;
+  hours: string;
 }) {
   const queryClient = useQueryClient();
   const save = useServerFn(saveBranding);
+  const saveName = useServerFn(saveBrandName);
+  const [name, setName] = useState(initialName);
   const [phone, setPhone] = useState(initialPhone);
   const [logoPath, setLogoPath] = useState(initialLogoPath);
   const [previewKey, setPreviewKey] = useState(() => Date.now());
@@ -425,6 +437,25 @@ function BrandingCard({
     setBusy(true);
     try {
       await save({ data: patch });
+      toast.success(t("Saqlandi"));
+      void queryClient.invalidateQueries({ queryKey: ["settings"] });
+    } catch (error) {
+      toast.error(friendlyError(error, t("Saqlash amalga oshmadi")));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const persistName = async () => {
+    const clean = cleanBrandName(name);
+    if (!clean) {
+      toast.error(t("Brend nomini yozing"));
+      return;
+    }
+    setBusy(true);
+    try {
+      const saved = await saveName({ data: { name: clean } });
+      setName(saved.name);
       toast.success(t("Saqlandi"));
       void queryClient.invalidateQueries({ queryKey: ["settings"] });
     } catch (error) {
@@ -480,61 +511,143 @@ function BrandingCard({
         </p>
       </div>
 
-      <div className="flex flex-wrap items-center gap-4">
-        <div className="flex size-16 items-center justify-center overflow-hidden rounded-2xl bg-muted">
-          {logoPath && logoUrl.data?.url ? (
-            <img
-              src={logoUrl.data.url}
-              alt={t("Logotip")}
-              className="size-full object-contain"
-            />
-          ) : (
-            <span className="text-xs text-muted-foreground">{t("Logotip yo‘q")}</span>
-          )}
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <label className="cursor-pointer">
-            <input
-              type="file"
-              accept={Object.keys(LOGO_TYPES).join(",")}
-              className="sr-only"
-              disabled={busy}
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                event.target.value = "";
-                if (file) void uploadLogo(file);
-              }}
-            />
-            <span className="inline-flex h-9 items-center rounded-md border border-input bg-background px-4 text-sm font-medium hover:bg-accent">
-              {logoPath ? t("Almashtirish") : t("Logotip yuklash")}
-            </span>
-          </label>
-          {logoPath ? (
-            <Button variant="outline" onClick={() => void removeLogo()} disabled={busy}>
-              {t("Olib tashlash")}
-            </Button>
-          ) : null}
-        </div>
-      </div>
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_17rem]">
+        <div className="space-y-4">
+          <div>
+            <Label htmlFor="b-brand">{t("Brend nomi")}</Label>
+            <div className="mt-1 flex gap-2">
+              <Input
+                id="b-brand"
+                value={name}
+                maxLength={BRAND_NAME_MAX}
+                onChange={(event) => setName(event.target.value)}
+                placeholder={t("Masalan: Keta Beauty")}
+                className="min-w-0 flex-1"
+              />
+              <Button
+                onClick={() => void persistName()}
+                disabled={busy || !cleanBrandName(name) || cleanBrandName(name) === initialName}
+              >
+                {t("Saqlash")}
+              </Button>
+            </div>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {t("Bu nom onlayn qabul sahifasining sarlavhasi bo‘ladi.")}
+            </p>
+          </div>
 
-      <div className="max-w-sm">
-        <Label htmlFor="b-phone">{t("Biznes telefoni")}</Label>
-        <div className="mt-1 flex gap-2">
-          <Input
-            id="b-phone"
-            value={phone}
-            onChange={(event) => setPhone(event.target.value)}
-            placeholder="+998 90 123 45 67"
-          />
-          <Button onClick={() => void persist({ phone })} disabled={busy}>
-            {t("Saqlash")}
-          </Button>
+          <div className="flex flex-wrap items-center gap-4">
+            <div className="flex size-16 items-center justify-center overflow-hidden rounded-2xl bg-muted">
+              {logoPath && logoUrl.data?.url ? (
+                <img
+                  src={logoUrl.data.url}
+                  alt={t("Logotip")}
+                  className="size-full object-contain"
+                />
+              ) : (
+                <span className="text-xs text-muted-foreground">{t("Logotip yo‘q")}</span>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <label className="cursor-pointer">
+                <input
+                  type="file"
+                  accept={Object.keys(LOGO_TYPES).join(",")}
+                  className="sr-only"
+                  disabled={busy}
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    event.target.value = "";
+                    if (file) void uploadLogo(file);
+                  }}
+                />
+                <span className="inline-flex h-9 items-center rounded-md border border-input bg-background px-4 text-sm font-medium hover:bg-accent">
+                  {logoPath ? t("Almashtirish") : t("Logotip yuklash")}
+                </span>
+              </label>
+              {logoPath ? (
+                <Button variant="outline" onClick={() => void removeLogo()} disabled={busy}>
+                  {t("Olib tashlash")}
+                </Button>
+              ) : null}
+            </div>
+          </div>
+
+          <div className="max-w-sm">
+            <Label htmlFor="b-phone">{t("Biznes telefoni")}</Label>
+            <div className="mt-1 flex gap-2">
+              <Input
+                id="b-phone"
+                value={phone}
+                onChange={(event) => setPhone(event.target.value)}
+                placeholder="+998 90 123 45 67"
+              />
+              <Button onClick={() => void persist({ phone })} disabled={busy}>
+                {t("Saqlash")}
+              </Button>
+            </div>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {t("Mijozlar shu raqamni onlayn qabul sahifasida bosib bog‘lanadi.")}
+            </p>
+          </div>
         </div>
-        <p className="mt-1 text-xs text-muted-foreground">
-          {t("Mijozlar shu raqamni onlayn qabul sahifasida bosib bog‘lanadi.")}
-        </p>
+
+        <BookingHeaderPreview
+          name={cleanBrandName(name)}
+          phone={phone.trim()}
+          hours={hours.trim()}
+          logoUrl={logoPath ? (logoUrl.data?.url ?? "") : ""}
+        />
       </div>
     </section>
+  );
+}
+
+/** Ommaviy bron sarlavhasining ko‘rinishi — mijoz ko‘radigan tartib bilan bir xil. */
+function BookingHeaderPreview({
+  name,
+  phone,
+  hours,
+  logoUrl,
+}: {
+  name: string;
+  phone: string;
+  hours: string;
+  logoUrl: string;
+}) {
+  return (
+    <div className="rounded-2xl border bg-muted/30 p-3">
+      <p className="text-xs font-medium text-muted-foreground">{t("Mijoz shunday ko‘radi")}</p>
+      <div className="mt-2 rounded-2xl bg-background p-4 text-center">
+        {logoUrl ? (
+          <img
+            src={logoUrl}
+            alt={t("Logotip")}
+            className="mx-auto size-16 rounded-2xl object-contain"
+          />
+        ) : (
+          <div className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-primary/10">
+            <Scissors className="size-6 text-primary" />
+          </div>
+        )}
+        <p className="mt-3 break-words font-display text-xl font-semibold">
+          {name || t("Brend nomi")}
+        </p>
+        <p className="text-sm text-muted-foreground">{t("Onlayn qabul — vaqtingizni tanlang")}</p>
+        {phone ? (
+          <p className="mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-primary">
+            <Phone className="size-4" />
+            {phone}
+          </p>
+        ) : null}
+        {hours ? (
+          <p className="mt-1 flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
+            <Clock className="size-3.5" />
+            {hours}
+          </p>
+        ) : null}
+      </div>
+    </div>
   );
 }
 
@@ -579,7 +692,10 @@ function BusinessForm({
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
           <Label htmlFor="b-name">{t("Biznes nomi")}</Label>
-          <Input id="b-name" {...field("business_name")} required />
+          <Input id="b-name" {...field("business_name")} maxLength={BRAND_NAME_MAX} required />
+          <p className="mt-1 text-xs text-muted-foreground">
+            {t("Bu nom onlayn qabul sahifasining sarlavhasi bo‘ladi.")}
+          </p>
         </div>
         <div>
           <Label htmlFor="b-currency">{t("Valyuta")}</Label>

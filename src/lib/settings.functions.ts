@@ -3,6 +3,7 @@ import type { DbClient } from "./pg-rest.server";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/lib/auth-middleware";
+import { BRAND_NAME_MAX, cleanBrandName } from "./brand-name";
 import { compact } from "./compact";
 
 /** Settings writes are admin-only (enforced by RLS too — this gives a clear message). */
@@ -20,16 +21,20 @@ export const getSettings = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { requireBusinessId } = await import("./tenant.server");
     const businessId = await requireBusinessId(context.supabase);
-    const [business, ai, adminFlag] = await Promise.all([
+    const [business, ai, adminFlag, brand] = await Promise.all([
       context.supabase.from("business_settings").select("*").limit(1).maybeSingle(),
       context.supabase.from("ai_settings").select("*").limit(1).maybeSingle(),
       context.supabase.rpc("is_business_admin", { _business_id: businessId }),
+      context.supabase.from("businesses").select("name").eq("id", businessId).maybeSingle(),
     ]);
     if (business.error) throw new Error(business.error.message);
     if (ai.error) throw new Error(ai.error.message);
+    if (brand.error) throw new Error(brand.error.message);
     return {
       businessId,
       business: business.data,
+      // Ommaviy bron sarlavhasi aynan shu nom — sozlamalar kartochkasi uni ko'rsatadi.
+      brandName: (brand.data?.name as string | undefined) ?? "",
       ai: ai.data,
       aiKeyConfigured: Boolean(process.env["LOVABLE_API_KEY"]),
       isAdmin: adminFlag.data === true,
@@ -61,6 +66,16 @@ export const saveBusinessSettings = createServerFn({ method: "POST" })
       .update(compact(patch) as never)
       .eq("id", id);
     if (error) throw new Error(error.message);
+    // Bilimlardagi nom ommaviy bron sarlavhasi bilan bir xil qoladi. `businesses`ni
+    // RLS faqat egasiga yangilashga ruxsat beradi — admin yozsa 0 qator, xato yo'q.
+    const name = cleanBrandName(patch.business_name);
+    if (name) {
+      const { error: nameError } = await context.supabase
+        .from("businesses")
+        .update({ name })
+        .eq("id", businessId);
+      if (nameError) throw new Error(nameError.message);
+    }
     const { invalidateSettingsCache } = await import("./agent.server");
     invalidateSettingsCache(businessId);
     return { ok: true };
@@ -85,6 +100,38 @@ export const saveBranding = createServerFn({ method: "POST" })
       .eq("business_id", businessId);
     if (error) throw new Error(error.message);
     return { ok: true };
+  });
+
+/**
+ * Brend nomi — ommaviy bron sahifasining sarlavhasi (`businesses.name`) va AI
+ * bilimlaridagi nom (`business_settings.business_name`) bir vaqtda yangilanadi.
+ */
+export const saveBrandName = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z.object({ name: z.string().min(1).max(BRAND_NAME_MAX) }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const businessId = await requireBusinessAdmin(context.supabase);
+    const name = cleanBrandName(data.name);
+    if (!name) throw new Error("Brend nomini yozing.");
+    const { data: renamed, error } = await context.supabase
+      .from("businesses")
+      .update({ name })
+      .eq("id", businessId)
+      .select("id");
+    if (error) throw new Error(error.message);
+    // RLS `businesses`ni faqat egasiga yangilatadi: admin uchun jim 0 qator qaytadi,
+    // shuning uchun «Saqlandi» deb aldamasdan aniq xabar beramiz.
+    if (!renamed?.length) throw new Error("Biznes nomini faqat biznes egasi o'zgartira oladi.");
+    const { error: settingsError } = await context.supabase
+      .from("business_settings")
+      .update({ business_name: name })
+      .eq("business_id", businessId);
+    if (settingsError) throw new Error(settingsError.message);
+    const { invalidateSettingsCache } = await import("./agent.server");
+    invalidateSettingsCache(businessId);
+    return { ok: true, name };
   });
 
 const LOGO_SUFFIX: Record<string, string> = {
