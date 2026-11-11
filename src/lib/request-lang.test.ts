@@ -16,6 +16,12 @@ describe("ommaviy sahifalar serverda qoraqalpoqcha quriladi", () => {
     expect(requestLang(request("/b/nur-salon"))).toBe("kaa");
   });
 
+  test("narx sahifasi ham ommaviy — landing bilan bir tilda", () => {
+    expect(requestLang(request("/pricing"))).toBe("kaa");
+    expect(requestLang(request("/pricing?soha=oquv&davri=year"))).toBe("kaa");
+    expect(requestLang(request("/pricing", "ketaone-lang=uz"))).toBe("uz");
+  });
+
   test("kabinet va auth avvalgidek o'zbekcha", () => {
     expect(requestLang(request("/dashboard"))).toBe("uz");
     expect(requestLang(request("/auth?mode=login"))).toBe("uz");
