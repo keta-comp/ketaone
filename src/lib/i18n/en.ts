@@ -2076,6 +2076,11 @@ const table: Record<string, string> = {
   "Kurs, o‘qituvchi, sig‘im va oylik narx — bitta guruhda.":
     "Course, teacher, capacity and monthly price — in one group.",
   "Guruh saqlandi": "Group saved",
+  "Ikkinchi kursga chegirma": "Discount for the second course",
+  "Chegirma foizi": "Discount percent",
+  "Chegirma saqlandi": "Discount saved",
+  "O‘quvchining boshqa faol kursi bo‘lsa, yangi qo‘shilayotgan guruhning oylik narxi shu foizga pasayadi. Avval yozilgan narxlar o‘zgarmaydi.":
+    "If the student already has another active course, the monthly price of the newly added group is lowered by this percent. Prices recorded earlier do not change.",
   "Guruh nomi va kursni tanlang.": "Enter a group name and choose a course.",
   "{many} shu guruhga birinadi — davomat va oylik guruh bo‘yicha yuritiladi.":
     "{many} are assigned to this group — attendance and monthly fees are tracked per group.",

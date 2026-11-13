@@ -1388,6 +1388,8 @@ export const businessSettings = pgTable("business_settings", {
 	depositCard: text("deposit_card").default('').notNull(),
 	depositLink: text("deposit_link").default('').notNull(),
 	depositAmount: numeric("deposit_amount", { precision: 14, scale:  2 }).default('0').notNull(),
+	multiCourseDiscountEnabled: boolean("multi_course_discount_enabled").default(false).notNull(),
+	multiCourseDiscountPercent: numeric("multi_course_discount_percent", { precision: 5, scale:  2 }).default('0').notNull(),
 }, (table) => [
 	foreignKey({
 			columns: [table.businessId],

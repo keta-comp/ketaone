@@ -2076,6 +2076,11 @@ const table: Record<string, string> = {
   "Kurs, o‘qituvchi, sig‘im va oylik narx — bitta guruhda.":
     "Курс, преподаватель, вместимость и месячная цена — в одной группе.",
   "Guruh saqlandi": "Группа сохранена",
+  "Ikkinchi kursga chegirma": "Скидка на второй курс",
+  "Chegirma foizi": "Процент скидки",
+  "Chegirma saqlandi": "Скидка сохранена",
+  "O‘quvchining boshqa faol kursi bo‘lsa, yangi qo‘shilayotgan guruhning oylik narxi shu foizga pasayadi. Avval yozilgan narxlar o‘zgarmaydi.":
+    "Если у ученика уже есть другой активный курс, месячная стоимость добавляемой группы снижается на этот процент. Ранее записанные цены не меняются.",
   "Guruh nomi va kursni tanlang.": "Укажите название группы и выберите курс.",
   "{many} shu guruhga birinadi — davomat va oylik guruh bo‘yicha yuritiladi.":
     "{many} закрепляются за этой группой — посещаемость и оплата ведутся по группе.",

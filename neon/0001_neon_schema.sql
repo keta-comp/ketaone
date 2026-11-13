@@ -3806,6 +3806,15 @@ ALTER TABLE public.billing_invoices
   ADD COLUMN IF NOT EXISTS period TEXT NOT NULL DEFAULT 'month'
     CHECK (period IN ('month', 'year'));
 
+-- ============ 2026-11-13: ikkinchi kurs uchun chegirma ============
+-- O'quv markazida bitta o'quvchi ikkinchi (yoki keyingi) kursga qo'shilganda
+-- yangi a'zolikka narx shu foiz bilan yoziladi. Birinchi kursning yozilgan
+-- narzi o'zgarmaydi; tugma o'chiq bizneslarda hech narsa o'zgarmaydi.
+ALTER TABLE public.business_settings
+  ADD COLUMN IF NOT EXISTS multi_course_discount_enabled BOOLEAN NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS multi_course_discount_percent NUMERIC(5,2) NOT NULL DEFAULT 0
+    CHECK (multi_course_discount_percent BETWEEN 0 AND 100);
+
 -- ============ epilogue ============
 -- Migratsiyalar yaratgan barcha ketma-ketliklarga huquq (default privileges
 -- faqat keyingi obyektlarga ta'sir qiladi). Jadval huquqlari har migratsiyada

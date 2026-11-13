@@ -25,6 +25,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { listEmployees } from "@/lib/employees.functions";
 import { getTeam } from "@/lib/members.functions";
 import { setTeacherPercent } from "@/lib/payroll.functions";
@@ -46,10 +47,12 @@ import {
 import {
   addStudyGroupMembers,
   generateGroupTuition,
+  getCourseDiscount,
   listStudyGroupMembers,
   listStudyGroups,
   payGroupTuition,
   removeStudyGroupMember,
+  saveCourseDiscount,
   saveStudyGroup,
   setStudyGroupMemberPrice,
 } from "@/lib/groups.functions";
@@ -172,6 +175,8 @@ function GroupsPage() {
   const team = useQuery({ queryKey: ["team"], queryFn: () => fetchTeam() });
   // Foizni o'zgartirish maosh qoidasini yozadi — hisob-kitob bilan bir xil ruxsat.
   const mayEditPercent = can(team.data?.myRole, "finance.view");
+  // Chegirma ham pul qoidasi — faqat egasi va admin yoqadi.
+  const mayManageDiscount = can(team.data?.myRole, "settings.manage");
 
   const rows = useMemo(() => {
     const all = groups.data ?? [];
@@ -272,6 +277,8 @@ function GroupsPage() {
           </Button>
         }
       />
+
+      <CourseDiscountSettings mayManage={mayManageDiscount} />
 
       {prefill.student ? (
         <AssignStudent
@@ -768,6 +775,75 @@ function TeacherPercent({
           </Button>
         </div>
       ) : null}
+    </div>
+  );
+}
+
+/**
+ * Ikkinchi kurs uchun chegirma — foizni egasi o‘zi kiritadi.
+ *
+ * Qator ikki holatda ko‘rsatilmaydi: ruxsat bo‘lmaganda (saqlab bo‘lmaydigan
+ * tugma kerak emas) va ustunlar hali migratsiya qilinmagan bazada
+ * (`ready: false`) — yarim sozlama egani adashtirmaydi. Chegirma faqat yangi
+ * qo‘shilayotgan a'zoning narxiga yoziladi, avvalgi narxlar o‘zgarmaydi.
+ */
+function CourseDiscountSettings({ mayManage }: { mayManage: boolean }) {
+  const queryClient = useQueryClient();
+  const fetchDiscount = useServerFn(getCourseDiscount);
+  const persistDiscount = useServerFn(saveCourseDiscount);
+  const [draft, setDraft] = useState<{ enabled: boolean; percent: string } | null>(null);
+
+  const settings = useQuery({
+    queryKey: ["course-discount"],
+    queryFn: () => fetchDiscount(),
+    enabled: mayManage,
+  });
+  const stored = settings.data?.discount ?? { enabled: false, percent: 0 };
+  const form = draft ?? { enabled: stored.enabled, percent: String(stored.percent) };
+  const percent = Number(form.percent);
+  const valid =
+    Number.isFinite(percent) && percent >= 0 && percent <= 100 && (!form.enabled || percent > 0);
+
+  const mutation = useMutation({
+    mutationFn: () => persistDiscount({ data: { enabled: form.enabled, percent } }),
+    onSuccess: () => {
+      setDraft(null);
+      toast.success(t("Chegirma saqlandi"));
+      void queryClient.invalidateQueries({ queryKey: ["course-discount"] });
+    },
+    onError: (error: unknown) => toast.error(friendlyError(error, t("Saqlanmadi"))),
+  });
+
+  if (!mayManage || !settings.data?.ready) return null;
+
+  return (
+    <div className="clay-panel flex flex-wrap items-center gap-3 p-3">
+      <Switch
+        id="multi-course-discount"
+        checked={form.enabled}
+        onCheckedChange={(checked) => setDraft({ ...form, enabled: checked })}
+      />
+      <Label htmlFor="multi-course-discount" className="text-sm">
+        {t("Ikkinchi kursga chegirma")}
+      </Label>
+      <Input
+        className="w-24"
+        type="number"
+        min="0"
+        max="100"
+        step="1"
+        value={form.percent}
+        onChange={(event) => setDraft({ ...form, percent: event.target.value })}
+        aria-label={t("Chegirma foizi")}
+      />
+      <Button size="sm" disabled={!valid || mutation.isPending} onClick={() => mutation.mutate()}>
+        {t("Saqlash")}
+      </Button>
+      <p className="basis-full text-xs text-muted-foreground">
+        {t(
+          "O‘quvchining boshqa faol kursi bo‘lsa, yangi qo‘shilayotgan guruhning oylik narxi shu foizga pasayadi. Avval yozilgan narxlar o‘zgarmaydi.",
+        )}
+      </p>
     </div>
   );
 }

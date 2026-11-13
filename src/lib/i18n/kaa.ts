@@ -2076,6 +2076,11 @@ const table: Record<string, string> = {
   "Kurs, o‘qituvchi, sig‘im va oylik narx — bitta guruhda.":
     "Kurs, oqıtıwshı, sıyımdılıq hám aylıq baha — bir toparda.",
   "Guruh saqlandi": "Topar saqlandı",
+  "Ikkinchi kursga chegirma": "Ekinshi kursqa shegirme",
+  "Chegirma foizi": "Shegirme piyizi",
+  "Chegirma saqlandi": "Shegirme saqlandı",
+  "O‘quvchining boshqa faol kursi bo‘lsa, yangi qo‘shilayotgan guruhning oylik narxi shu foizga pasayadi. Avval yozilgan narxlar o‘zgarmaydi.":
+    "Oqıwdıń basqa aktiv kursı bolsa, jańa qosılıp atırǵan topardıń aylıq bahası usı piyizde kemeydi. Aldın jazılǵan bahalar ózgelmeydi.",
   "Guruh nomi va kursni tanlang.": "Topar atın hám kurstı tańlań.",
   "{many} shu guruhga birinadi — davomat va oylik guruh bo‘yicha yuritiladi.":
     "{many} usı toparǵa beriledi — dawamat hám aylıq topar boyınsha júrgiziledi.",

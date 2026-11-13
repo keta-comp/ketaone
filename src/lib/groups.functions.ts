@@ -2,8 +2,16 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/lib/auth-middleware";
+import {
+  discountedCoursePrice,
+  normalizeCourseDiscount,
+  normalizePercent,
+  otherCourseIds,
+  readStoredCourseDiscount,
+} from "./course-discount";
 import { requirePermission } from "./guards.server";
 import { planTuitionPayment } from "./education";
+import type { DbClient } from "./pg-rest.server";
 import { GROUP_STATUSES, isFull, lastDayOfMonth, monthKey, monthLabel, tuitionPrice } from "./groups";
 import { monthPeriod, summariseTuition, teacherShare, tuitionWindow, type TuitionPayment } from "./payroll";
 import { filterScopedGroups, scopeAllows, scopeDeniedMessage } from "./teacher-scope";
@@ -387,6 +395,72 @@ export const listStudyGroupMembers = createServerFn({ method: "GET" })
     };
   });
 
+/**
+ * Yangi a'zolikkaga yoziladigan shaxsiy narxlar (`student_id → narx`).
+ *
+ * Chegirma faqat hozir qo'shilayotgan kursga yoziladi: o'quvchining BOSHQA
+ * faol kursi bo'lsa guruh narxi foiz bilan pasayadi, aks holda qatorga
+ * monthly_price umuman tiqilmaydi va guruh narxi o'qiladi. Sozlama o'chiq
+ * yoki ustunlar hali qo'shilmagan bazada birorta qator o'qilmaydi — eski
+ * bizneslarning narxlari jimina o'zgarmaydi.
+ */
+async function membershipPrices(
+  supabase: DbClient,
+  businessId: string,
+  group: { id: string; course_id: string; monthly_price: Money },
+  studentIds: string[],
+): Promise<Map<string, number>> {
+  const prices = new Map<string, number>();
+  if (!studentIds.length) return prices;
+
+  const { data: settingsRow } = await supabase
+    .from("business_settings")
+    .select("*")
+    .eq("business_id", businessId)
+    .limit(1)
+    .maybeSingle();
+  const discount = normalizeCourseDiscount(settingsRow as Record<string, unknown> | null);
+  if (!discount.enabled || discount.percent <= 0) return prices;
+
+  const { data: memberships, error: memberError } = await supabase
+    .from("group_members")
+    .select("student_id, group_id")
+    .eq("business_id", businessId)
+    .eq("status", "active")
+    .in("student_id", studentIds);
+  if (memberError) throw new Error(memberError.message);
+
+  const groupIds = [...new Set((memberships ?? []).map((row) => row.group_id as string))].filter(
+    (id) => id !== group.id,
+  );
+  if (!groupIds.length) return prices;
+
+  const { data: otherGroups, error: groupError } = await supabase
+    .from("study_groups")
+    .select("id, course_id")
+    .eq("business_id", businessId)
+    .in("id", groupIds);
+  if (groupError) throw new Error(groupError.message);
+  const courseOf = new Map((otherGroups ?? []).map((row) => [row.id as string, row.course_id as string]));
+
+  const others = new Map<string, { course_id: string | null }[]>();
+  for (const row of memberships ?? []) {
+    const studentId = row.student_id as string;
+    const list = others.get(studentId) ?? [];
+    list.push({ course_id: (courseOf.get(row.group_id as string) ?? null) as string | null });
+    others.set(studentId, list);
+  }
+  for (const [studentId, rows] of others) {
+    const price = discountedCoursePrice(
+      group.monthly_price,
+      discount.percent,
+      otherCourseIds(rows, group.course_id),
+    );
+    if (price !== null) prices.set(studentId, price);
+  }
+  return prices;
+}
+
 export const addStudyGroupMembers = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) =>
@@ -400,7 +474,7 @@ export const addStudyGroupMembers = createServerFn({ method: "POST" })
     );
     const { data: group } = await context.supabase
       .from("study_groups")
-      .select("id, name, capacity")
+      .select("id, name, capacity, course_id, monthly_price")
       .eq("id", data.groupId)
       .eq("business_id", businessId)
       .maybeSingle();
@@ -433,6 +507,7 @@ export const addStudyGroupMembers = createServerFn({ method: "POST" })
     }
 
     const now = new Date().toISOString();
+    const prices = await membershipPrices(context.supabase, businessId, group, toAdd);
     for (const studentId of toAdd) {
       if (known.has(studentId)) {
         const { error } = await context.supabase
@@ -449,6 +524,7 @@ export const addStudyGroupMembers = createServerFn({ method: "POST" })
           business_id: businessId,
           status: "active",
           joined_at: now,
+          ...(prices.has(studentId) ? { monthly_price: prices.get(studentId) } : {}),
         });
         if (error) throw new Error(error.message);
       }
@@ -500,18 +576,20 @@ export const syncStudentGroups = createServerFn({ method: "POST" })
     if (studentError) throw new Error(studentError.message);
     if (!ownStudent) throw new Error("O‘quvchi topilmadi.");
 
-    let ownGroupIds = new Set<string>();
+    const ownGroups = new Map<string, { id: string; course_id: string; monthly_price: Money }>();
     if (wanted.size) {
-      const { data: ownGroups, error: groupError } = await context.supabase
+      const { data: ownedRows, error: groupError } = await context.supabase
         .from("study_groups")
-        .select("id")
+        .select("id, course_id, monthly_price")
         .eq("business_id", businessId)
         .in("id", [...wanted]);
       if (groupError) throw new Error(groupError.message);
-      ownGroupIds = new Set((ownGroups ?? []).map((row: { id: string }) => row.id));
+      for (const row of ownedRows ?? []) {
+        ownGroups.set(row.id as string, row as { id: string; course_id: string; monthly_price: Money });
+      }
     }
     for (const groupId of wanted) {
-      if (!ownGroupIds.has(groupId)) throw new Error("Guruh topilmadi yoki sizga tegishli emas.");
+      if (!ownGroups.has(groupId)) throw new Error("Guruh topilmadi yoki sizga tegishli emas.");
     }
 
     const { data: current } = await context.supabase
@@ -546,12 +624,19 @@ export const syncStudentGroups = createServerFn({ method: "POST" })
     let added = 0;
     for (const groupId of wanted) {
       if (linked.has(groupId)) continue;
+      const prices = await membershipPrices(
+        context.supabase,
+        businessId,
+        ownGroups.get(groupId)!,
+        [data.studentId],
+      );
       const { error } = await context.supabase.from("group_members").insert({
         group_id: groupId,
         student_id: data.studentId,
         business_id: businessId,
         status: "active",
         joined_at: now,
+        ...(prices.has(data.studentId) ? { monthly_price: prices.get(data.studentId) } : {}),
       });
       if (error) throw new Error(error.message);
       added += 1;
@@ -863,4 +948,63 @@ export const payGroupTuition = createServerFn({ method: "POST" })
       balance: Math.max(plan.outstanding - Math.round(data.amount), 0),
       period: data.period,
     };
+  });
+
+/**
+ * Ikkinchi kurs uchun chegirma sozlamasi (tugma + foiz).
+ *
+ * `ready: false` — ustunlar hali migratsiya qilinmagan baza: sahifa sozlamani
+ * ko‘rsatmaydi, shuning uchun egasi yoqib bo‘lmaydigan tugma bilan qolmaydi.
+ * Saqlangan foiz tugma o‘chiq bo‘lsa ham qaytadi — o‘chirilgan holat yashirin
+ * qiymatni yo‘q qilmaydi.
+ */
+export const getCourseDiscount = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const businessId = await requireBusinessId(context.supabase);
+    const { data: settingsRow } = await context.supabase
+      .from("business_settings")
+      .select("*")
+      .eq("business_id", businessId)
+      .limit(1)
+      .maybeSingle();
+    const row = settingsRow as Record<string, unknown> | null;
+    return {
+      ready:
+        Boolean(row) &&
+        Object.hasOwn(row as object, "multi_course_discount_enabled") &&
+        Object.hasOwn(row as object, "multi_course_discount_percent"),
+      discount: readStoredCourseDiscount(row),
+    };
+  });
+
+/**
+ * Chegirmani saqlash: faqat egasi va admin. Yoqilgan holda foiz 0 bo‘lishi
+ * mumkin emas — aks holda tugma «yoqilgan» bo‘lib, hech qanday chegirma
+ * bermaydi va xato izlash qiyin bo‘ladi.
+ */
+export const saveCourseDiscount = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z.object({ enabled: z.boolean(), percent: z.number().min(0).max(100) }).parse(input),
+  )
+  .handler(async ({ data, context }): Promise<{ ok: true }> => {
+    const businessId = await requirePermission(
+      context.supabase,
+      "settings.manage",
+      "Chegirmani faqat egasi yoki admin yoqadi.",
+    );
+    const percent = normalizePercent(data.percent);
+    if (data.enabled && percent <= 0) {
+      throw new Error("Chegirmani yoqish uchun foiz kiriting — masalan 20.");
+    }
+    const { error } = await context.supabase
+      .from("business_settings")
+      .update({
+        multi_course_discount_enabled: data.enabled,
+        multi_course_discount_percent: percent,
+      })
+      .eq("business_id", businessId);
+    if (error) throw new Error(error.message);
+    return { ok: true };
   });
