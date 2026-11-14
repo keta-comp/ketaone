@@ -1700,6 +1700,11 @@ const table: Record<string, string> = {
   "Buyurtma manzili": "Buyırtpa mánzili",
   "Shifokorlar faoliyati": "Dárigerler iskerligi",
   "Shu oy: qabul, muolaja va yopilgan tushum.": "Bul ay: qabıllawlar, emlewi hám jabılǵan túsim.",
+  "Qayta kelishi kutilayotgan bemorlar": "Qayta kelisi kútilgen bemorlar",
+  "Ko‘rik yozuvida sana belgilangan bo‘lsa, eslatma o‘zi ketadi.":
+    "Eger kórik jazbasında sana belgilengen bolsa, eslatpe ózi ketedi.",
+  "{v0} kun kechikkan": "{v0} kún keshikken",
+  "Eslatma yuborildi": "Eslatpe jiberildi",
   "{v0} ta qabul": "{v0} qabıllaw",
   "{v0} ta muolaja": "{v0} emlew",
   "{v0} ta rejadagi": "{v0} rejada",

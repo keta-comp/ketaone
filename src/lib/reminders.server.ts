@@ -7,8 +7,12 @@
  *
  * Takrorlanishning oldini yozuvning `data` jsonb ustunidagi belgi oladi (yangi
  * jadval kerak emas): qabulda `reminder_sent_at`, to'lovda `reminder_sent_for`.
+ *
+ * Uchinchi yo'nalish — tibbiy yozuvdagi «Qayta ko'rik sanasi» (`recall.server.ts`):
+ * u bemorning o'ziga, yetmasa qabulxonaga ketadi.
  */
 import { formatMoney } from "./types";
+import { runRecallScan } from "./recall.server";
 import {
   APPOINTMENT_LEAD_MINUTES,
   APPOINTMENT_LATE_GRACE_MINUTES,
@@ -24,6 +28,8 @@ import {
 export interface ReminderScanResult {
   booking: number;
   payment: number;
+  /** Qayta kelish eslatmasi yetib borgan yozuvlar (bemor + qabulxona). */
+  recall: number;
   /** Manzil (faol Telegram bog'lanishi) bo'lmagani uchun belgi qo'ymay qoldirilgan yozuvlar. */
   skipped: number;
   error?: string;
@@ -91,6 +97,7 @@ export async function runReminderScan(now: Date = new Date()): Promise<ReminderS
     return {
       booking: 0,
       payment: 0,
+      recall: 0,
       skipped: 0,
       error: appointmentRows.error?.message ?? paymentRows.error?.message ?? "Skaner xatoligi",
     };
@@ -146,5 +153,12 @@ export async function runReminderScan(now: Date = new Date()): Promise<ReminderS
     }
   }
 
-  return { booking, payment, skipped };
+  const recall = await runRecallScan(supabaseAdmin, now);
+
+  return {
+    booking,
+    payment,
+    recall: recall.patient + recall.staff,
+    skipped: skipped + recall.skipped,
+  };
 }

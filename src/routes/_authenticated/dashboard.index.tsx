@@ -22,6 +22,7 @@ import { LIVE_REFETCH_MS } from "@/lib/polling";
 import { getBookingSummary } from "@/lib/appointments.functions";
 import { getMyCrmConfig, getMedicalDoctorActivity, getWidgetStats } from "@/lib/crm-config.functions";
 import { getEducationOverview } from "@/lib/education.functions";
+import { listUpcomingRecalls } from "@/lib/recall.functions";
 import { mergeDoctorActivity } from "@/lib/dental";
 import { monthLabel } from "@/lib/groups";
 import { getDashboardKpis } from "@/lib/workspace.functions";
@@ -59,6 +60,7 @@ function Overview() {
   const fetchWidgets = useServerFn(getWidgetStats);
   const fetchBookings = useServerFn(getBookingSummary);
   const fetchDoctorPlans = useServerFn(getMedicalDoctorActivity);
+  const fetchRecalls = useServerFn(listUpcomingRecalls);
   const fetchEducation = useServerFn(getEducationOverview);
 
   const crmConfig = useQuery({ queryKey: ["crm-config"], queryFn: () => fetchConfig() });
@@ -100,6 +102,13 @@ function Overview() {
   const doctorPlans = useQuery({
     queryKey: ["medical-doctor-activity"],
     queryFn: () => fetchDoctorPlans(),
+    refetchInterval: LIVE_REFETCH_MS,
+    enabled: !landing && isMedical,
+  });
+  // Qayta kelish sanasi qo'yilgan bemorlar: eslatma cron'i shu ro'yxatni yuboradi.
+  const recalls = useQuery({
+    queryKey: ["upcoming-recalls"],
+    queryFn: () => fetchRecalls(),
     refetchInterval: LIVE_REFETCH_MS,
     enabled: !landing && isMedical,
   });
@@ -459,6 +468,54 @@ function Overview() {
                         doctor.planned > 0 ? ` · ${t("{v0} ta rejadagi", { v0: doctor.planned })}` : ""
                       }`
                     : ""}
+                </p>
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      {isMedical && (recalls.data?.length ?? 0) > 0 ? (
+        <section className="clay-panel p-5">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h2 className="font-display text-lg font-semibold">{t("Qayta kelishi kutilayotgan bemorlar")}</h2>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                {t("Ko‘rik yozuvida sana belgilangan bo‘lsa, eslatma o‘zi ketadi.")}
+              </p>
+            </div>
+            <span className="shrink-0 rounded-full bg-muted px-2.5 py-1 text-xs font-semibold tabular-nums">
+              {recalls.data?.length ?? 0}
+            </span>
+          </div>
+          <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+            {(recalls.data ?? []).slice(0, 9).map((entry) => (
+              <div key={entry.record_id} className="clay-inset rounded-2xl px-4 py-3">
+                <div className="flex items-center justify-between gap-3">
+                  {entry.patient_id ? (
+                    <Link
+                      to="/dashboard/customers/$id"
+                      params={{ id: entry.patient_id }}
+                      className="min-w-0 truncate text-sm font-medium hover:underline"
+                    >
+                      {entry.patient_name}
+                    </Link>
+                  ) : (
+                    <p className="min-w-0 truncate text-sm font-medium">{entry.patient_name}</p>
+                  )}
+                  <span className="shrink-0 text-xs font-semibold tabular-nums text-muted-foreground">
+                    {entry.late_days === 0 ? t("Bugun") : t("{v0} kun kechikkan", { v0: entry.late_days })}
+                  </span>
+                </div>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {new Date(`${entry.recall_date}T00:00:00Z`).toLocaleDateString(intlLocale(), {
+                    day: "numeric",
+                    month: "long",
+                    timeZone: "UTC",
+                  })}
+                  {" · "}
+                  {t(entry.module_label)}
+                  {entry.reminded_at ? ` · ${t("Eslatma yuborildi")}` : ""}
                 </p>
               </div>
             ))}

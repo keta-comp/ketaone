@@ -1700,6 +1700,11 @@ const table: Record<string, string> = {
   "Buyurtma manzili": "Order address",
   "Shifokorlar faoliyati": "Doctor activity",
   "Shu oy: qabul, muolaja va yopilgan tushum.": "This month: visits, procedures and completed revenue.",
+  "Qayta kelishi kutilayotgan bemorlar": "Patients due for a repeat visit",
+  "Ko‘rik yozuvida sana belgilangan bo‘lsa, eslatma o‘zi ketadi.":
+    "Once a date is set in the examination record, the reminder goes out on its own.",
+  "{v0} kun kechikkan": "{v0} day(s) overdue",
+  "Eslatma yuborildi": "Reminder sent",
   "{v0} ta qabul": "{v0} visits",
   "{v0} ta muolaja": "{v0} procedures",
   "{v0} ta rejadagi": "{v0} planned",

@@ -292,6 +292,8 @@ const BASE_PRESETS: Record<string, CrmConfigData> = {
           textField("tish", "Tish raqami", false),
           dateField("boshlanish", "Boshlanish sanasi"),
           dateField("muddat", "Rejalashtirilgan tugash"),
+          // Klinika bilan bir xil maydon: shu sana kelganda bemonga eslatma ketadi.
+          dateField("qayta_korik", "Qayta ko‘rik sanasi"),
           selectField("bosqich", "Bosqich", ["Rejalashtirildi", "Davom etmoqda", "Tugadi"], true),
           textField("shifokor", "Shifokor"),
           moneyField("narx", "Narx"),
