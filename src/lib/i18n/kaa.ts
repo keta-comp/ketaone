@@ -2247,6 +2247,19 @@ const table: Record<string, string> = {
   "Soham ro‘yxatda yo‘qchi?": "Tarawım dizimde joq pa?",
   "«Boshqa» ni tanlang — universal sozlama bilan boshlaysiz. Yoki taklif yuboring: yangi sohani qo‘shamiz.":
     "«Basqa» nı tańlań — universal sazlaw menen baslaysız. Yaki usınıs jiberiń: jańa tarawdı qosamız.",
+  "Elektron navbat": "Elektron nobat",
+  "Elektron navbat — KetaOne": "Elektron nobat — KetaOne",
+  "Bugungi navbat: raqam, vaqt va xizmat.": "Búgingi nobat: nomer, waqıt hám xızmet.",
+  "Ekran jonli yangilanadi — navbat raqami o‘zgarishi bilan ko‘rinadi.":
+    "Ekran tiri jańılanadı — nobat nomeri ózgergeninde kórinip turadı.",
+  "To‘liq ekran": "Tolıq ekran",
+  "Kichraytirish": "Kishkentine qaytarıw",
+  "Navbat yuklanmoqda…": "Nobat júklenbekte…",
+  "Bugun navbat bo‘sh": "Búgin nobat joq",
+  "Qabulga yozilgan mijozlar shu yerda ko‘rinadi.": "Qabılǵa jazılǵan klientler bul jerde kórinedi.",
+  "Ichkarida": "Kabinetde",
+  "Hozircha hech kim ichkarida emas": "Házirshe kabinetde heshkim joq",
+  "Yana {v0} kishi navbatda": "Taǵı {v0} adam nobatta",
 };
 
 export default table;

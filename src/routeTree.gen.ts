@@ -44,6 +44,7 @@ import { Route as AuthenticatedDashboardPayrollRouteImport } from './routes/_aut
 import { Route as AuthenticatedDashboardPipelineRouteImport } from './routes/_authenticated/dashboard.pipeline'
 import { Route as AuthenticatedDashboardProductsRouteImport } from './routes/_authenticated/dashboard.products'
 import { Route as AuthenticatedDashboardProgramRouteImport } from './routes/_authenticated/dashboard.program'
+import { Route as AuthenticatedDashboardQueueRouteImport } from './routes/_authenticated/dashboard.queue'
 import { Route as AuthenticatedDashboardServicesRouteImport } from './routes/_authenticated/dashboard.services'
 import { Route as AuthenticatedDashboardSettingsRouteImport } from './routes/_authenticated/dashboard.settings'
 import { Route as AuthenticatedDashboardTasksRouteImport } from './routes/_authenticated/dashboard.tasks'
@@ -274,6 +275,12 @@ const AuthenticatedDashboardProgramRoute =
   AuthenticatedDashboardProgramRouteImport.update({
     id: '/program',
     path: '/program',
+    getParentRoute: () => AuthenticatedDashboardRoute,
+  } as any)
+const AuthenticatedDashboardQueueRoute =
+  AuthenticatedDashboardQueueRouteImport.update({
+    id: '/queue',
+    path: '/queue',
     getParentRoute: () => AuthenticatedDashboardRoute,
   } as any)
 const AuthenticatedDashboardServicesRoute =
@@ -511,6 +518,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/pipeline': typeof AuthenticatedDashboardPipelineRoute
   '/dashboard/products': typeof AuthenticatedDashboardProductsRoute
   '/dashboard/program': typeof AuthenticatedDashboardProgramRoute
+  '/dashboard/queue': typeof AuthenticatedDashboardQueueRoute
   '/dashboard/services': typeof AuthenticatedDashboardServicesRoute
   '/dashboard/settings': typeof AuthenticatedDashboardSettingsRoute
   '/dashboard/tasks': typeof AuthenticatedDashboardTasksRoute
@@ -579,6 +587,7 @@ export interface FileRoutesByTo {
   '/dashboard/pipeline': typeof AuthenticatedDashboardPipelineRoute
   '/dashboard/products': typeof AuthenticatedDashboardProductsRoute
   '/dashboard/program': typeof AuthenticatedDashboardProgramRoute
+  '/dashboard/queue': typeof AuthenticatedDashboardQueueRoute
   '/dashboard/services': typeof AuthenticatedDashboardServicesRoute
   '/dashboard/settings': typeof AuthenticatedDashboardSettingsRoute
   '/dashboard/tasks': typeof AuthenticatedDashboardTasksRoute
@@ -652,6 +661,7 @@ export interface FileRoutesById {
   '/_authenticated/dashboard/pipeline': typeof AuthenticatedDashboardPipelineRoute
   '/_authenticated/dashboard/products': typeof AuthenticatedDashboardProductsRoute
   '/_authenticated/dashboard/program': typeof AuthenticatedDashboardProgramRoute
+  '/_authenticated/dashboard/queue': typeof AuthenticatedDashboardQueueRoute
   '/_authenticated/dashboard/services': typeof AuthenticatedDashboardServicesRoute
   '/_authenticated/dashboard/settings': typeof AuthenticatedDashboardSettingsRoute
   '/_authenticated/dashboard/tasks': typeof AuthenticatedDashboardTasksRoute
@@ -725,6 +735,7 @@ export interface FileRouteTypes {
     | '/dashboard/pipeline'
     | '/dashboard/products'
     | '/dashboard/program'
+    | '/dashboard/queue'
     | '/dashboard/services'
     | '/dashboard/settings'
     | '/dashboard/tasks'
@@ -793,6 +804,7 @@ export interface FileRouteTypes {
     | '/dashboard/pipeline'
     | '/dashboard/products'
     | '/dashboard/program'
+    | '/dashboard/queue'
     | '/dashboard/services'
     | '/dashboard/settings'
     | '/dashboard/tasks'
@@ -865,6 +877,7 @@ export interface FileRouteTypes {
     | '/_authenticated/dashboard/pipeline'
     | '/_authenticated/dashboard/products'
     | '/_authenticated/dashboard/program'
+    | '/_authenticated/dashboard/queue'
     | '/_authenticated/dashboard/services'
     | '/_authenticated/dashboard/settings'
     | '/_authenticated/dashboard/tasks'
@@ -1176,6 +1189,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDashboardProgramRouteImport
       parentRoute: typeof AuthenticatedDashboardRoute
     }
+    '/_authenticated/dashboard/queue': {
+      id: '/_authenticated/dashboard/queue'
+      path: '/queue'
+      fullPath: '/dashboard/queue'
+      preLoaderRoute: typeof AuthenticatedDashboardQueueRouteImport
+      parentRoute: typeof AuthenticatedDashboardRoute
+    }
     '/_authenticated/dashboard/services': {
       id: '/_authenticated/dashboard/services'
       path: '/services'
@@ -1464,6 +1484,7 @@ interface AuthenticatedDashboardRouteChildren {
   AuthenticatedDashboardPipelineRoute: typeof AuthenticatedDashboardPipelineRoute
   AuthenticatedDashboardProductsRoute: typeof AuthenticatedDashboardProductsRoute
   AuthenticatedDashboardProgramRoute: typeof AuthenticatedDashboardProgramRoute
+  AuthenticatedDashboardQueueRoute: typeof AuthenticatedDashboardQueueRoute
   AuthenticatedDashboardServicesRoute: typeof AuthenticatedDashboardServicesRoute
   AuthenticatedDashboardSettingsRoute: typeof AuthenticatedDashboardSettingsRoute
   AuthenticatedDashboardTasksRoute: typeof AuthenticatedDashboardTasksRoute
@@ -1500,6 +1521,7 @@ const AuthenticatedDashboardRouteChildren: AuthenticatedDashboardRouteChildren =
     AuthenticatedDashboardPipelineRoute: AuthenticatedDashboardPipelineRoute,
     AuthenticatedDashboardProductsRoute: AuthenticatedDashboardProductsRoute,
     AuthenticatedDashboardProgramRoute: AuthenticatedDashboardProgramRoute,
+    AuthenticatedDashboardQueueRoute: AuthenticatedDashboardQueueRoute,
     AuthenticatedDashboardServicesRoute: AuthenticatedDashboardServicesRoute,
     AuthenticatedDashboardSettingsRoute: AuthenticatedDashboardSettingsRoute,
     AuthenticatedDashboardTasksRoute: AuthenticatedDashboardTasksRoute,

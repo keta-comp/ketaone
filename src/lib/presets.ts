@@ -331,6 +331,7 @@ const ALL_DASHBOARD_ROUTES: string[] = [
   "/dashboard/booking",
   "/dashboard/program",
   "/dashboard/mobile",
+  "/dashboard/queue",
 ];
 
 /** Klub sohasidagi bron — vaqt hisoblagichi tashqi dasturda, bu yerda faqat bron o'zi. */
@@ -424,6 +425,18 @@ const servicesItem = (label = "Xizmatlar"): PresetMenuItem => ({
   icon: "package",
   section: "industry",
 });
+
+/**
+ * Elektron navbat — qabulxonadagi jonli ekran (bugungi qabullar ro'yxati).
+ * Faqat tibbiy sohalar menyusiga qo'shiladi; boshqa yo'nalishda bo'lim sanalmagani
+ * uchun sahifa `offers()` qoidasi bilan o'z uyiga qaytaradi.
+ */
+const QUEUE_ITEM: PresetMenuItem = {
+  to: "/dashboard/queue",
+  label: "Elektron navbat",
+  icon: "users",
+  section: "operations",
+};
 
 /**
  * Mijoz qo'shish formasi sohaga qarab o'zgaradi: telefonda avval ism va telefon
@@ -622,6 +635,7 @@ const PRESET_LIST: IndustryPreset[] = [
     customerForm: FORM_MEDICAL,
     customerNextSteps: NEXT_MEDICAL_DENTAL,
     industryItems: [
+      QUEUE_ITEM,
       servicesItem("Xizmatlar va narxlar"),
       medicalItem("odontogramma", "Odontogramma", "activity"),
       medicalItem("bemor_kartasi", "Bemor kartasi", "clipboard"),
@@ -662,6 +676,7 @@ const PRESET_LIST: IndustryPreset[] = [
     customerForm: FORM_MEDICAL,
     customerNextSteps: NEXT_MEDICAL_CLINIC,
     industryItems: [
+      QUEUE_ITEM,
       servicesItem("Xizmatlar va narxlar"),
       dynamicItem("bolimlar", "Bo‘limlar", "building"),
       medicalItem("tibbiy_karta", "Tibbiy kartalar", "clipboard"),

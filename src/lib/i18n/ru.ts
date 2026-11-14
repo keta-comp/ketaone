@@ -2247,6 +2247,19 @@ const table: Record<string, string> = {
   "Soham ro‘yxatda yo‘qchi?": "А если моей сферы нет в списке?",
   "«Boshqa» ni tanlang — universal sozlama bilan boshlaysiz. Yoki taklif yuboring: yangi sohani qo‘shamiz.":
     "Выберите «Другое» — начнёте с универсальной настройки. Или отправьте предложение: мы добавим новую сферу.",
+  "Elektron navbat": "Электронная очередь",
+  "Elektron navbat — KetaOne": "Электронная очередь — KetaOne",
+  "Bugungi navbat: raqam, vaqt va xizmat.": "Очередь на сегодня: номер, время и услуга.",
+  "Ekran jonli yangilanadi — navbat raqami o‘zgarishi bilan ko‘rinadi.":
+    "Экран обновляется вживую — номер очереди появляется сразу при изменении.",
+  "To‘liq ekran": "Полный экран",
+  "Kichraytirish": "Обычный экран",
+  "Navbat yuklanmoqda…": "Загрузка очереди…",
+  "Bugun navbat bo‘sh": "Сегодня очереди нет",
+  "Qabulga yozilgan mijozlar shu yerda ko‘rinadi.": "Записанные на сегодня клиенты появятся здесь.",
+  "Ichkarida": "В кабинете",
+  "Hozircha hech kim ichkarida emas": "Сейчас в кабинете никого нет",
+  "Yana {v0} kishi navbatda": "Ещё {v0} человек в очереди",
 };
 
 export default table;

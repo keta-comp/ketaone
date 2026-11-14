@@ -2247,6 +2247,19 @@ const table: Record<string, string> = {
   "Soham ro‘yxatda yo‘qchi?": "What if my industry is not listed?",
   "«Boshqa» ni tanlang — universal sozlama bilan boshlaysiz. Yoki taklif yuboring: yangi sohani qo‘shamiz.":
     "Choose «Other» — you start with the universal setup. Or send a suggestion: we will add the new industry.",
+  "Elektron navbat": "Electronic queue",
+  "Elektron navbat — KetaOne": "Electronic queue — KetaOne",
+  "Bugungi navbat: raqam, vaqt va xizmat.": "Today's queue: number, time and service.",
+  "Ekran jonli yangilanadi — navbat raqami o‘zgarishi bilan ko‘rinadi.":
+    "The screen refreshes live — the queue number shows up as soon as it changes.",
+  "To‘liq ekran": "Full screen",
+  "Kichraytirish": "Normal screen",
+  "Navbat yuklanmoqda…": "Loading the queue…",
+  "Bugun navbat bo‘sh": "No queue today",
+  "Qabulga yozilgan mijozlar shu yerda ko‘rinadi.": "Clients booked for today appear here.",
+  "Ichkarida": "In the room",
+  "Hozircha hech kim ichkarida emas": "Nobody is in the room right now",
+  "Yana {v0} kishi navbatda": "{v0} more people in the queue",
 };
 
 export default table;
