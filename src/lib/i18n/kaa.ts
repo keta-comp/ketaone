@@ -2260,6 +2260,14 @@ const table: Record<string, string> = {
   "Ichkarida": "Kabinetde",
   "Hozircha hech kim ichkarida emas": "Házirshe kabinetde heshkim joq",
   "Yana {v0} kishi navbatda": "Taǵı {v0} adam nobatta",
+  "Kvitansiya": "Kvitansiya",
+  "Kvitansiya chop etish": "Kvitansiyanı basıp shıǵarıw",
+  "Kvitansiya № {v0}": "Kvitansiya № {v0}",
+  "Summalar KetaOne'dagi davolash rejasi yozuvlaridan olingan.":
+    "Summalar KetaOne'daǵi emlew rejesi jazbalarınan alınǵan.",
+  "Chop etish": "Basıp shıǵarıw",
+  "Imzo": "Qol",
+  "Kvitansiya {v0} yozuvdan tuzilgan.": "Kvitansiya {v0} jazbadan tuzıldı.",
 };
 
 export default table;

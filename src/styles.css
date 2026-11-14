@@ -559,3 +559,58 @@
     transition: none;
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* Chop etish: kvitansiya varag'i (ReceiptSheet)                       */
+/*                                                                     */
+/* Qog'ozga faqat .keta-print-root ichi chiqadi. Dialog ekrenda markazda */
+/* va skroll bilan turadi, shu sababli chop etishda uni oqimga qaytaramiz: */
+/* aks holda varaq qirriblanadi yoki sahifaning o'rtasida qoladi.        */
+/* ------------------------------------------------------------------ */
+@media print {
+  /* Ochiq dialog `body`ni qulflaydi (position:fixed, overflow:hidden) — qog'ozda
+     bu varaqni kesib tashlardi, shuning uchun avval qulf ochiladi. */
+  html,
+  body {
+    position: static !important;
+    overflow: visible !important;
+    height: auto !important;
+  }
+
+  body * {
+    visibility: hidden;
+  }
+
+  .keta-print-root,
+  .keta-print-root * {
+    visibility: visible;
+  }
+
+  .keta-print-shell {
+    position: static !important;
+    transform: none !important;
+    max-height: none !important;
+    overflow: visible !important;
+    border: 0 !important;
+    background: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+  }
+
+  .keta-print-root {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    border: 0 !important;
+  }
+
+  .keta-no-print {
+    display: none !important;
+  }
+
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+}

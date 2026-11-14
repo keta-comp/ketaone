@@ -1,8 +1,10 @@
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { Plus } from "lucide-react";
+import { Plus, Printer } from "lucide-react";
 
 import { Metric } from "@/components/app/DentalChart";
 import { useCustomerLinkedRecords } from "@/components/app/CustomerLinkedRecords";
+import { ReceiptSheet } from "@/components/app/ReceiptSheet";
 import { Button } from "@/components/ui/button";
 import {
   displayDate,
@@ -13,6 +15,8 @@ import {
 } from "@/lib/dental";
 import { formatMoney } from "@/lib/types";
 import { t } from "@/lib/i18n";
+import { buildReceipt } from "@/lib/receipt";
+import { useSectionVisibility } from "@/lib/section-visibility";
 import { cn } from "@/lib/utils";
 
 /**
@@ -31,6 +35,8 @@ export function TreatmentPlan({
   moduleKey: string;
 }) {
   const linked = useCustomerLinkedRecords(customerId);
+  const { businessName } = useSectionVisibility();
+  const [receiptOpen, setReceiptOpen] = useState(false);
   const rows = (linked.data ?? []).filter((row) => row.moduleKey === moduleKey);
   const stages = treatmentStagesForPatient(rows, customerId);
   const summary = treatmentSummary(stages);
@@ -50,6 +56,12 @@ export function TreatmentPlan({
   }
 
   const progress = summary.total === 0 ? 0 : Math.round((summary.done / summary.total) * 100);
+  // Kvitansiya shu paneldagi qatorlardan yig'iladi: ekrandagi summa bilan qog'ozdagi
+  // summa bir manbali, ikkinchi hisob yo'q.
+  const receipt =
+    stages.length === 0
+      ? null
+      : buildReceipt({ business: businessName, patient: patientName, customerId, stages });
 
   return (
     <div className="space-y-3">
@@ -91,6 +103,11 @@ export function TreatmentPlan({
           </div>
           <div className="flex items-center gap-2">
             {openModule}
+            {stages.length > 0 ? (
+              <Button size="sm" variant="outline" onClick={() => setReceiptOpen(true)}>
+                <Printer className="size-4" /> {t("Kvitansiya chop etish")}
+              </Button>
+            ) : null}
             <Button asChild size="sm" variant="outline">
               <Link
                 to="/dashboard/crm/$moduleKey"
@@ -118,6 +135,14 @@ export function TreatmentPlan({
           stages.map((stage) => <StageRow key={stage.id} stage={stage} moduleKey={moduleKey} />)
         )}
       </section>
+
+      {receipt ? (
+        <ReceiptSheet
+          receipt={receipt}
+          open={receiptOpen}
+          onOpenChange={setReceiptOpen}
+        />
+      ) : null}
     </div>
   );
 }

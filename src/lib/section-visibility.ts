@@ -20,6 +20,8 @@ import {
 export type SectionVisibility = {
   loading: boolean;
   presetId: string;
+  /** Biznesning o'z nomi — chop etiladigan kvitansiya sarlavhasi shundan oladi. */
+  businessName: string;
   /** Bo'lim-san'li presetda (klublar) «Umumiy ko‘rinish» yo'q — sahifa shunga qaytadi. */
   homeRoute: string;
   hidden: Set<string>;
@@ -39,6 +41,7 @@ export function useSectionVisibility(): SectionVisibility {
   return {
     loading: config.isPending,
     presetId,
+    businessName: config.data?.businessName ?? "",
     homeRoute: homeRouteForPreset(presetId) ?? "/dashboard",
     hidden,
     isHidden: (to) => hidden.has(to),
