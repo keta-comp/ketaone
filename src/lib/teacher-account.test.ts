@@ -122,6 +122,7 @@ describe("hisob ochish va kirish oqimi ulangan", () => {
   const route = source("../routes/ustoz.tsx");
   const dialog = source("../components/app/TeacherAccountDialog.tsx");
   const team = source("../routes/_authenticated/dashboard.team.tsx");
+  const employeesPage = source("../routes/_authenticated/dashboard.employees.tsx");
   const authServer = source("./auth.server.ts");
 
   test("hisob ochish faqat members.manage — menejer ocholmaydi", () => {
@@ -213,13 +214,43 @@ describe("hisob ochish va kirish oqimi ulangan", () => {
     expect(sliceBetween(team, "const teacherAccounts =", "<TeacherAccountDialog")).toContain("isAdmin");
     expect(team).toContain("<TeacherAccountDialog");
   });
+
+  test("Xodimlar sahifasidagi «Kirish hisobi» o'quv markazida ham ochiladi", () => {
+    const gate = sliceBetween(employeesPage, "const showAccounts =", "useSectionTitle");
+    expect(gate).toContain("isEducation");
+    expect(gate).toContain("isMedicalPreset(presetId)");
+    expect(gate).toContain("isAdmin === true");
+    expect(employeesPage).toContain("canCreateTeacherAccount={isEducation}");
+  });
+
+  test("ustoz hisobi xodim qatoridan ochiladi — qator allaqachon bog'langan bo'lmasin", () => {
+    const trigger = sliceBetween(employeesPage, "{canCreateTeacherAccount &&", "<TeacherAccountDialog");
+    expect(trigger).toContain("!employee.user_id");
+    expect(trigger).toContain("setTeacherOpen(true)");
+    const accountDialog = sliceBetween(employeesPage, "<TeacherAccountDialog", "/>");
+    // Dialog shu xodimga qulflanadi: id va ism beriladi, qayta tanlanmaydi.
+    expect(accountDialog).toContain("employee={{ id: employee.id, fullName: employee.full_name");
+    expect(accountDialog).toContain('invalidateQueries({ queryKey: ["employees"] })');
+  });
+
+  test("qulflangan dialog xodim ro'yxatini so'ramaydi va tanlovni ko'rsatmaydi", () => {
+    expect(dialog).toContain("enabled: open && !employee");
+    expect(dialog).toContain("{!employee ? (");
+    expect(dialog).toContain("onCreated?.()");
+    expect(dialog).toContain('useState(employee?.fullName ?? "")');
+    expect(dialog).toContain("employeeId: employeeId === NO_EMPLOYEE ? null : employeeId");
+  });
 });
 
 describe("ustoz qatlamidagi barcha matnlar tarjima qilingan", () => {
+  const employeesPage = source("../routes/_authenticated/dashboard.employees.tsx");
   const files = [
     source("../routes/ustoz.tsx"),
     source("../components/app/TeacherAccountDialog.tsx"),
     source("../routes/_authenticated/dashboard.team.tsx"),
+    // Xodimlar sahifasidan faqat «Kirish hisobi» bo'limi: qolgan qismdagi
+    // `{term}` kaliti so'zlikka yetib borishdan oldin atama bilan almashtiriladi.
+    sliceBetween(employeesPage, "function AccountEditor(", "function TimeOffEditor("),
   ];
 
   test("har bir t() kaliti uchta lug'atda ham bor", () => {

@@ -42,26 +42,38 @@ function randomTeacherPassword(): string {
   return [...bytes].map((byte) => alphabet[byte % alphabet.length]).join("");
 }
 
+/**
+ * Ustoz uchun kirish hisobi.
+ *
+ * Ikki joydan ochiladi: Jamoa sahifasidan (ustozni xodimlar ro'yxatiga keyin
+ * bog'lash mumkin) va Xodimlar sahifasidagi «Kirish hisobi» bo'limidan — u yerda
+ * xodim allaqachon tanlangan, shuning uchun ism va email oldindan to'ldiriladi,
+ * «xodimni bog'lash» tanlovi esa ko'rsatilmaydi.
+ */
 export function TeacherAccountDialog({
   open,
   onOpenChange,
+  employee,
+  onCreated,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  employee?: { id: string; fullName: string; email?: string | null };
+  onCreated?: () => void;
 }) {
   const fetchEmployees = useServerFn(listEmployees);
   const createAccount = useServerFn(createTeacherAccount);
-  const [fullName, setFullName] = useState("");
-  const [email, setEmail] = useState("");
+  const [fullName, setFullName] = useState(employee?.fullName ?? "");
+  const [email, setEmail] = useState(employee?.email ?? "");
   const [password, setPassword] = useState("");
-  const [employeeId, setEmployeeId] = useState(NO_EMPLOYEE);
+  const [employeeId, setEmployeeId] = useState(employee?.id ?? NO_EMPLOYEE);
   const [busy, setBusy] = useState(false);
   const [createdEmail, setCreatedEmail] = useState<string | null>(null);
 
   const employees = useQuery({
     queryKey: ["employees"],
     queryFn: () => fetchEmployees({ data: {} }),
-    enabled: open,
+    enabled: open && !employee,
   });
   const unlinked = (employees.data ?? []).filter((staff) => !staff.user_id);
   const signInUrl = `${window.location.origin}/ustoz`;
@@ -83,6 +95,7 @@ export function TeacherAccountDialog({
       setEmail("");
       setPassword("");
       setEmployeeId(NO_EMPLOYEE);
+      onCreated?.();
       toast.success(t("Ustoz hisobi ochildi"));
     } catch (error) {
       toast.error(friendlyError(error, t("Hisob ochilmadi")));
@@ -98,6 +111,18 @@ export function TeacherAccountDialog({
       toast.success(t("Havola nusxalandi"));
     } catch {
       toast.error(t("Nusxalash bu brauzerda ishlamadi — manzilni qo‘lda oling."));
+    }
+  };
+
+  /** Natija ekranidan formaga qaytish — qulflangan rejimda xodim ma'lumoti yoyilmaydi. */
+  const backToForm = () => {
+    setCreatedEmail(null);
+    setPassword("");
+    if (employee) {
+      onOpenChange(false);
+      setFullName(employee.fullName);
+      setEmail(employee.email ?? "");
+      setEmployeeId(employee.id);
     }
   };
 
@@ -133,8 +158,8 @@ export function TeacherAccountDialog({
             <p className="text-xs text-muted-foreground">
               {t("Havolani, emailni va parolni ustozga yuboring — u kirgach parolni o'zi almashtira oladi.")}
             </p>
-            <Button type="button" variant="outline" className="w-full" onClick={() => setCreatedEmail(null)}>
-              {t("Yana bir ustoz")}
+            <Button type="button" variant="outline" className="w-full" onClick={backToForm}>
+              {employee ? t("Yopish") : t("Yana bir ustoz")}
             </Button>
           </div>
         ) : (
@@ -183,25 +208,27 @@ export function TeacherAccountDialog({
               </div>
               <p className="text-xs text-muted-foreground">{t("Kamida 8 belgi")}</p>
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="teacher-employee">{t("Xodimni bog‘lash")}</Label>
-              <Select value={employeeId} onValueChange={setEmployeeId}>
-                <SelectTrigger id="teacher-employee" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={NO_EMPLOYEE}>{t("Hozircha bog‘lamasun")}</SelectItem>
-                  {unlinked.map((staff) => (
-                    <SelectItem key={staff.id} value={staff.id}>
-                      {staff.full_name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <p className="text-xs text-muted-foreground">
-                {t("Guruhlar shu xodimga biriktirilgan bo‘lsa, ustoz faqat o‘z guruhlarini ko‘radi.")}
-              </p>
-            </div>
+            {!employee ? (
+              <div className="space-y-2">
+                <Label htmlFor="teacher-employee">{t("Xodimni bog‘lash")}</Label>
+                <Select value={employeeId} onValueChange={setEmployeeId}>
+                  <SelectTrigger id="teacher-employee" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={NO_EMPLOYEE}>{t("Hozircha bog‘lamasun")}</SelectItem>
+                    {unlinked.map((staff) => (
+                      <SelectItem key={staff.id} value={staff.id}>
+                        {staff.full_name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="text-xs text-muted-foreground">
+                  {t("Guruhlar shu xodimga biriktirilgan bo‘lsa, ustoz faqat o‘z guruhlarini ko‘radi.")}
+                </p>
+              </div>
+            ) : null}
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
                 {t("Bekor qilish")}

@@ -2,10 +2,11 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { CalendarX2, Pencil, Trash2 } from "lucide-react";
+import { CalendarX2, Pencil, Trash2, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 
 import { EmptyState, ErrorState, LoadingState, PageHeader } from "@/components/app/primitives";
+import { TeacherAccountDialog } from "@/components/app/TeacherAccountDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -402,12 +403,19 @@ function ServicesEditor({ employeeId, isEducation }: { employeeId: string; isEdu
   );
 }
 
-function AccountEditor({ employee }: { employee: { id: string; user_id: string | null; full_name: string } }) {
+function AccountEditor({
+  employee,
+  canCreateTeacherAccount,
+}: {
+  employee: { id: string; user_id: string | null; full_name: string; email: string | null };
+  canCreateTeacherAccount: boolean;
+}) {
   const queryClient = useQueryClient();
   const fetchAccounts = useServerFn(listStaffAccounts);
   const link = useServerFn(linkEmployeeAccount);
 
   const [userId, setUserId] = useState(employee.user_id ?? "none");
+  const [teacherOpen, setTeacherOpen] = useState(false);
 
   const accounts = useQuery({
     queryKey: ["staff-accounts"],
@@ -497,6 +505,31 @@ function AccountEditor({ employee }: { employee: { id: string; user_id: string |
       ) : (
         <p className="text-sm text-muted-foreground">{t("Bu xodim tizim hisobiga bog‘lanmagan.")}</p>
       )}
+
+      {/* O‘quv markazida ustoz o‘z hisobidan kiradi: xodim qatoridan ochilgani
+          shu xodimga qulflanadi, shuning uchun ism/qator takror yozilmaydi. */}
+      {canCreateTeacherAccount && !employee.user_id ? (
+        <div className="clay-inset grid gap-2 rounded-2xl px-3 py-3">
+          <p className="text-sm text-muted-foreground">
+            {t("Ustoz o'z emaili va paroli bilan faqat ustozlar uchun bo'lgan havola orqali kiradi va faqat o'z guruhlarini ko'radi.")}
+          </p>
+          <Button type="button" variant="outline" className="w-fit" onClick={() => setTeacherOpen(true)}>
+            <UserPlus className="size-4" /> {t("Ustoz hisobi ochish")}
+          </Button>
+        </div>
+      ) : null}
+
+      {/* Dialog shu yerda qoladi: hisob ochilgach xodim qatori yangilanadi,
+          lekin egaga havola/parol ekranini yo'qotmaslik kerak. */}
+      <TeacherAccountDialog
+        open={teacherOpen}
+        onOpenChange={setTeacherOpen}
+        employee={{ id: employee.id, fullName: employee.full_name, email: employee.email }}
+        onCreated={() => {
+          void queryClient.invalidateQueries({ queryKey: ["employees"] });
+          void queryClient.invalidateQueries({ queryKey: ["staff-accounts"] });
+        }}
+      />
     </div>
   );
 }
@@ -755,7 +788,8 @@ function EmployeesPage() {
 
   // Kirish hisobi xodimni jamoa a'zosidagi tizim hisobiga bog'laydi — ochiladigan
   // bo'limlar shu a'zoning rolasidan keladi. Bog'lashni faqat egasi/admin ko'radi.
-  const showAccounts = isMedicalPreset(presetId) && team.data?.isAdmin === true;
+  // O'quv markazida esa shu bo'lim ustozga alohida hisob ochish joyi ham.
+  const showAccounts = (isMedicalPreset(presetId) || isEducation) && team.data?.isAdmin === true;
   useSectionTitle(staff.many);
 
   const invalidate = () => {
@@ -1081,7 +1115,11 @@ function EmployeesPage() {
             </TabsContent>
             {showAccounts ? (
               <TabsContent value="account" className="mt-4">
-                <AccountEditor key={selected.id} employee={selected} />
+                <AccountEditor
+                  key={selected.id}
+                  employee={selected}
+                  canCreateTeacherAccount={isEducation}
+                />
               </TabsContent>
             ) : null}
           </Tabs>
