@@ -183,6 +183,22 @@ export async function signInWithPassword(input: { email: string; password: strin
 }
 
 /**
+ * Tekshiruvdan o'tgan sessiyani brauzerga yozish.
+ *
+ * Parol to'g'ri bo'lsa ham kirish rad etilishi mumkin (ustoz kirish sahifasi:
+ * rol mos kelmasa). Shuning uchun oldin `resolveSessionByPassword` bilan
+ * tekshiramiz, keyin shu funksiya bilan qabul qilamiz.
+ */
+export function adoptSession(cookie: string) {
+  persist(cookie);
+}
+
+/** Ochilgan sessiyani yopish — rad etilgan kirishda token qolmasligi uchun. */
+export async function dropSession(cookie: string): Promise<void> {
+  await authFetch("/sign-out", { method: "POST", body: {}, cookie }).catch(() => {});
+}
+
+/**
  * Sessiya cookie'sini qiymat bilan qaytaradi, saqlamaydi.
  *
  * Brauzer sakraydigan oqimlarda (Google) javobni biz o'z Response'imizda
@@ -211,7 +227,7 @@ export function sessionCookieHeader(value: string, secure: boolean): string {
  */
 export async function authenticateWithoutSession(input: { email: string; password: string }) {
   const { userId, cookie } = await verifyPassword(input, false);
-  await authFetch("/sign-out", { method: "POST", body: {}, cookie }).catch(() => {});
+  await dropSession(cookie);
   return { userId };
 }
 

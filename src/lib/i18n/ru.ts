@@ -2268,6 +2268,37 @@ const table: Record<string, string> = {
   "Chop etish": "Печать",
   "Imzo": "Подпись",
   "Kvitansiya {v0} yozuvdan tuzilgan.": "Квитанция составлена из {v0} записей.",
+  "Ustozlarning kirish sahifasi": "Вход для преподавателей",
+  "Egangiz bergan havola bo‘ylab kiring — o‘z guruhingiz va davomat shu yerda ochiladi.":
+    "Войдите по ссылке, которую дал владелец — ваши группы и посещаемость открываются здесь.",
+  "Parolingizni bilmadingizmi? Egangiz sizga yangi parol bera oladi.":
+    "Не знаете пароль? Владелец может выдать вам новый.",
+  "Guruhlarim": "Мои группы",
+  "Hozirgi parol": "Текущий пароль",
+  "Ustoz hisobi ochildi": "Аккаунт преподавателя создан",
+  "Hisob ochilmadi": "Аккаунт не создан",
+  "Ustoz hisobi ochish": "Создать аккаунт преподавателя",
+  "Ustoz o'z emaili va paroli bilan faqat ustozlar uchun bo'lgan havola orqali kiradi va faqat o'z guruhlarini ko'radi.":
+    "Преподаватель входит со своим email и паролем по отдельной ссылке — только для преподавателей — и видит только свои группы.",
+  "{v0} — hisob tayyor.": "{v0} — аккаунт готов.",
+  "Nusxalash bu brauzerda ishlamadi — manzilni qo‘lda oling.":
+    "В этом браузере копирование не работает — скопируйте адрес вручную.",
+  "Havolani, emailni va parolni ustozga yuboring — u kirgach parolni o'zi almashtira oladi.":
+    "Отправьте преподавателю ссылку, email и пароль — после входа он сможет сменить пароль сам.",
+  "Yana bir ustoz": "Ещё один преподаватель",
+  "Ustoz ism-sharifi": "Полное имя преподавателя",
+  "Malika Yo‘ldosheva": "Малика Юлдашева",
+  "Email (kirish uchun)": "Email (для входа)",
+  "Boshlang‘ich parol": "Начальный пароль",
+  "Tasodifiy parol": "Случайный пароль",
+  "Xodimni bog‘lash": "Привязать сотрудника",
+  "Hozircha bog‘lamasun": "Пока не привязывать",
+  "Guruhlar shu xodimga biriktirilgan bo‘lsa, ustoz faqat o‘z guruhlarini ko‘radi.":
+    "Если группы закреплены за этим сотрудником, преподаватель будет видеть только свои группы.",
+  "Hisob ochish": "Создать аккаунт",
+  "Parol yangilanmadi.": "Пароль не обновлён.",
+  "Ustoz: faqat o'z guruhlarini ko'radi va davomat belgilaydi — u KetaOne kabinasiga kirmaydi, egasi bergan havola orqali kiradi.":
+    "Преподаватель: видит только свои группы и отмечает посещаемость — в кабинет KetaOne он не заходит, входит по ссылке от владельца.",
 };
 
 export default table;

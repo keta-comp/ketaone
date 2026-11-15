@@ -35,6 +35,9 @@ const PUBLIC_WRITE_FNS = new Set([
   // egasining `context.userId`i bilan ishlaydi va o'z ijtimoiy yozuvlarini
   // yangilaydi (biznes emas, odamning o'z qatori).
   "account-password.functions.ts:setAccountPassword",
+  // Parolni almashtirish ham shu qator: oldingi parolni so'rov egasining o'zi
+  // kiritadi, sessiya chalkashligi `changePassword`ning o'zida tekshiriladi.
+  "auth.functions.ts:changeOwnPassword",
   // Ochiq sahifa: tashqi mijozning qabul yozuvi (token + rate limit bilan).
   "public-booking.functions.ts:createPublicBooking",
   // Ochiq sahifa: avans skrinshoti. Sessiya yo'q, lekin bron yaratilganda
@@ -62,6 +65,14 @@ const PUBLIC_READ_FNS = new Set([
   // SSR sarlavhasi (og:title) uchun: faqat biznes nomi, havola yoqilgan bo'lsa.
   "public-booking.functions.ts:getPublicBookingMeta",
 ]);
+
+/**
+ * Sessiyani o'zi ochadigan kirish nuqtalari. Chaqiruvda seans bo'lmaydi,
+ * shuning uchun `requireSupabaseAuth` ularga qo'llanilmaydi; ruxsat tekshiruvi
+ * handler ichida qoladi — ish joyi va rol yadrodan o'qiladi, rad etilsa
+ * ochilgan sessiya yopiladi.
+ */
+const SESSION_ISSUING_FNS = new Set(["teacher-account.functions.ts:teacherSignIn"]);
 
 const AUTHZ_MARKERS = [
   "requirePermission(",
@@ -147,10 +158,23 @@ describe("server funksiya ruxsat qatlami", () => {
   test("ochiq funksiylardan tashqari barchasi requireSupabaseAuth oladi", () => {
     const missingMiddleware = rows
       .filter(
-        (row) => !PUBLIC_WRITE_FNS.has(row.key) && !PUBLIC_READ_FNS.has(row.key) && !row.middleware,
+        (row) =>
+          !PUBLIC_WRITE_FNS.has(row.key) &&
+          !PUBLIC_READ_FNS.has(row.key) &&
+          !SESSION_ISSUING_FNS.has(row.key) &&
+          !row.middleware,
       )
       .map((row) => row.key);
     expect(missingMiddleware).toEqual([]);
+  });
+
+  test("sessiya ochuvchi funksiylar ro'yxati eskirmagan", () => {
+    for (const key of SESSION_ISSUING_FNS) {
+      const row = rows.find((entry) => entry.key === key);
+      expect(row, `bunday kirish nuqtasi yo'q: ${key}`).toBeDefined();
+      expect(row.middleware).toBe(false);
+      expect(row.hasAuthz).toBe(true);
+    }
   });
 
   test("pul jadvallariga yozuv amali rol tekshiruvini chaqiradi", () => {

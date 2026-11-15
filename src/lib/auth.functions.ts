@@ -1,6 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
+import { requireSupabaseAuth } from "./auth-middleware";
+
 const emailSchema = z.string().trim().email().max(200);
 const passwordSchema = z.string().min(8).max(200);
 
@@ -95,5 +97,30 @@ export const applyPasswordReset = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { resetPassword } = await import("./auth.server");
     await resetPassword(data.token, data.password);
+    return { ok: true };
+  });
+
+/**
+ * O'z parolini almashtirish.
+ *
+ * Ustoz hisobini egasi ochadi va parolni qo'lda beradi — shuning uchun ustozga
+ * uni o'zi almashtirish yo'li kerak. Hozirgi parolni bilish tekshiruvning o'zi:
+ * chaqiruvchi faqat o'z sessiyasi bilan ishlaydi.
+ */
+export const changeOwnPassword = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        currentPassword: z.string().min(1).max(200),
+        password: passwordSchema,
+        confirmPassword: z.string().min(1).max(200),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data }) => {
+    if (data.password !== data.confirmPassword) throw new Error("Parollar mos kelmadi");
+    const { changePassword } = await import("./auth.server");
+    await changePassword(data.currentPassword, data.password);
     return { ok: true };
   });

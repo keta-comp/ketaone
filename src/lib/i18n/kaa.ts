@@ -2268,6 +2268,37 @@ const table: Record<string, string> = {
   "Chop etish": "Basıp shıǵarıw",
   "Imzo": "Qol",
   "Kvitansiya {v0} yozuvdan tuzilgan.": "Kvitansiya {v0} jazbadan tuzıldı.",
+  "Ustozlarning kirish sahifasi": "Ustozlar ushın kiriw beti",
+  "Egangiz bergan havola bo‘ylab kiring — o‘z guruhingiz va davomat shu yerda ochiladi.":
+    "Iyesińiz bergen silteme arqalı kiriń — óz toparlarıńız hám davomat usı jerde ashıladı.",
+  "Parolingizni bilmadingizmi? Egangiz sizga yangi parol bera oladi.":
+    "Parolingizdi bilmeytirdińizbe? Iyesińiz sizge jańa parol bere aladı.",
+  "Guruhlarim": "Toparlarım",
+  "Hozirgi parol": "Házirgi parol",
+  "Ustoz hisobi ochildi": "Ustoz akkauntı ashıldı",
+  "Hisob ochilmadi": "Akkaunt ashılmadı",
+  "Ustoz hisobi ochish": "Ustoz akkauntın ashıw",
+  "Ustoz o'z emaili va paroli bilan faqat ustozlar uchun bo'lgan havola orqali kiradi va faqat o'z guruhlarini ko'radi.":
+    "Ustoz óz emaili hám paroli menen tek ǵana ustozlar ushın bolǵan silteme arqalı kiredi hám tek óz toparların kóredi.",
+  "{v0} — hisob tayyor.": "{v0} — akkaunt tayar.",
+  "Nusxalash bu brauzerda ishlamadi — manzilni qo‘lda oling.":
+    "Nusqalaw bul brauzerde islemeydi — manzil’di qol’men alıń.",
+  "Havolani, emailni va parolni ustozga yuboring — u kirgach parolni o'zi almashtira oladi.":
+    "Siltemeni, emaildi hám parol’dı ustozǵa jiberiń — ol kirgende parol’dı ózi ózgerte aladı.",
+  "Yana bir ustoz": "Taǵı bir ustoz",
+  "Ustoz ism-sharifi": "Ustozdıń tolıq atı",
+  "Malika Yo‘ldosheva": "Malika Yo‘ldosheva",
+  "Email (kirish uchun)": "Email (kiriw ushın)",
+  "Boshlang‘ich parol": "Baslanǵısh parol",
+  "Tasodifiy parol": "Tasadıpiy parol",
+  "Xodimni bog‘lash": "Xızmetkerdi baylanıstırıw",
+  "Hozircha bog‘lamasun": "Házirsha baylanıstırmań",
+  "Guruhlar shu xodimga biriktirilgan bo‘lsa, ustoz faqat o‘z guruhlarini ko‘radi.":
+    "Toparlar usı xızmetkerge bekitilgen bolsa, ustoz tek óz toparların kóredi.",
+  "Hisob ochish": "Akkaunt ashıw",
+  "Parol yangilanmadi.": "Parol jańalanbadı.",
+  "Ustoz: faqat o'z guruhlarini ko'radi va davomat belgilaydi — u KetaOne kabinasiga kirmaydi, egasi bergan havola orqali kiradi.":
+    "Ustoz: tek óz toparların kóredi hám davomat belgileydi — ol KetaOne kabinasına kirmeydi, iyesiniń bergen siltemesi arqalı kiredi.",
 };
 
 export default table;

@@ -13,6 +13,7 @@ import {
   type PresetMenuItem,
 } from "./presets";
 import { can } from "./roles";
+import { isTeacherRouteAllowed } from "./teacher-account";
 
 interface NavCrmConfig {
   presetId?: string;
@@ -51,11 +52,16 @@ const BRANCHES: PresetMenuItem = {
 export function buildNavItems(crm: NavSource | undefined): PresetMenuItem[] {
   if (!crm) return [HOME];
   const presetId = resolvePresetId(crm.industry, crm.config?.presetId);
+  // Ustoz — o'z ishi bo'yicha yuradi: ko'rinish, guruhlar va davomat. Boshqa
+  // bo'limlar server tomonida ham cheklangan, lekin menyuda ko'rinib turishi
+  // keraksiz xatolik chaqiradi.
+  const teacherOnly = crm.role === "teacher";
 
   const items: PresetMenuItem[] = [];
   const seen = new Set<string>();
   const push = (item: PresetMenuItem) => {
     if (seen.has(item.to)) return;
+    if (teacherOnly && !isTeacherRouteAllowed(item.to)) return;
     seen.add(item.to);
     items.push(item);
   };

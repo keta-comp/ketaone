@@ -1,17 +1,22 @@
+import { useState } from "react";
+
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { Trash2 } from "lucide-react";
+import { Trash2, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 
 import { ErrorState, LoadingState, PageHeader } from "@/components/app/primitives";
+import { TeacherAccountDialog } from "@/components/app/TeacherAccountDialog";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { intlLocale, t } from "@/lib/i18n";
 import { listBranches } from "@/lib/branches.functions";
 import { getTeam, removeMember, setMemberBranch, setMemberRole } from "@/lib/members.functions";
+import { isEducationPreset } from "@/lib/presets";
 import { ASSIGNABLE_ROLES, ROLE_LABELS, type MemberRole } from "@/lib/roles";
 import { friendlyError } from "@/lib/friendly-error";
+import { useSectionVisibility } from "@/lib/section-visibility";
 
 export const Route = createFileRoute("/_authenticated/dashboard/team")({
   head: () => ({
@@ -68,13 +73,28 @@ function TeamPage() {
   const myRole = team.data?.myRole ?? null;
   const branchList = branches.data ?? [];
   const showBranchColumn = isAdmin && branchList.length > 0;
+  // Ustoz hisobi o'quv markazida kerak: boshqa sohalarda «o'z guruhi» tushunchasi yo'q.
+  const { presetId } = useSectionVisibility();
+  const teacherAccounts = isAdmin && isEducationPreset(presetId);
+  const [teacherOpen, setTeacherOpen] = useState(false);
 
   return (
     <>
       <PageHeader
         title={t("Jamoa a'zolari")}
         description={t("Akkauntlar, rollar va ruxsatlar. Rol kim nima qila olishini belgilaydi.")}
+        actions={
+          teacherAccounts ? (
+            <Button size="sm" onClick={() => setTeacherOpen(true)}>
+              <UserPlus className="size-4" /> {t("Ustoz hisobi ochish")}
+            </Button>
+          ) : null
+        }
       />
+
+      {teacherAccounts ? (
+        <TeacherAccountDialog open={teacherOpen} onOpenChange={setTeacherOpen} />
+      ) : null}
 
       {team.isPending ? (
         <LoadingState />
@@ -293,6 +313,11 @@ function TeamPage() {
           <li>{t("Menejer: kunlik operatsiyalar, moliya va hisobotlar — jamoani boshqara olmaydi.")}</li>
           <li>{t("Qabul: uchrashuvlar va mijozlar bilan ishlash.")}</li>
           <li>{t("Kassir: savdo va to'lovlar.")}</li>
+          <li>
+            {t(
+              "Ustoz: faqat o'z guruhlarini ko'radi va davomat belgilaydi — u KetaOne kabinasiga kirmaydi, egasi bergan havola orqali kiradi.",
+            )}
+          </li>
         </ul>
       </div>
     </>

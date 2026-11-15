@@ -2268,6 +2268,37 @@ const table: Record<string, string> = {
   "Chop etish": "Print",
   "Imzo": "Signature",
   "Kvitansiya {v0} yozuvdan tuzilgan.": "The receipt is built from {v0} records.",
+  "Ustozlarning kirish sahifasi": "Teachers' sign-in page",
+  "Egangiz bergan havola bo‘ylab kiring — o‘z guruhingiz va davomat shu yerda ochiladi.":
+    "Sign in through the link your owner sent — your groups and attendance open right here.",
+  "Parolingizni bilmadingizmi? Egangiz sizga yangi parol bera oladi.":
+    "Don't know your password? Your owner can give you a new one.",
+  "Guruhlarim": "My groups",
+  "Hozirgi parol": "Current password",
+  "Ustoz hisobi ochildi": "Teacher account created",
+  "Hisob ochilmadi": "Could not create the account",
+  "Ustoz hisobi ochish": "Create a teacher account",
+  "Ustoz o'z emaili va paroli bilan faqat ustozlar uchun bo'lgan havola orqali kiradi va faqat o'z guruhlarini ko'radi.":
+    "The teacher signs in with their own email and password through the teacher-only link and sees only their own groups.",
+  "{v0} — hisob tayyor.": "{v0} — account is ready.",
+  "Nusxalash bu brauzerda ishlamadi — manzilni qo‘lda oling.":
+    "Copy doesn't work in this browser — take the address manually.",
+  "Havolani, emailni va parolni ustozga yuboring — u kirgach parolni o'zi almashtira oladi.":
+    "Send the link, email and password to the teacher — after signing in they can change the password themselves.",
+  "Yana bir ustoz": "Another teacher",
+  "Ustoz ism-sharifi": "Teacher's full name",
+  "Malika Yo‘ldosheva": "Malika Yoldosheva",
+  "Email (kirish uchun)": "Email (for sign-in)",
+  "Boshlang‘ich parol": "Initial password",
+  "Tasodifiy parol": "Random password",
+  "Xodimni bog‘lash": "Link an employee",
+  "Hozircha bog‘lamasun": "Don't link for now",
+  "Guruhlar shu xodimga biriktirilgan bo‘lsa, ustoz faqat o‘z guruhlarini ko‘radi.":
+    "If the groups are assigned to this employee, the teacher sees only their own groups.",
+  "Hisob ochish": "Create account",
+  "Parol yangilanmadi.": "Password was not updated.",
+  "Ustoz: faqat o'z guruhlarini ko'radi va davomat belgilaydi — u KetaOne kabinasiga kirmaydi, egasi bergan havola orqali kiradi.":
+    "Teacher: sees only their own groups and marks attendance — they don't enter the KetaOne dashboard, they sign in through the link the owner gives.",
 };
 
 export default table;
