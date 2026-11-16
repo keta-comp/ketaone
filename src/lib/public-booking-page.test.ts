@@ -1,5 +1,5 @@
 // @ts-nocheck
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 
 import { Glob } from "bun";
 import { describe, expect, test } from "bun:test";
@@ -153,16 +153,36 @@ describe("Yangi yil teri — bron sahifasining bezagi", () => {
     expect(snow).toContain('aria-hidden="true"');
     expect(css).toContain("@keyframes ny-fall");
     expect(css).toContain("animation-name: ny-fall");
-    // Harakatni so'ramagan mijozda qor yo'qolib qolmaydi: Windows'da
-    // animatsiyalar o'chirilgan bo'lsa Chrome shu so'rovni beradi va sotuvchi
-    // bo'sh sahifa ko'rardi. Parcha qoladi, faqat joyidan siljimaydi.
-    const reduced = css.slice(css.indexOf("@media (prefers-reduced-motion: reduce) {\n  /* Qorni"));
-    expect(reduced).toContain(".ny-flake {\n    animation: none;");
-    expect(reduced).toContain("var(--ny-row");
+    // Harakatni so'ramagan moslamada (Windows'da animatsiyalar o'chirilgan
+    // bo'lsa Chrome shu so'rovni beradi) qor yo'qolmaydi — sekinlaydi,
+    // tebranish va yaltirash o'chadi.
+    const reduced = css.slice(css.indexOf("@media (prefers-reduced-motion: reduce) {\n  /* Windows"));
+    expect(reduced).toContain("animation-duration: 26s !important;");
+    expect(reduced).toContain(".ny-flake > svg {\n    animation: none;");
     expect(css).not.toContain(".ny-snow {\n    display: none;");
     // Telefonda parchalar soni kamayadi — eski ekran 24 animatsiyani sekinlaydi.
     expect(css).toContain("@media (max-width: 640px)");
     expect(css).toContain(".ny-flake-alt {\n    display: none;");
+  });
+
+  test("to'rt burchak bezagi panellar ostida va bosilishga yo'l qo'ymaydi", () => {
+    for (const corner of ["ny-orn-tl", "ny-orn-tr", "ny-orn-bl", "ny-orn-br"]) {
+      expect(snow).toContain(corner);
+      expect(css).toContain(`.${corner} {`);
+    }
+    // Fayllar repositoriyada bo'lishi shart: yo'q rasm sahifada oq joy bo'ladi.
+    for (const file of ["ny-tl", "ny-tr", "ny-bl", "ny-br"]) {
+      expect(existsSync(`public/ny/${file}.webp`)).toBe(true);
+      expect(snow).toContain(`"/ny/${file}.webp"`);
+    }
+    // Bezak mijozga xalaqit bermaydi va matnni bosib qolmaydi.
+    expect(css).toContain(".ny-orn {\n  position: fixed;\n  z-index: 1;");
+    expect(css).toContain("pointer-events: none;\n  user-select: none;");
+    expect(css).toContain(".ny-page .clay-panel {\n  /* Burchak rasmlari");
+    expect(css).toContain("  position: relative;\n  z-index: 2;");
+    // Ustun ham bezakdan yuqorida: telefonda shoxlar sarlavhani bosmasin.
+    expect(route).toContain('${ny ? " relative z-[2]" : ""}');
+    expect(route).toContain("{ny ? <NyCorners /> : null}");
   });
 
   test("bezak bron oqimini tegilmay qoldiradi", () => {

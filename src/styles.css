@@ -607,6 +607,10 @@
 }
 
 .ny-page .clay-panel {
+  /* Burchak rasmlari `z-index: 1`da — panel ularning ustida turishi kerak,
+     aks holda telefonda shoxlar matnni bosib qoladi. */
+  position: relative;
+  z-index: 2;
   background-color: oklch(1 0 0 / 84%);
   border-color: oklch(0.885 0.02 250 / 80%);
   backdrop-filter: blur(4px);
@@ -642,6 +646,37 @@
   animation-duration: inherit;
 }
 
+/* Burchak bezaklari — qarag'ay shoxi, o'yinchoq va sovg'alar. Rasm fayllari
+   `public/ny/`da (4 ta WebP, jami ~380 KB): asl PNG'lar 2 MB bo'lib, bron
+   sahifasi uchun og'ir edi. `z-index: 1` — panellar (2) ularning ustida. */
+.ny-orn {
+  position: fixed;
+  z-index: 1;
+  width: clamp(150px, 26vw, 330px);
+  pointer-events: none;
+  user-select: none;
+}
+
+.ny-orn-tl {
+  top: 0;
+  left: 0;
+}
+
+.ny-orn-tr {
+  top: 0;
+  right: 0;
+}
+
+.ny-orn-bl {
+  bottom: 0;
+  left: 0;
+}
+
+.ny-orn-br {
+  bottom: 0;
+  right: 0;
+}
+
 @utility ny-mark {
   position: absolute;
   top: 0.9rem;
@@ -675,33 +710,21 @@
   .ny-flake-alt {
     display: none;
   }
+
+  /* Burchak rasmlari kengayib ketib sarlavhani bosib qolmasin. */
+  .ny-orn {
+    width: clamp(104px, 32vw, 190px);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  /* Qorni butunlay o'chirib tashlamaymiz: Windows'da «animatsiyalar»
-     o'chirilgan bo'lsa Chrome shu so'rovni beradi, aynan sotuvchi
-     kompyuterlarida ko'p — mijoz bo'sh oq sahifa ko'rib, «hech narsa
-     yo'q» deb o'ylardi. Shu sababli parchalar qoladi, faqat joyidan
-     siljimaydi: harakat yo'q, bezak bor. */
-  .ny-flake:nth-child(4n+1) {
-    --ny-row: 9vh;
-  }
-
-  .ny-flake:nth-child(4n+2) {
-    --ny-row: 37vh;
-  }
-
-  .ny-flake:nth-child(4n+3) {
-    --ny-row: 63vh;
-  }
-
-  .ny-flake:nth-child(4n) {
-    --ny-row: 84vh;
-  }
-
+  /* Windows'da «effektiv animatsiyalar» o'chirilgan bo'lsa Chrome shu so'rovni
+     beradi — sotuvchi kompyuterlarida bu holat ko'p va qor butunlay
+     yo'qolgandi. Endi u sekinlaydi: tekis, pastga tushish qoladi, tebranish,
+     aylanish va tugmadagi yaltirash o'chadi. `!important` kerak — tezlik
+     parchaning o'ziga inline berilgan. */
   .ny-flake {
-    animation: none;
-    transform: translate3d(0, var(--ny-row, 40vh), 0);
+    animation-duration: 26s !important;
   }
 
   .ny-flake > svg {

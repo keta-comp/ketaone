@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { LanguageSwitcher } from "@/components/app/LanguageSwitcher";
-import { Snowfall, SnowflakeIcon } from "@/components/app/Snowfall";
+import { NyCorners, Snowfall, SnowflakeIcon } from "@/components/app/Snowfall";
 import { avansFor } from "@/lib/deposit";
 import type { DepositPaymentInfo } from "@/lib/deposit-collection.server";
 import { APPOINTMENT_STATUS_LABELS, type AppointmentStatus } from "@/lib/booking";
@@ -194,6 +194,7 @@ function PublicBookingPage() {
   if (done) {
     return (
       <div className={`flex min-h-screen items-center justify-center p-4${ny ? " ny-page" : ""}`}>
+        {ny ? <NyCorners /> : null}
         {ny ? <Snowfall /> : null}
         <div className="clay-panel w-full max-w-md p-8 text-center">
           <div className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-emerald-500/10">
@@ -264,8 +265,13 @@ function PublicBookingPage() {
     // to'liq kenglikdagi qopqoqda turadi: `max-w-lg` ustuning o'ziga berilsa,
     // keng ekranda yon tomonlar oq bo'lib qolardi.
     <div className={ny ? "ny-page" : "contents"}>
+      {ny ? <NyCorners /> : null}
       {ny ? <Snowfall /> : null}
-      <div className="mx-auto flex min-h-screen max-w-lg flex-col gap-4 p-4 sm:py-8">
+      {/* Ustun burchak rasmlarining ustida turadi (`z-[2]`): aks holda
+          telefonda shoxlar sarlavha va til tugmasini bosib qolardi. */}
+      <div
+        className={`mx-auto flex min-h-screen max-w-lg flex-col gap-4 p-4 sm:py-8${ny ? " relative z-[2]" : ""}`}
+      >
       {/* Mijoz akkaunt ochmaydi — tilni shu yerdan almashtiradi (landing sahifadagi bitta komponent). */}
       <div className="flex justify-end">
         <LanguageSwitcher variant="ghost" showLabel />
