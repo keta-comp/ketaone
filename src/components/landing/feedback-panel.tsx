@@ -70,7 +70,11 @@ export function FeedbackPanel() {
 
   return (
     <div id="feedback" className="clay-panel p-6 sm:p-8">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      {/* Mavsum bezagi (`NyArt`) sahifa kovagining ichida absolute — u
+         qatorning ustidan chiqib qoladi. Sarlavha qatori `z-10`da: tugma va
+         matn hech qachon rasm ostida qolmaydi, rasm esa panelning o'z
+         foni ustida ko'rina turadi. */}
+      <div className="relative z-10 flex flex-wrap items-start justify-between gap-4">
         <div className="flex gap-4">
           <span className="clay-inset grid size-11 shrink-0 place-items-center">
             <MessagesSquare className="size-5 text-foreground" />

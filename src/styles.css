@@ -720,6 +720,26 @@ html.ny-page:not(.dark) .min-h-screen.bg-background {
   right: 0;
 }
 
+/* Landing bo'limlari va platforma ichidagi bayram rasmlari. Joyi va o'lchami
+   chaqiruvchi tomondan (Tailwind) — har bir rasm qaysi panel burchagida
+   turgani o'sha yerda ko'rinadi. Bu yerda faqat umumiy xulq: bosishga yo'l
+   qo'ymaydi, matnni ajratib olishga bermaydi va yuklanganda silliq paydo
+   bo'ladi. */
+.ny-art {
+  pointer-events: none;
+  user-select: none;
+  animation: ny-art-in 0.6s ease-out both;
+}
+
+@keyframes ny-art-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 @utility ny-mark {
   position: absolute;
   top: 0.9rem;
@@ -775,6 +795,10 @@ html.ny-page:not(.dark) .min-h-screen.bg-background {
   }
 
   .ny-cta::after {
+    animation: none;
+  }
+
+  .ny-art {
     animation: none;
   }
 }

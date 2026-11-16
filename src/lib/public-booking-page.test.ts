@@ -233,3 +233,127 @@ describe("Yangi yil teri — butun platforma", () => {
     expect(route.match(/<div className="min-w-0">/g)?.length).toBe(3);
   });
 });
+
+describe("Yangi yil rasmlari — landing va platforma ichida", () => {
+  const flat = (text: string) => text.replace(/\r\n/g, "\n");
+  const art = flat(source("src/components/app/NyArt.tsx"));
+  const landing = flat(source("src/routes/index.tsx"));
+  const auth = flat(source("src/routes/auth.tsx"));
+  const shell = flat(source("src/components/app/DashboardShell.tsx"));
+  const css = flat(source("src/styles.css"));
+  const feedback = flat(source("src/components/landing/feedback-panel.tsx"));
+
+  // Reestr — qaysi rasm qayerda ishlatilishining yagona ro'yxati.
+  const registry = [...art.matchAll(/: "\/ny\/([^"]+)"/g)].map((match) => match[1]);
+
+  test("reestrda yozilgan har bir rasm fayli repositoriyada bor", () => {
+    expect(registry.length).toBe(17);
+    for (const file of registry) {
+      expect(existsSync(`public/ny/${file}`)).toBe(true);
+    }
+    const onDisk = [...new Glob("public/ny/*.webp").scanSync(".")]
+      .map((file) => file.replace(/\\/g, "/").split("/").pop())
+      .sort();
+    // Ortiqcha fayl ham bo'lmasin: yuklanmagan rasm repo va deploy hajmini
+    // shunchaki og'irlatadi. Burchaklardan ikkitasi (`ny-tl`, `ny-tr`) faqat
+    // bron sahifasida — ular reestrda emas, `Snowfall.tsx`da yozilgan.
+    const referenced = new Set([...registry, "ny-tl.webp", "ny-tr.webp", "ny-bl.webp", "ny-br.webp"]);
+    expect(onDisk.filter((file) => !referenced.has(file))).toEqual([]);
+    expect(referenced.size).toBe(onDisk.length);
+  });
+
+  test("rasm faqat mavsum ochiq bo'lganda DOM'ga kiradi", () => {
+    // Shartli render: qolgan o'n bir oyda brauzer bu fayllarni yuklamaydi ham,
+    // sahifa HTML'ida ham ko'rinmaydi.
+    for (const file of [landing, auth, shell]) {
+      const total = (file.match(/<NyArt /g) ?? []).length;
+      const gated = (file.match(/\{ny \? <NyArt /g) ?? []).length;
+      expect(total).toBeGreaterThan(0);
+      expect(gated).toBe(total);
+    }
+    for (const file of [landing, auth, shell]) {
+      expect(file).toContain("const ny = useSeasonTheme()");
+    }
+    // Landing — 17 ta joy (hero, 5 bo'lim, taklif, CTA, footer).
+    expect((landing.match(/<NyArt /g) ?? []).length).toBe(17);
+  });
+
+  test("bezak bosishga yo'l qo'ymaydi va matnni ajratib olina olmaydi", () => {
+    expect(art).toContain('alt=""');
+    expect(art).toContain('aria-hidden="true"');
+    expect(art).toContain('loading="lazy"');
+    expect(css).toContain(".ny-art {\n  pointer-events: none;\n  user-select: none;");
+    // Harakatni so'ramagan moslamada rasm paydo bo'lish animatsiyasi o'chadi,
+    // lekin rasmning o'zi qoladi.
+    const reduced = css.slice(css.indexOf("@media (prefers-reduced-motion: reduce) {\n  /* Windows"));
+    expect(reduced).toContain(".ny-art {\n    animation: none;");
+  });
+
+  test("har bir landing bo'limi o'z rasmini oladi", () => {
+    // Rasm bo'lim kovagiga qarab turadi — shuning uchun har biri `relative`.
+    expect((landing.match(/className="relative mx-auto/g) ?? []).length).toBe(7);
+    for (const name of [
+      "moon",
+      "wide2027",
+      "snowman",
+      "tree",
+      "giftbox",
+      "reindeer",
+      "wreath",
+      "lantern",
+      "think",
+      "wreath2027",
+      "glow",
+      "snowsanta",
+      "giftpile",
+      "moon2027",
+      "sleigh",
+      "giftsLeft",
+      "giftsRight",
+    ]) {
+      expect(landing).toContain(`art="${name}"`);
+    }
+    // Panel ichidagi rasmlar matn ostidan chiqib qolmasligi uchun qopqolga
+    // `overflow-hidden`, matnga esa `z-10` berilgan.
+    expect(landing).toContain("landing-sheen relative overflow-hidden");
+    expect(landing).toContain('<footer id="contact" className="relative mt-10 overflow-hidden');
+    expect(landing).toContain(
+      'className="relative z-10 mx-auto w-full max-w-6xl px-4 pt-12 pb-24 sm:pb-28 lg:pb-32"',
+    );
+    // Burchakdagi sovg'a uyumlari pastki qatorni bosib qolmasin: rasm
+    // kengligi bilan pastki bo'shliq bir xil nuqtada o'sadi.
+    expect(landing).toContain('art="giftsLeft" className="absolute bottom-0 left-0 w-28 sm:w-36 lg:w-44"');
+    expect(landing).toContain('art="giftsRight" className="absolute bottom-0 right-0 w-28 sm:w-36 lg:w-44"');
+  });
+
+  test("rasm ustiga chiqqan joyda matn ustun turadi", () => {
+    // «Taklif va e'tirozlar» panelining sarlavha qatorida «Fikr bildirish»
+    // tugmasi o'ngda turadi — oy+rakovor rasmi aynan shu burchakdan osiladi.
+    // Qator `z-10`da: tugma hech qachon rasm ostida qolmaydi.
+    expect(feedback).toContain('className="relative z-10 flex flex-wrap items-start justify-between gap-4"');
+    // Bo'limlar orasidagi chap burchak rasmlari: 48px osilish o'lchangan —
+    // unda rasm o'z bo'limining kartochka yozuvlariga ham, keyingi bo'lim
+    // sarlavhasiga ham tegmaydi.
+    expect((landing.match(/absolute -bottom-12 left-0/g) ?? []).length).toBe(5);
+    // Bug'ining shoxi oxirgi kartochka yozuviga chiqib qolmasligi uchun
+    // katta ekranda boshqalaridan kichik.
+    expect(landing).toContain('art="reindeer" className="absolute -bottom-12 left-0 w-24 sm:w-28 lg:w-28"');
+  });
+
+  test("platforma ichida bezak hech narsani bosib qolmaydi", () => {
+    // Sidebar pastidagi archa oqimda (`block`), absolute emas: menyu ro'yxati
+    // va «Chiqish» tugmasi ustidan chiqib qolmaydi.
+    expect(shell).toContain('<NyArt art="tree" className="mx-auto mb-3 block w-20"');
+    expect(shell).not.toContain('<NyArt art="tree" className="absolute');
+    // Kirish sahifasida rasm faqat katta ekranda va formalning yonidagi bo'sh
+    // joyda; kichik ekranlarda umuman ko'rsatilmaydi.
+    expect(auth).toContain('absolute bottom-8 left-8 hidden w-36 lg:block');
+    expect(auth).toContain('absolute right-8 top-8 hidden w-32 lg:block');
+    expect(auth).toContain("relative flex min-h-screen flex-col items-center justify-center overflow-hidden");
+    // Burchak kompozitsiyalari bron sahifasida qoladi: dashboardda chap yuqori
+    // burchakda logotip va menyu turadi.
+    expect(landing).not.toContain("<NyCorners");
+    expect(shell).not.toContain("<NyCorners");
+    expect(auth).not.toContain("<NyCorners");
+  });
+});

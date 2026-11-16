@@ -52,6 +52,8 @@ import { GlobalSearch } from "@/components/app/GlobalSearch";
 import { NotificationsBell } from "@/components/app/NotificationsBell";
 import { BRAND_TAGLINE } from "@/components/app/brand";
 import { LanguageSwitcher } from "@/components/app/LanguageSwitcher";
+import { NyArt } from "@/components/app/NyArt";
+import { useSeasonTheme } from "@/components/app/SeasonalSkin";
 import { QuickNewButton } from "@/components/app/crm-dialogs";
 import { getMyCrmConfig } from "@/lib/crm-config.functions";
 import { getPlatformNotice } from "@/lib/notifications.functions";
@@ -261,6 +263,7 @@ export function DashboardShell({
 }) {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
+  const ny = useSeasonTheme();
   const fetchConfig = useServerFn(getMyCrmConfig);
   const { data: crm } = useQuery({ queryKey: ["crm-config"], queryFn: () => fetchConfig() });
   // Klubda menyuni ochish tugmasi kerak: Sozlamalar pastki panelda emas, shu yerdan ochiladi.
@@ -295,6 +298,10 @@ export function DashboardShell({
           <NavLinks />
         </div>
         <div className="shrink-0 border-t border-sidebar-border py-4">
+          {/* Mavsumda sidebar pastida archa turadi. U oqimda (flex) — hech
+              narsani bosib qolmaydi, faqat menyu ro'yxatiga joy qolmasa,
+              ro'yxat o'z ichki skrolli bilan siyladi. */}
+          {ny ? <NyArt art="tree" className="mx-auto mb-3 block w-20" /> : null}
           <p className="truncate px-3 pb-2 text-xs text-muted-foreground">{email ?? ""}</p>
           <Button variant="ghost" size="sm" className="w-full justify-start gap-2" onClick={signOut}>
             <LogOut className="size-4" /> {t("Chiqish")}

@@ -11,6 +11,8 @@ import { applyPasswordReset, getAuthProviders, getAuthSession, signIn, signUp } 
 import { recordFailedLogin, recordLogin, recordRegistration } from "@/lib/session.functions";
 import { t, useLang, type Lang } from "@/lib/i18n";
 import { LanguageSwitcher } from "@/components/app/LanguageSwitcher";
+import { NyArt } from "@/components/app/NyArt";
+import { useSeasonTheme } from "@/components/app/SeasonalSkin";
 import { friendlyError } from "@/lib/friendly-error";
 import { LEGAL_LABELS, LEGAL_PATHS } from "@/lib/legal";
 import { seoTags } from "@/lib/seo";
@@ -426,6 +428,7 @@ function TelegramEmailStep({ notice }: { notice?: string | undefined }) {
 function AuthPage() {
   const navigate = useNavigate();
   const lang = useLang();
+  const ny = useSeasonTheme();
   const { mode: initialMode, redirect: redirectTo, token: resetToken, notice, state: loginState } =
     Route.useSearch();
   const adminOnly = (redirectTo ?? "").startsWith("/super-admin");
@@ -514,7 +517,13 @@ function AuthPage() {
   if (mode === "telegram") return <TelegramEmailStep notice={notice} />;
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center px-4 py-12">
+    <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden px-4 py-12">
+      {/* Kirish ekrani — platformaga kirishdan oldingi yagona sahifa. Bezak
+          katta ekranda, formalning ikki yonidagi bo'sh joyga qo'yiladi:
+          1024 px'da ham archa ham oy forma chekkasiga tegmaydi, kichik
+          ekranlarda esa umuman ko'rsatilmaydi. */}
+      {ny ? <NyArt art="moon" className="absolute bottom-8 left-8 hidden w-36 lg:block xl:w-44" /> : null}
+      {ny ? <NyArt art="snowman" className="absolute right-8 top-8 hidden w-32 lg:block xl:w-40" /> : null}
       <div className="mb-6 flex justify-end">
         <LanguageSwitcher showLabel />
       </div>

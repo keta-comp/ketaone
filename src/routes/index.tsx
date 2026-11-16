@@ -57,6 +57,8 @@ import { CountUp, Reveal } from "@/components/landing/reveal";
 import { DashboardPreview } from "@/components/landing/dashboard-preview";
 import { FeedbackPanel } from "@/components/landing/feedback-panel";
 import { PricingPlans } from "@/components/landing/pricing";
+import { NyArt } from "@/components/app/NyArt";
+import { useSeasonTheme } from "@/components/app/SeasonalSkin";
 
 const TITLE = BRAND_TITLE;
 const DESCRIPTION = BRAND_DESCRIPTION;
@@ -116,6 +118,7 @@ const BENEFITS: { icon: LucideIcon; title: string; body: string }[] = [
 
 function Landing() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const ny = useSeasonTheme();
   const stats = useQuery({ queryKey: ["platform-stats"], queryFn: fetchPlatformStats });
 
   const statItems = [
@@ -175,8 +178,13 @@ function Landing() {
       </header>
 
       {/* Hero */}
-      <section className="mx-auto grid w-full max-w-7xl items-center gap-12 px-4 py-14 lg:grid-cols-[1fr_1.15fr] lg:py-20">
+      <section className="relative mx-auto grid w-full max-w-7xl items-center gap-12 px-4 py-14 lg:grid-cols-[1fr_1.15fr] lg:py-20">
+        {/* Bayram rasmlari panel burchaklariga qo'yilgan stikerdek: ularning
+            aksari kontentdan tashqarida, chetiga faqat qirrasi tegadi. */}
+        {ny ? <NyArt art="moon" className="absolute -top-6 right-0 w-28 sm:w-36 lg:w-40" /> : null}
+        {ny ? <NyArt art="snowman" className="absolute -bottom-8 right-0 w-24 sm:w-32 lg:w-36" /> : null}
         <div>
+          {ny ? <NyArt art="wide2027" className="mb-5 block w-40 sm:w-48" /> : null}
           <span className="clay-raised inline-flex items-center gap-2 rounded-full bg-card px-4 py-2 text-xs font-medium text-muted-foreground">
             <KarakalpakFlag /> {t("Qoraqalpog‘istonidagi bizneslar uchun")}
           </span>
@@ -225,7 +233,9 @@ function Landing() {
       </section>
 
       {/* Modullar — bitta qatorda platformaning haqiqiy bo'limlari */}
-      <section id="features" className="mx-auto w-full max-w-6xl scroll-mt-24 px-4 py-10">
+      <section id="features" className="relative mx-auto w-full max-w-6xl scroll-mt-24 px-4 py-10">
+        {ny ? <NyArt art="tree" className="absolute -bottom-12 left-0 w-24 sm:w-28 lg:w-32" /> : null}
+        {ny ? <NyArt art="giftbox" className="absolute -bottom-8 right-0 w-24 sm:w-28 lg:w-32" /> : null}
         <Reveal>
           <div className="clay-panel grid gap-3 p-5 sm:grid-cols-3 lg:grid-cols-7">
             {MODULES.map((module) => (
@@ -239,7 +249,9 @@ function Landing() {
       </section>
 
       {/* Sohalar — faqat platformada haqiqiy bor presetlar */}
-      <section id="industries" className="mx-auto w-full max-w-6xl scroll-mt-24 px-4 py-12">
+      <section id="industries" className="relative mx-auto w-full max-w-6xl scroll-mt-24 px-4 py-12">
+        {ny ? <NyArt art="reindeer" className="absolute -bottom-12 left-0 w-24 sm:w-28 lg:w-28" /> : null}
+        {ny ? <NyArt art="wreath" className="absolute -bottom-8 right-0 w-24 sm:w-28 lg:w-32" /> : null}
         <Reveal className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="text-sm font-medium text-muted-foreground">{t("Kimlar uchun?")}</p>
@@ -281,7 +293,9 @@ function Landing() {
       </section>
 
       {/* About + afzalliklar */}
-      <section id="about" className="mx-auto w-full max-w-6xl scroll-mt-24 px-4 py-12">
+      <section id="about" className="relative mx-auto w-full max-w-6xl scroll-mt-24 px-4 py-12">
+        {ny ? <NyArt art="lantern" className="absolute -top-6 right-0 w-24 sm:w-28 lg:w-32" /> : null}
+        {ny ? <NyArt art="think" className="absolute -bottom-12 left-0 w-24 sm:w-28 lg:w-32" /> : null}
         <div className="grid gap-10 lg:grid-cols-[0.9fr_1.1fr] lg:items-start">
           <Reveal>
             <span className="clay-raised inline-flex items-center gap-2 rounded-full bg-card px-4 py-2 text-xs font-medium text-muted-foreground">
@@ -333,7 +347,9 @@ function Landing() {
       </section>
 
       {/* Narxlar — bitta interaktiv bo'lim: soha tanlanadi, narx reestrdan keladi */}
-      <section id="pricing" className="mx-auto w-full max-w-6xl scroll-mt-24 px-4 py-12">
+      <section id="pricing" className="relative mx-auto w-full max-w-6xl scroll-mt-24 px-4 py-12">
+        {ny ? <NyArt art="wreath2027" className="absolute -bottom-12 left-0 w-24 sm:w-28 lg:w-36" /> : null}
+        {ny ? <NyArt art="glow" className="absolute -bottom-8 right-0 w-24 sm:w-28 lg:w-32" /> : null}
         <Reveal className="max-w-2xl">
           <p className="text-sm font-medium text-muted-foreground">{t("Narxlar")}</p>
           <h2 className="mt-2 font-display text-2xl font-semibold text-foreground sm:text-3xl">
@@ -351,7 +367,9 @@ function Landing() {
       </section>
 
       {/* Statistika — real baza */}
-      <section id="stats" className="mx-auto w-full max-w-6xl scroll-mt-24 px-4 py-12">
+      <section id="stats" className="relative mx-auto w-full max-w-6xl scroll-mt-24 px-4 py-12">
+        {ny ? <NyArt art="snowsanta" className="absolute -bottom-12 left-0 w-24 sm:w-28 lg:w-32" /> : null}
+        {ny ? <NyArt art="giftpile" className="absolute -bottom-8 right-0 w-24 sm:w-28 lg:w-32" /> : null}
         <Reveal>
           <div className="clay-panel p-6 sm:p-8">
             <h2 className="font-display text-2xl font-semibold text-foreground">{t("Real statistika")}</h2>
@@ -388,7 +406,8 @@ function Landing() {
       </section>
 
       {/* Taklif va e'tirozlar */}
-      <section className="mx-auto w-full max-w-6xl px-4 py-12">
+      <section className="relative mx-auto w-full max-w-6xl px-4 py-12">
+        {ny ? <NyArt art="moon2027" className="absolute -top-6 right-0 w-24 sm:w-28 lg:w-32" /> : null}
         <Reveal>
           <FeedbackPanel />
         </Reveal>
@@ -398,6 +417,9 @@ function Landing() {
       <section className="mx-auto w-full max-w-6xl px-4 pb-14">
         <Reveal>
           <div className="landing-sheen relative overflow-hidden rounded-[2rem] bg-primary px-6 py-12 text-primary-foreground sm:px-12">
+            {/* Chana-qor panelning ichida: qop-qora fon ustida uchqun yorqin
+                ko'rinadi, matn esa `z-10`da — ustidan chiqib qolmaydi. */}
+            {ny ? <NyArt art="sleigh" className="absolute bottom-0 right-0 w-40 sm:w-48 lg:w-60" /> : null}
             <div className="relative z-10 max-w-2xl">
               <h2 className="font-display text-2xl font-bold sm:text-3xl">
                 {t("Biznesingizni bugundan raqamlashtiring")}
@@ -423,8 +445,15 @@ function Landing() {
       </section>
 
       {/* Footer */}
-      <footer id="contact" className="mt-10 border-t border-border/60 bg-card">
-        <div className="mx-auto w-full max-w-6xl px-4 py-12">
+      <footer id="contact" className="relative mt-10 overflow-hidden border-t border-border/60 bg-card">
+        {/* Pastki burchakdagi sovg'a uyumlari — bron sahifasidagi bilan bir
+            xil fayl, shuning uchun qo'shimcha yuk emas. Pastki qator (huquqiy
+            havolalar va mualliflik yozuvi) rasmning qalin past qismiga
+            tushib qolmasin: ichki kovakda `pb` rasm balandligiga mos, shunda
+            matn uyumning ingichka yuqori qismiga to'g'ri keladi. */}
+        {ny ? <NyArt art="giftsLeft" className="absolute bottom-0 left-0 w-28 sm:w-36 lg:w-44" /> : null}
+        {ny ? <NyArt art="giftsRight" className="absolute bottom-0 right-0 w-28 sm:w-36 lg:w-44" /> : null}
+        <div className="relative z-10 mx-auto w-full max-w-6xl px-4 pt-12 pb-24 sm:pb-28 lg:pb-32">
           <div className="grid gap-8 md:grid-cols-[1.2fr_1fr_1fr]">
             <div>
               <BrandMark />
