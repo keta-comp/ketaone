@@ -11,7 +11,8 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { LanguageSwitcher } from "@/components/app/LanguageSwitcher";
-import { NyCorners, Snowfall, SnowflakeIcon } from "@/components/app/Snowfall";
+import { NyCorners, SnowflakeIcon } from "@/components/app/Snowfall";
+import { useSeasonTheme } from "@/components/app/SeasonalSkin";
 import { avansFor } from "@/lib/deposit";
 import type { DepositPaymentInfo } from "@/lib/deposit-collection.server";
 import { APPOINTMENT_STATUS_LABELS, type AppointmentStatus } from "@/lib/booking";
@@ -28,7 +29,6 @@ import { intlLocale, t } from "@/lib/i18n";
 import { LEGAL_LABELS, LEGAL_PATHS } from "@/lib/legal";
 import { canonicalPhone } from "@/lib/phone";
 import { serviceTermsForPreset } from "@/lib/presets";
-import { seasonTheme } from "@/lib/seasonal-theme";
 import { formatMoney } from "@/lib/types";
 import { friendlyError } from "@/lib/friendly-error";
 import { seoTags } from "@/lib/seo";
@@ -83,7 +83,6 @@ function maxDateIso(): string {
 function PublicBookingPage() {
   const { slug } = Route.useParams();
   const loaderData = Route.useLoaderData();
-  const search = Route.useSearch();
   const fetchPage = useServerFn(getPublicBookingPage);
   const fetchSlots = useServerFn(getPublicSlots);
   const book = useServerFn(createPublicBooking);
@@ -103,13 +102,9 @@ function PublicBookingPage() {
   // «Holatim» — bron oqimidan alohida: mijoz akkauntsiz tasdiqlanganmi-yo'qmi ko'radi.
   const [view, setView] = useState<"book" | "status">("book");
   const [statusPhone, setStatusPhone] = useState("");
-  // Teri faqat brauzerda yoqiladi. Server HTML'ida klass bo'lmasa, bo'yash
-  // brauzerdagi nusxa bilan bir xil bo'ladi va sahifa ochilganda bir lahzaga
-  // o'zgarib ketmaydi.
-  const [ny, setNy] = useState(false);
-  useEffect(() => {
-    setNy(seasonTheme(new Date(), search.theme) === "newyear");
-  }, [search.theme]);
+  // Teri ildiz montajda (`SeasonalSkin`) yoqiladi — bu yerda faqat shu sahifaga
+  // xos bayram aksentlari: noyob tugma, moh va burchak bezaklari.
+  const ny = useSeasonTheme();
 
   const page = useQuery({
     queryKey: ["public-booking", slug],
@@ -193,9 +188,8 @@ function PublicBookingPage() {
 
   if (done) {
     return (
-      <div className={`flex min-h-screen items-center justify-center p-4${ny ? " ny-page" : ""}`}>
+      <div className={`flex min-h-screen items-center justify-center p-4${ny ? " ny-booking" : ""}`}>
         {ny ? <NyCorners /> : null}
-        {ny ? <Snowfall /> : null}
         <div className="clay-panel w-full max-w-md p-8 text-center">
           <div className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-emerald-500/10">
             <CalendarClock className="size-6 text-emerald-600" />
@@ -264,9 +258,8 @@ function PublicBookingPage() {
     // Teri kenglikda bo'yalishi uchun qatlam ustunda emas, uning ustidagi
     // to'liq kenglikdagi qopqoqda turadi: `max-w-lg` ustuning o'ziga berilsa,
     // keng ekranda yon tomonlar oq bo'lib qolardi.
-    <div className={ny ? "ny-page" : "contents"}>
+    <div className={ny ? "ny-booking" : "contents"}>
       {ny ? <NyCorners /> : null}
-      {ny ? <Snowfall /> : null}
       {/* Ustun burchak rasmlarining ustida turadi (`z-[2]`): aks holda
           telefonda shoxlar sarlavha va til tugmasini bosib qolardi. */}
       <div

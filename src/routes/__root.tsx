@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { LanguageProvider } from "@/lib/i18n";
 import { getLang, t } from "@/lib/i18n";
 import { AnalyticsScripts } from "@/components/app/analytics";
+import { SeasonalSkin } from "@/components/app/SeasonalSkin";
 import { verificationMeta } from "@/lib/analytics";
 import {
   BRAND_DESCRIPTION,
@@ -149,6 +150,7 @@ function RootComponent() {
       <LanguageProvider>
         {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
         <Outlet />
+        <SeasonalSkin />
       </LanguageProvider>
       <Toaster />
     </QueryClientProvider>

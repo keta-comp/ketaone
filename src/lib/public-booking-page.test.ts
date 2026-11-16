@@ -113,36 +113,51 @@ describe("ommaviy qabul sahifasi (mobil screenshot audit)", () => {
   });
 });
 
-describe("Yangi yil teri — bron sahifasining bezagi", () => {
+describe("Yangi yil teri — butun platforma", () => {
   // Fayllar CRLF bilan yozilgan, yo'llar esa Windows'da teskari slash bilan
   // qaytadi — ikkalasi ham matn emas, muhit belgisi, shuning uchun tekshiruvdan
   // oldin bir xil ko'rinishga keltiriladi.
   const flat = (text: string) => text.replace(/\r\n/g, "\n");
   const route = flat(source(ROUTE));
   const snow = flat(source("src/components/app/Snowfall.tsx"));
+  const skin = flat(source("src/components/app/SeasonalSkin.tsx"));
+  const root = flat(source("src/routes/__root.tsx"));
   const css = flat(source("src/styles.css"));
 
-  test("teri faqat ommaviy bron sahifasiga tegadi, qolgan interfeysga yo'q", () => {
+  test("teri bir marta, ildiz montajda yoqiladi — sahifalar emas", () => {
+    // `ny-page` klassi faqat ikki joyda: uni qo'yadigan komponent va uni
+    // bo'yaydigan CSS. Bironta sahifa o'zi klass qo'shsa, qor ikki qatlam
+    // bo'lib yog'iladi va tokenlar zid chiqadi.
     const themed = [...new Glob("src/**/*.{tsx,css}").scanSync(".")]
       .map((file) => file.replace(/\\/g, "/"))
       .filter((file) => source(file).includes("ny-page"));
-    expect(themed.sort()).toEqual(["src/routes/b.$slug.tsx", "src/styles.css"]);
+    expect(themed.sort()).toEqual(["src/components/app/SeasonalSkin.tsx", "src/styles.css"]);
+    // Ildiz `__root.tsx` — 47 sahifaning hammasi shu kovakdan o'tadi.
+    expect(root).toContain("<SeasonalSkin />");
+    expect(skin).toContain('document.documentElement.classList.toggle("ny-page", active)');
   });
 
-  test("teri sanadan chiqadi va havola bilan demo qilinadi", () => {
-    expect(route).toContain("seasonTheme(new Date(), search.theme)");
-    // Demo parametri routeda ro'yxatdan o'tgan bo'lishi kerak, aks holda
-    // Router uni tashlab yuboradi va `?theme=newyear` ishlamaydi.
+  test("teri sanadan chiqadi va `?theme=` endi istalgan sahifada ishlaydi", () => {
+    expect(skin).toContain("seasonTheme(new Date(), override)");
+    // Parametr endi bitta routning `validateSearch`'ida emas, butun URL'dan
+    // o'qiladi — demo havolasini `/dashboard`ga ham yopishtirsa bo'ladi.
+    expect(skin).toContain("state.location.searchStr");
+    expect(skin).toContain('get("theme")');
+    // Bron sahifasidagi ro'yxatdan o'tgan parametr saqlanadi: aks holda
+    // sahifa ichida yurib ketganda `?theme=newyear` tushib qoladi.
     expect(route).toContain("validateSearch:");
-    expect(route).toContain("typeof search[\"theme\"] === \"string\"");
+    expect(route).toContain('typeof search["theme"] === "string"');
   });
 
   test("qor brauzerda yoqiladi — server HTML'i bilan bir xil boyaladi", () => {
     // `useState(false)` + effekt: klass hydratsiyadan keyin qo'shiladi, shuning
     // uchun server va brauzer javobi zid chiqmaydi.
-    expect(route).toContain("const [ny, setNy] = useState(false)");
-    expect(route).toContain("useEffect(() => {");
-    expect(route).not.toContain("useState(seasonTheme(");
+    expect(skin).toContain("const [active, setActive] = useState(false)");
+    expect(skin).toContain("useEffect(() => {");
+    expect(skin).not.toContain("useState(seasonTheme(");
+    // Qor bitta manbada — sahifalar uni qayta montaj qilmaydi.
+    expect(skin).toContain("<Snowfall />");
+    expect(route).not.toContain("<Snowfall");
   });
 
   test("harakat CSS'da, tasodifiy son yo'q va bezak mijozga xalaqit bermaydi", () => {
@@ -178,11 +193,31 @@ describe("Yangi yil teri — bron sahifasining bezagi", () => {
     // Bezak mijozga xalaqit bermaydi va matnni bosib qolmaydi.
     expect(css).toContain(".ny-orn {\n  position: fixed;\n  z-index: 1;");
     expect(css).toContain("pointer-events: none;\n  user-select: none;");
-    expect(css).toContain(".ny-page .clay-panel {\n  /* Burchak rasmlari");
+    // Burchaklar faqat bron sahifasida: dashboardning chap yuqori burchagida
+    // logotip va menyu turadi, ularni shox bosib qolardi.
+    expect(css).toContain(".ny-booking .clay-panel {\n  /* Burchak rasmlari");
     expect(css).toContain("  position: relative;\n  z-index: 2;");
     // Ustun ham bezakdan yuqorida: telefonda shoxlar sarlavhani bosmasin.
     expect(route).toContain('${ny ? " relative z-[2]" : ""}');
     expect(route).toContain("{ny ? <NyCorners /> : null}");
+    expect(route).toContain('className={ny ? "ny-booking" : "contents"}');
+  });
+
+  test("butun interfeys bir xil sovuq bo'yaladi, kontrast esa o'zgarmaydi", () => {
+    // Tokenlar `<html>`da qayta yoziladi — komponentlarda bitta ham rang
+    // o'zgarmagan, shuning uchun 47 sahifa bir lahzada bo'yaladi.
+    expect(css).toContain("html.ny-page:not(.dark) {");
+    for (const token of ["--background", "--card", "--border", "--sidebar", "--sidebar-accent", "--input"]) {
+      expect(css).toContain(`  ${token}: oklch(`);
+    }
+    // Yorqinlik (L) avvalgi kabi: o'qish qiyinlashmasligi kerak.
+    expect(css).toContain("  --background: oklch(0.975 0.02 250);");
+    expect(css).toContain("  --foreground: oklch(0.17 0.006 255);");
+    // `.dark` bilan raqobat: mavsum qorong'i temani buzmaydi.
+    expect(css).toContain("html.ny-page:not(.dark) body");
+    // Sahifa kovaklari shaffoflashadi — aks holda gradient ostida qolardi.
+    expect(css).toContain("html.ny-page:not(.dark) .min-h-screen.bg-background {");
+    expect(css).toContain("  background-color: transparent;");
   });
 
   test("bezak bron oqimini tegilmay qoldiradi", () => {
