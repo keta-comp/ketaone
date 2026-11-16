@@ -153,8 +153,13 @@ describe("Yangi yil teri — bron sahifasining bezagi", () => {
     expect(snow).toContain('aria-hidden="true"');
     expect(css).toContain("@keyframes ny-fall");
     expect(css).toContain("animation-name: ny-fall");
-    // Harakatni so'ramagan mijozga qor umuman ko'rinmaydi.
-    expect(css).toContain("@media (prefers-reduced-motion: reduce) {\n  .ny-snow {\n    display: none;");
+    // Harakatni so'ramagan mijozda qor yo'qolib qolmaydi: Windows'da
+    // animatsiyalar o'chirilgan bo'lsa Chrome shu so'rovni beradi va sotuvchi
+    // bo'sh sahifa ko'rardi. Parcha qoladi, faqat joyidan siljimaydi.
+    const reduced = css.slice(css.indexOf("@media (prefers-reduced-motion: reduce) {\n  /* Qorni"));
+    expect(reduced).toContain(".ny-flake {\n    animation: none;");
+    expect(reduced).toContain("var(--ny-row");
+    expect(css).not.toContain(".ny-snow {\n    display: none;");
     // Telefonda parchalar soni kamayadi — eski ekran 24 animatsiyani sekinlaydi.
     expect(css).toContain("@media (max-width: 640px)");
     expect(css).toContain(".ny-flake-alt {\n    display: none;");

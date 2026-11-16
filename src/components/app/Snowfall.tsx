@@ -43,8 +43,8 @@ export function Snowfall() {
             // 41 ga ko'paytirish parchalarni ekranga bir tekis sochadi va
             // birinchi qatorni ikkinchisiga to'g'ri keltirmaydi.
             left: `${((index * 41) % 100).toFixed(2)}%`,
-            fontSize: `${7 + (index % 4) * 4}px`,
-            opacity: 0.3 + (index % 4) * 0.16,
+            fontSize: `${10 + (index % 4) * 5}px`,
+            opacity: 0.45 + (index % 4) * 0.14,
             animationDuration: `${9 + (index % 5) * 3}s`,
             animationDelay: `-${(index * 1.7).toFixed(1)}s`,
           }}

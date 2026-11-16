@@ -5,24 +5,24 @@
  * Yangi yil o'tib ketgach sahifa o'z-o'zidan eski oq-qora holatiga qaytadi va
  * hech kim tugmani izlab o'tirmaydi.
  *
- * `?theme=` parametri sotuv uchun: dekabrgacha demo havolasini ochib, salon
- * egasiga «sizning sahifangiz shunday bo'ladi» deyish mumkin.
+ * `?theme=` parametr esa ikki tomonlama: `newyear` mavsumni kutmasdan yoqadi
+ * (demo uchun), `off` esa mavsum ichida ham o'chiradi.
  */
 
 export type SeasonTheme = "newyear" | null;
 
-// Dekabrning birinchi kunidan yanvar o'rtasigacha — bayramdan keyingi birinchi
-// ish haftasi oxirigacha, chunki salonlarda oqim aynan shu kunlarda turadi.
-const FROM_MONTH = 12;
-const TO_MONTH = 1;
-const TO_DAY = 15;
+// Oyna 16-noyabrda ochiladi: salonlar bayramdan ikki hafta oldin band bo'ladi
+// va egalar havolani aynan shu kunlarda mijozga ko'rsatadi — dekabrgacha
+// kutib turish sotuvga keraksiz. 15-yanvarda yopiladi. Oy va kun bitta songa
+// yig'iladi (1116 = 16-noyabr), shunda yil oralig'i ikki qiyosga sig'adi.
+const FROM = 1116;
+const TO = 115;
 
 export function seasonTheme(now: Date = new Date(), override?: string): SeasonTheme {
   if (override === "off") return null;
   if (override === "newyear") return "newyear";
 
-  const month = now.getMonth() + 1;
-  if (month === FROM_MONTH) return "newyear";
-  if (month === TO_MONTH && now.getDate() <= TO_DAY) return "newyear";
+  const monthAndDay = (now.getMonth() + 1) * 100 + now.getDate();
+  if (monthAndDay >= FROM || monthAndDay <= TO) return "newyear";
   return null;
 }

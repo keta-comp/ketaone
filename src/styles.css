@@ -618,7 +618,10 @@
   z-index: 20;
   overflow: hidden;
   pointer-events: none;
-  color: oklch(0.72 0.055 250);
+  /* Palitra oq-qora, shuning uchun parcha rangi ham sovuq ko'k-qor: lekin
+     deyarli oq fonda 0.7 yorqinlikda ko'zga tashlanmas edi — sotuvchi aynan
+     shuni «hech narsa yo'q» deb o'ylardi. */
+  color: oklch(0.58 0.075 248);
 }
 
 .ny-flake {
@@ -675,8 +678,34 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ny-snow {
-    display: none;
+  /* Qorni butunlay o'chirib tashlamaymiz: Windows'da «animatsiyalar»
+     o'chirilgan bo'lsa Chrome shu so'rovni beradi, aynan sotuvchi
+     kompyuterlarida ko'p — mijoz bo'sh oq sahifa ko'rib, «hech narsa
+     yo'q» deb o'ylardi. Shu sababli parchalar qoladi, faqat joyidan
+     siljimaydi: harakat yo'q, bezak bor. */
+  .ny-flake:nth-child(4n+1) {
+    --ny-row: 9vh;
+  }
+
+  .ny-flake:nth-child(4n+2) {
+    --ny-row: 37vh;
+  }
+
+  .ny-flake:nth-child(4n+3) {
+    --ny-row: 63vh;
+  }
+
+  .ny-flake:nth-child(4n) {
+    --ny-row: 84vh;
+  }
+
+  .ny-flake {
+    animation: none;
+    transform: translate3d(0, var(--ny-row, 40vh), 0);
+  }
+
+  .ny-flake > svg {
+    animation: none;
   }
 
   .ny-cta::after {
