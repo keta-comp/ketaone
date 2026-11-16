@@ -283,6 +283,10 @@ describe("Yangi yil rasmlari — landing va platforma ichida", () => {
     expect(art).toContain('aria-hidden="true"');
     expect(art).toContain('loading="lazy"');
     expect(css).toContain(".ny-art {\n  pointer-events: none;\n  user-select: none;");
+    // Katta ekranda rasm panelning qog'oz fonidan ustun turadi: `Reveal`
+    // qatlami transform bilan kovak yaratadi va panel aks holda rasmning
+    // boshini kesib qo'yadi. Telefonda tartib o'zgarmaydi.
+    expect(css).toContain("@media (min-width: 1024px) {\n  .ny-art {\n    z-index: 1;\n  }\n}");
     // Harakatni so'ramagan moslamada rasm paydo bo'lish animatsiyasi o'chadi,
     // lekin rasmning o'zi qoladi.
     const reduced = css.slice(css.indexOf("@media (prefers-reduced-motion: reduce) {\n  /* Windows"));

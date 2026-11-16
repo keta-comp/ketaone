@@ -731,6 +731,18 @@ html.ny-page:not(.dark) .min-h-screen.bg-background {
   animation: ny-art-in 0.6s ease-out both;
 }
 
+/* Ochilish (`Reveal`) qatlami transform hosil qiladi, shuning uchun panelning
+   qog'oz foni rasmning boshini ustidan kesib qo'yadi. Katta ekranda rasm
+   panel fonidan ustun turadi — o'lchangan holda u bironta matn ustiga
+   tushmaydi, himoyalangan joylar (footer, CTA, taklif paneli `z-10`) esa
+   baribir ustida qoladi. Telefonda rasm kichkina va panel ostiga faqat
+   bir necha piksel kiradi, shuning uchun u yerda tartib o'zgarmaydi. */
+@media (min-width: 1024px) {
+  .ny-art {
+    z-index: 1;
+  }
+}
+
 @keyframes ny-art-in {
   from {
     opacity: 0;
