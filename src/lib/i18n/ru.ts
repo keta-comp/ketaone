@@ -2268,6 +2268,10 @@ const table: Record<string, string> = {
   "Chop etish": "Печать",
   "Imzo": "Подпись",
   "Kvitansiya {v0} yozuvdan tuzilgan.": "Квитанция составлена из {v0} записей.",
+  "Sizga biriktirilgan guruh yo‘q — guruhni ega yoki admin belgilaydi.":
+    "За вами не закреплены группы — группы назначает владелец или админ.",
+  "Bu yerda faqat sizning guruhlaringiz, o‘quvchilaringiz va ularning to‘lovlari.":
+    "Здесь только ваши группы, ваши ученики и их платежи.",
   "Ustozlarning kirish sahifasi": "Вход для преподавателей",
   "Egangiz bergan havola bo‘ylab kiring — o‘z guruhingiz va davomat shu yerda ochiladi.":
     "Войдите по ссылке, которую дал владелец — ваши группы и посещаемость открываются здесь.",

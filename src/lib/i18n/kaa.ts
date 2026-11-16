@@ -2268,6 +2268,10 @@ const table: Record<string, string> = {
   "Chop etish": "Basıp shıǵarıw",
   "Imzo": "Qol",
   "Kvitansiya {v0} yozuvdan tuzilgan.": "Kvitansiya {v0} jazbadan tuzıldı.",
+  "Sizga biriktirilgan guruh yo‘q — guruhni ega yoki admin belgilaydi.":
+    "Sizge topsırılǵan topar joq — topardı iye yamaki admin belgileydi.",
+  "Bu yerda faqat sizning guruhlaringiz, o‘quvchilaringiz va ularning to‘lovlari.":
+    "Bul jerde tek óz toparlarıńız, óqıwshılarıńız hám olardıń tólemleri kórinedi.",
   "Ustozlarning kirish sahifasi": "Ustozlar ushın kiriw beti",
   "Egangiz bergan havola bo‘ylab kiring — o‘z guruhingiz va davomat shu yerda ochiladi.":
     "Iyesińiz bergen silteme arqalı kiriń — óz toparlarıńız hám davomat usı jerde ashıladı.",

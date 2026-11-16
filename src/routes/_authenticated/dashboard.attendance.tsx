@@ -4,7 +4,7 @@
  * bosiladi va yozuv darhol `attendance` jadvaliga tushadi.
  */
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -114,7 +114,9 @@ function AttendancePage() {
   const groupId = selection && "id" in selection ? selection.id : undefined;
   const groupName = selection && "name" in selection ? selection.name : undefined;
   const scope = { ...(groupId ? { groupId } : {}), ...(groupName ? { group: groupName } : {}) };
-  const groupKey = groupId ?? groupName ?? "";
+  // Tanlov kaliti qator tugmasining kaliti bilan bir xil bo'lishi kerak: shunda
+  // tanlangan guruh ajralib turadi va uning hisoboti alohida saqlanadi.
+  const groupKey = groupId ? `g:${groupId}` : groupName ? `n:${groupName}` : "";
 
   const dayKey = ["attendance", date, groupKey] as const;
   const day = useQuery({
@@ -135,6 +137,15 @@ function AttendancePage() {
   }, [day.data, search]);
   const summary = summarize(rows);
   const visibleIds = rows.map((row) => row.id);
+
+  // O‘qituvchi ro‘yxati faqat bitta guruhni oladi, shuning uchun sahifa ochilgach
+  // uning birinchi guruhi tanlanadi — aks holda davomat bo‘sh bo‘lib ko‘rinadi.
+  const ownGroup = day.data?.restricted ? (day.data.groups[0]?.id ?? null) : null;
+  useEffect(() => {
+    if (ownGroup) setSelection((current) => (current ? current : { id: ownGroup }));
+  }, [ownGroup]);
+  const scopedRoster = day.data?.restricted === true;
+  const hasOwnGroups = (day.data?.groups.length ?? 0) > 0;
 
   const applyLocal = (ids: string[], status: AttendanceStatus | null) => {
     queryClient.setQueryData(dayKey, (old: typeof day.data) =>
@@ -221,6 +232,7 @@ function AttendancePage() {
           groups={day.data?.groups ?? []}
           legacyGroups={day.data?.legacyGroups ?? []}
           value={groupKey}
+          hideAll={scopedRoster}
           onPick={setSelection}
         />
         <Input
@@ -304,15 +316,17 @@ function AttendancePage() {
         <EmptyState
           title={t("{many} yo‘q", { many: person.many })}
           description={
-            groupId
-              ? t("Bu guruhda a‘zo yo‘q — Guruhlar bo‘limidan {many} qo‘shing.", {
-                  many: person.many,
-                })
-              : t("Davomat ro‘yxati {many} bo‘limidan olinadi.", { many: person.many })
+            scopedRoster && !hasOwnGroups
+              ? t("Sizga biriktirilgan guruh yo‘q — guruhni ega yoki admin belgilaydi.")
+              : groupId
+                ? t("Bu guruhda a‘zo yo‘q — Guruhlar bo‘limidan {many} qo‘shing.", {
+                    many: person.many,
+                  })
+                : t("Davomat ro‘yxati {many} bo‘limidan olinadi.", { many: person.many })
           }
           action={
             <Button asChild>
-              {groupId ? (
+              {groupId || scopedRoster ? (
                 <Link to="/dashboard/groups">{t("Guruhlar")}</Link>
               ) : (
                 <Link to="/dashboard/customers">{t("Yangi {term}", { term: person.one })}</Link>
@@ -542,16 +556,20 @@ function GroupChips({
   groups,
   legacyGroups,
   value,
+  hideAll,
   onPick,
 }: {
   groups: StudyGroup[];
   legacyGroups: string[];
   value: string;
+  hideAll: boolean;
   onPick: (selection: Selection) => void;
 }) {
   const { offers } = useSectionVisibility();
   const chips = [
-    { key: "", label: t("Barchasi"), pick: null as Selection },
+    // Cheklangan roldagi odam uchun «Barchasi» bo‘sh ro‘yxatga olib boradi —
+    // u o‘z guruhlaridan tashqarini ko‘rmaydi, shuning uchun tanlov yashiriladi.
+    ...(hideAll ? [] : [{ key: "", label: t("Barchasi"), pick: null as Selection }]),
     ...groups.map((group) => ({ key: `g:${group.id}`, label: group.name, pick: { id: group.id } })),
     ...legacyGroups.map((name) => ({ key: `n:${name}`, label: name, pick: { name } })),
   ];

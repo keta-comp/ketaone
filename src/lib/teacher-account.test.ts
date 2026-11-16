@@ -242,6 +242,88 @@ describe("hisob ochish va kirish oqimi ulangan", () => {
   });
 });
 
+describe("ustoz ish ekrani va davomati faqat o'z ma'lumotini oladi", () => {
+  const attendanceFns = source("./attendance.functions.ts");
+  const attendancePage = source("../routes/_authenticated/dashboard.attendance.tsx");
+  const indexPage = source("../routes/_authenticated/dashboard.index.tsx");
+
+  test("kun javobi cheklangan rolni belgilaydi", () => {
+    const day = sliceBetween(attendanceFns, "export const getAttendanceDay", "export const setAttendanceMark");
+    expect(day).toContain("restricted: !scope.unrestricted");
+  });
+
+  test("ustoz sahifasi ochilganda birinchi o'z guruhi tanlanadi", () => {
+    const picker = sliceBetween(attendancePage, "const ownGroup =", "const applyLocal");
+    expect(picker).toContain("day.data?.restricted");
+    expect(picker).toContain("day.data.groups[0]?.id");
+    expect(picker).toContain("setSelection((current) => (current ? current : { id: ownGroup }))");
+  });
+
+  test("ustozga «Barchasi» tugmasi ko'rsatilmaydi, bo'sh ro'yxat ham o'z guruhi bilan izohlanadi", () => {
+    expect(attendancePage).toContain("hideAll={scopedRoster}");
+    expect(attendancePage).toContain("restricted === true");
+    const chips = sliceBetween(attendancePage, "const chips = [", "...groups.map");
+    expect(chips).toContain("hideAll ? [] :");
+    const empty = sliceBetween(attendancePage, "<EmptyState", "<AttendanceReport");
+    expect(empty).toContain("Sizga biriktirilgan guruh yo‘q — guruhni ega yoki admin belgilaydi.");
+    expect(empty).toContain("/dashboard/groups");
+    for (const [lang, table] of Object.entries(TABLES)) {
+      expect(
+        Object.prototype.hasOwnProperty.call(table, "Sizga biriktirilgan guruh yo‘q — guruhni ega yoki admin belgilaydi."),
+        `${lang} yetishmaydi`,
+      ).toBe(true);
+    }
+  });
+
+  test("tanlangan guruh tugmasi ajralib turadi — kaliti tugma kaliti bilan bir xil", () => {
+    const key = sliceBetween(attendancePage, "const scope =", "const dayKey");
+    expect(key).toContain("`g:${groupId}`");
+    expect(key).toContain("`n:${groupName}`");
+  });
+
+  test("rol sahifa chiqarilmasdan oldin ma'lum — ustoz biznes pullari umuman so'ralmaydi", () => {
+    const entry = sliceBetween(indexPage, "export const Route = createFileRoute", "function TeacherOverview(");
+    expect(entry).toContain("loader: async () => ({ role: (await getMyCrmConfig()).role })");
+    expect(entry).toContain('role === "teacher" ? <TeacherOverview /> : <Overview />');
+  });
+
+  test("ustoz ish ekrani faqat o'ziga qisqartirilgan ma'lumotdan tuziladi", () => {
+    const view = sliceBetween(indexPage, "function TeacherOverview(", "function Overview(");
+    expect(view).toContain("getEducationOverview");
+    for (const leak of [
+      "getDashboardKpis",
+      "getBookingSummary",
+      "listOrders",
+      "getWidgetStats",
+      "getMedicalDoctorActivity",
+      "listUpcomingRecalls",
+    ]) {
+      expect(view, `ustoz ekrani so'ramaydi: ${leak}`).not.toContain(leak);
+    }
+    // Pul ko'rsatkichlari uning guruhlari oyliklaridan olinadi.
+    expect(view).toContain("data.tuition.collected");
+    expect(view).toContain("data.tuition.debt");
+  });
+
+  test("ustoz ekrani ruxsat etilmagan bo'limlarga havola bermaydi", () => {
+    const view = sliceBetween(indexPage, "function TeacherOverview(", "function Overview(");
+    for (const to of ["/dashboard/payments", "/dashboard/finance", "/dashboard/customers", "/dashboard/tasks"]) {
+      expect(view, `yopiq manzil: ${to}`).not.toContain(to);
+    }
+    expect(view).toContain('to="/dashboard/groups"');
+    expect(view).toContain('to="/dashboard/attendance"');
+  });
+
+  test("ustoz ekranidagi matnlar uchta lug'atda ham bor", () => {
+    const view = sliceBetween(indexPage, "function TeacherOverview(", "function Overview(");
+    for (const key of translationKeys(view)) {
+      for (const [lang, table] of Object.entries(TABLES)) {
+        expect(Object.prototype.hasOwnProperty.call(table, key), `${lang} yetishmaydi: ${key}`).toBe(true);
+      }
+    }
+  });
+});
+
 describe("ustoz qatlamidagi barcha matnlar tarjima qilingan", () => {
   const employeesPage = source("../routes/_authenticated/dashboard.employees.tsx");
   const files = [

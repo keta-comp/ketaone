@@ -2268,6 +2268,10 @@ const table: Record<string, string> = {
   "Chop etish": "Print",
   "Imzo": "Signature",
   "Kvitansiya {v0} yozuvdan tuzilgan.": "The receipt is built from {v0} records.",
+  "Sizga biriktirilgan guruh yo‘q — guruhni ega yoki admin belgilaydi.":
+    "No group is assigned to you — the owner or an admin sets groups.",
+  "Bu yerda faqat sizning guruhlaringiz, o‘quvchilaringiz va ularning to‘lovlari.":
+    "Here you see only your own groups, your students and their payments.",
   "Ustozlarning kirish sahifasi": "Teachers' sign-in page",
   "Egangiz bergan havola bo‘ylab kiring — o‘z guruhingiz va davomat shu yerda ochiladi.":
     "Sign in through the link your owner sent — your groups and attendance open right here.",

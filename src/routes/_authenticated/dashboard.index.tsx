@@ -15,7 +15,7 @@ import {
   Wallet,
 } from "lucide-react";
 
-import { ErrorState, LoadingState, PageHeader, StatCard, StatusBadge } from "@/components/app/primitives";
+import { EmptyState, ErrorState, LoadingState, PageHeader, StatCard, StatusBadge } from "@/components/app/primitives";
 import { QuickNewButton } from "@/components/app/crm-dialogs";
 import { Button } from "@/components/ui/button";
 import { LIVE_REFETCH_MS } from "@/lib/polling";
@@ -49,8 +49,149 @@ export const Route = createFileRoute("/_authenticated/dashboard/")({
       { property: "og:description", content: t("Biznesingizning bugungi holati real ma’lumotlar asosida.") },
     ],
   }),
-  component: Overview,
+  // Rol sahifa chiqarilmasdan oldin ma'lum bo'lishi kerak: ustozga biznes bo'ylab
+  // pul va qabul so'rovlari umuman bormasin.
+  loader: async () => ({ role: (await getMyCrmConfig()).role }),
+  component: DashboardEntry,
 });
+
+function DashboardEntry() {
+  const { role } = Route.useLoaderData();
+  return role === "teacher" ? <TeacherOverview /> : <Overview />;
+}
+
+/**
+ * Ustozning ish ekrani — faqat o'z guruhi, o'z o'quvchilari va o'z guruhlariga
+ * yozilgan oylik to'lovlar. Barcha raqamlar `getEducationOverview` ichida
+ * allaqachon uning chegarasiga qisqartirilgan, shuning uchun bu yerda biznes
+ * tushumi, xarajati yoki qabullari ko'rsatilmaydi va so'ralmaydi ham.
+ */
+function TeacherOverview() {
+  const fetchEducation = useServerFn(getEducationOverview);
+  const education = useQuery({
+    queryKey: ["education-overview"],
+    queryFn: () => fetchEducation(),
+    refetchInterval: LIVE_REFETCH_MS,
+  });
+
+  if (education.isPending) return <LoadingState label={t("Ko‘rsatkichlar yuklanmoqda…")} />;
+  if (education.error) return <ErrorState error={education.error} onRetry={() => void education.refetch()} />;
+
+  const data = education.data;
+
+  return (
+    <>
+      <PageHeader
+        title={t("Ish ekrani")}
+        description={t("Bu yerda faqat sizning guruhlaringiz, o‘quvchilaringiz va ularning to‘lovlari.")}
+      />
+
+      {data.enrolled === 0 && data.activeGroups + data.collectingGroups === 0 ? (
+        <EmptyState
+          title={t("Guruhlar")}
+          description={t("Sizga biriktirilgan guruh yo‘q — guruhni ega yoki admin belgilaydi.")}
+        />
+      ) : (
+        <>
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <Link to="/dashboard/groups" className="block">
+              <StatCard
+                label={t("O‘quvchilar")}
+                value={data.students}
+                hint={t("Guruhda yurgan: {v0}", { v0: data.enrolled })}
+                icon={<Users className="size-4" />}
+              />
+            </Link>
+            <Link to="/dashboard/groups" className="block">
+              <StatCard
+                label={t("Faol guruhlar")}
+                value={data.activeGroups}
+                hint={t("{v0} ta guruh to‘planyapti", { v0: data.collectingGroups })}
+                icon={<Layers className="size-4" />}
+              />
+            </Link>
+            <Link to="/dashboard/attendance" className="block">
+              <StatCard
+                label={t("Bugungi darslar")}
+                value={data.lessonsToday.length}
+                hint={t("Guruh jadvalidagi dars kunlari bo‘yicha")}
+                icon={<CalendarCheck className="size-4" />}
+              />
+            </Link>
+            <StatCard
+              label={t("Oylik tushum")}
+              value={formatMoney(data.tuition.collected)}
+              hint={t("Hisoblangan: {v0}", { v0: formatMoney(data.tuition.planned) })}
+              icon={<TrendingUp className="size-4" />}
+            />
+            <StatCard
+              label={t("O‘quvchilar qarzdorligi")}
+              value={formatMoney(data.tuition.debt)}
+              hint={t("{v0} ta to‘lanmagan oylik", { v0: data.tuition.debtCount })}
+              icon={<Wallet className="size-4" />}
+            />
+          </div>
+
+          <section className="clay-panel p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-display text-lg font-semibold">{t("Bugungi darslar")}</h2>
+              <p className="text-xs text-muted-foreground tabular-nums">
+                {t("Davomat belgilari: ") +
+                  `${data.attendance.present} ${t("keldi")} · ${data.attendance.late} ${t("kechikdi")} · ${data.attendance.absent} ${t("kelmadi")} · ${data.attendance.excused} ${t("sababli")}`}
+              </p>
+            </div>
+            {data.lessonsToday.length === 0 ? (
+              <p className="mt-3 clay-inset rounded-2xl px-3 py-2 text-sm text-muted-foreground">
+                {t("Bugun dars kunlari rejalashtirilmagan — guruhda dars kunlarini belgilang.")}
+              </p>
+            ) : (
+              <div className="mt-3 space-y-2">
+                {data.lessonsToday.map((lesson) => (
+                  <div
+                    key={lesson.id}
+                    className="clay-inset flex flex-wrap items-center justify-between gap-2 rounded-2xl px-3 py-2"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium">
+                        {lesson.name}
+                        {lesson.courseName ? (
+                          <span className="ml-2 text-xs font-normal text-muted-foreground">
+                            {lesson.courseName}
+                          </span>
+                        ) : null}
+                      </p>
+                      <p className="truncate text-xs text-muted-foreground tabular-nums">
+                        {t("{v0} ta o‘quvchi", {
+                          v0: lesson.capacity > 0 ? `${lesson.members}/${lesson.capacity}` : lesson.members,
+                        })}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-3">
+                      <Link
+                        to="/dashboard/attendance"
+                        search={{ group: lesson.id }}
+                        className="text-xs font-medium text-primary underline underline-offset-4"
+                      >
+                        {t("Davomat")}
+                      </Link>
+                      <Link
+                        to="/dashboard/groups"
+                        search={{ group: lesson.id }}
+                        className="text-xs font-medium text-primary underline underline-offset-4"
+                      >
+                        {t("A’zolar")}
+                      </Link>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        </>
+      )}
+    </>
+  );
+}
 
 function Overview() {
   const navigate = useNavigate();

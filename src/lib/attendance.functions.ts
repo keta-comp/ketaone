@@ -211,6 +211,10 @@ export const getAttendanceDay = createServerFn({ method: "GET" })
       date: data.date,
       group: groupName,
       groupId: group?.id ?? null,
+      // O‘qituvchi uchun «Barchasi» ro‘yxati ma'noga ega emas: u o‘z guruhlaridan
+      // tashqaridagi hech qanday o‘quvchini ko'rmaydi — sahifa shu belgi bilan
+      // birinchi guruhni o'zi tanlaydi.
+      restricted: !scope.unrestricted,
     };
   });
 
