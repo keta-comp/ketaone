@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { LanguageSwitcher } from "@/components/app/LanguageSwitcher";
+import { Snowfall, SnowflakeIcon } from "@/components/app/Snowfall";
 import { avansFor } from "@/lib/deposit";
 import type { DepositPaymentInfo } from "@/lib/deposit-collection.server";
 import { APPOINTMENT_STATUS_LABELS, type AppointmentStatus } from "@/lib/booking";
@@ -27,6 +28,7 @@ import { intlLocale, t } from "@/lib/i18n";
 import { LEGAL_LABELS, LEGAL_PATHS } from "@/lib/legal";
 import { canonicalPhone } from "@/lib/phone";
 import { serviceTermsForPreset } from "@/lib/presets";
+import { seasonTheme } from "@/lib/seasonal-theme";
 import { formatMoney } from "@/lib/types";
 import { friendlyError } from "@/lib/friendly-error";
 import { seoTags } from "@/lib/seo";
@@ -58,6 +60,10 @@ export const Route = createFileRoute("/b/$slug")({
       ...(unavailable ? { robots: "noindex" } : {}),
     });
   },
+  // Mavsum terisi havoladagi `?theme=` bilan ham yoqiladi — dekabrgacha demo
+  // ko'rsatish uchun bitta parametr yetarli, sozlama yoki baza yozuvi kerak emas.
+  validateSearch: (search: Record<string, unknown>): { theme?: string } =>
+    typeof search["theme"] === "string" ? { theme: search["theme"] as string } : {},
   component: PublicBookingPage,
 });
 
@@ -77,6 +83,7 @@ function maxDateIso(): string {
 function PublicBookingPage() {
   const { slug } = Route.useParams();
   const loaderData = Route.useLoaderData();
+  const search = Route.useSearch();
   const fetchPage = useServerFn(getPublicBookingPage);
   const fetchSlots = useServerFn(getPublicSlots);
   const book = useServerFn(createPublicBooking);
@@ -96,6 +103,13 @@ function PublicBookingPage() {
   // «Holatim» — bron oqimidan alohida: mijoz akkauntsiz tasdiqlanganmi-yo'qmi ko'radi.
   const [view, setView] = useState<"book" | "status">("book");
   const [statusPhone, setStatusPhone] = useState("");
+  // Teri faqat brauzerda yoqiladi. Server HTML'ida klass bo'lmasa, bo'yash
+  // brauzerdagi nusxa bilan bir xil bo'ladi va sahifa ochilganda bir lahzaga
+  // o'zgarib ketmaydi.
+  const [ny, setNy] = useState(false);
+  useEffect(() => {
+    setNy(seasonTheme(new Date(), search.theme) === "newyear");
+  }, [search.theme]);
 
   const page = useQuery({
     queryKey: ["public-booking", slug],
@@ -179,7 +193,8 @@ function PublicBookingPage() {
 
   if (done) {
     return (
-      <div className="flex min-h-screen items-center justify-center p-4">
+      <div className={`flex min-h-screen items-center justify-center p-4${ny ? " ny-page" : ""}`}>
+        {ny ? <Snowfall /> : null}
         <div className="clay-panel w-full max-w-md p-8 text-center">
           <div className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-emerald-500/10">
             <CalendarClock className="size-6 text-emerald-600" />
@@ -245,7 +260,12 @@ function PublicBookingPage() {
   }
 
   return (
-    <div className="mx-auto flex min-h-screen max-w-lg flex-col gap-4 p-4 sm:py-8">
+    // Teri kenglikda bo'yalishi uchun qatlam ustunda emas, uning ustidagi
+    // to'liq kenglikdagi qopqoqda turadi: `max-w-lg` ustuning o'ziga berilsa,
+    // keng ekranda yon tomonlar oq bo'lib qolardi.
+    <div className={ny ? "ny-page" : "contents"}>
+      {ny ? <Snowfall /> : null}
+      <div className="mx-auto flex min-h-screen max-w-lg flex-col gap-4 p-4 sm:py-8">
       {/* Mijoz akkaunt ochmaydi — tilni shu yerdan almashtiradi (landing sahifadagi bitta komponent). */}
       <div className="flex justify-end">
         <LanguageSwitcher variant="ghost" showLabel />
@@ -291,6 +311,7 @@ function PublicBookingPage() {
               : "rounded-xl px-3 py-2 text-sm text-muted-foreground hover:bg-muted"
           }
         >
+          {ny ? <SnowflakeIcon className="me-1.5 inline size-3.5" /> : null}
           {t("Bron qilish")}
         </button>
         <button
@@ -308,7 +329,8 @@ function PublicBookingPage() {
 
       {view === "book" ? (
         <>
-          <div className="clay-panel grid gap-3 p-4">
+          <div className="clay-panel relative grid gap-3 p-4">
+            {ny ? <SnowflakeIcon className="ny-mark" /> : null}
             <div className="min-w-0">
               <Label htmlFor="pb-service">{serviceTerm.one}</Label>
               <Select value={activeServiceId} onValueChange={(value) => { setServiceId(value); setSlot(null); }}>
@@ -367,7 +389,8 @@ function PublicBookingPage() {
             </div>
           </div>
 
-          <div className="clay-panel p-4">
+          <div className="clay-panel relative p-4">
+            {ny ? <SnowflakeIcon className="ny-mark" /> : null}
             <p className="text-sm font-medium">{t("Bo'sh vaqtlar")}</p>
             {slots.isPending ? (
               <p className="mt-2 text-sm text-muted-foreground">{t("Vaqtlar yuklanmoqda…")}</p>
@@ -409,7 +432,7 @@ function PublicBookingPage() {
           </div>
 
           <form
-            className="clay-panel grid gap-3 p-4"
+            className="clay-panel relative grid gap-3 p-4"
             onSubmit={(event) => {
               event.preventDefault();
               if (!slot) {
@@ -418,6 +441,7 @@ function PublicBookingPage() {
               }
               bookMutation.mutate();
             }}      >
+            {ny ? <SnowflakeIcon className="ny-mark" /> : null}
             <div>
               <Label htmlFor="pb-name">{t("Ismingiz")}</Label>
               <Input
@@ -448,7 +472,12 @@ function PublicBookingPage() {
                 onChange={(event) => setForm({ ...form, note: event.target.value })}
               />
             </div>
-            <Button type="submit" size="lg" disabled={bookMutation.isPending || !slot || !activeService}>
+            <Button
+              type="submit"
+              size="lg"
+              className={ny ? "ny-cta" : ""}
+              disabled={bookMutation.isPending || !slot || !activeService}
+            >
               {bookMutation.isPending ? t("Yuborilmoqda…") : t("Yozilish")}
             </Button>
             <p className="text-center text-[11px] leading-5 text-muted-foreground">
@@ -480,6 +509,7 @@ function PublicBookingPage() {
       <footer className="pb-6 text-center text-xs text-muted-foreground">
         {t("KetaOne orqali onlayn qabul")}
       </footer>
+      </div>
     </div>
   );
 }

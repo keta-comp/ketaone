@@ -1,0 +1,57 @@
+/**
+ * Yangi yil bezagi — bron sahifasining ustidan tushadigan qor.
+ *
+ * Ikki narsa ataylab tanlandi:
+ * 1. Harakat CSS animatsiyasida, JS `requestAnimationFrame` emas. Eski
+ *    telefonlarda bron sahifasi mijozning pul to'lashidan oldingi yagona
+ *    ekrani — uni sekinlashtirishga bo'lmaydi.
+ * 2. Parcha joyi va kechikishi `Math.random()` dan emas, indeksdan chiqadi.
+ *    Sahifa serverda ham bo'yaladi: tasodifiy son HTML va brauzerdagi nusxada
+ *    farq qilib, React hydratsiyasini buzadi.
+ */
+
+const FLAKES = 24;
+
+/** Bitta qor parchasi — olti nurli yulduzcha. Rangi `currentColor`dan keladi. */
+export function SnowflakeIcon({ className }: { className?: string }) {
+  const arm = "M12 12V3.4M12 7.2L9.8 5.4M12 7.2L14.2 5.4M12 10.1L9.3 8.2M12 10.1L14.7 8.2";
+  return (
+    <svg
+      aria-hidden="true"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeWidth="1.3"
+      viewBox="0 0 24 24"
+    >
+      {[0, 60, 120, 180, 240, 300].map((deg) => (
+        <path key={deg} d={arm} transform={`rotate(${deg} 12 12)`} />
+      ))}
+    </svg>
+  );
+}
+
+export function Snowfall() {
+  return (
+    <div aria-hidden="true" className="ny-snow">
+      {Array.from({ length: FLAKES }, (_, index) => (
+        <span
+          className={index % 3 === 0 ? "ny-flake ny-flake-alt" : "ny-flake"}
+          key={index}
+          style={{
+            // 41 ga ko'paytirish parchalarni ekranga bir tekis sochadi va
+            // birinchi qatorni ikkinchisiga to'g'ri keltirmaydi.
+            left: `${((index * 41) % 100).toFixed(2)}%`,
+            fontSize: `${7 + (index % 4) * 4}px`,
+            opacity: 0.3 + (index % 4) * 0.16,
+            animationDuration: `${9 + (index % 5) * 3}s`,
+            animationDelay: `-${(index * 1.7).toFixed(1)}s`,
+          }}
+        >
+          <SnowflakeIcon />
+        </span>
+      ))}
+    </div>
+  );
+}

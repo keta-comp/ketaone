@@ -1,6 +1,7 @@
 // @ts-nocheck
 import { readFileSync } from "node:fs";
 
+import { Glob } from "bun";
 import { describe, expect, test } from "bun:test";
 
 const ROUTE = "src/routes/b.$slug.tsx";
@@ -109,5 +110,66 @@ describe("ommaviy qabul sahifasi (mobil screenshot audit)", () => {
       expect(source(path)).toContain("businessWorkWindows(");
       expect(source(path)).not.toContain("defaults.workStart");
     }
+  });
+});
+
+describe("Yangi yil teri — bron sahifasining bezagi", () => {
+  // Fayllar CRLF bilan yozilgan, yo'llar esa Windows'da teskari slash bilan
+  // qaytadi — ikkalasi ham matn emas, muhit belgisi, shuning uchun tekshiruvdan
+  // oldin bir xil ko'rinishga keltiriladi.
+  const flat = (text: string) => text.replace(/\r\n/g, "\n");
+  const route = flat(source(ROUTE));
+  const snow = flat(source("src/components/app/Snowfall.tsx"));
+  const css = flat(source("src/styles.css"));
+
+  test("teri faqat ommaviy bron sahifasiga tegadi, qolgan interfeysga yo'q", () => {
+    const themed = [...new Glob("src/**/*.{tsx,css}").scanSync(".")]
+      .map((file) => file.replace(/\\/g, "/"))
+      .filter((file) => source(file).includes("ny-page"));
+    expect(themed.sort()).toEqual(["src/routes/b.$slug.tsx", "src/styles.css"]);
+  });
+
+  test("teri sanadan chiqadi va havola bilan demo qilinadi", () => {
+    expect(route).toContain("seasonTheme(new Date(), search.theme)");
+    // Demo parametri routeda ro'yxatdan o'tgan bo'lishi kerak, aks holda
+    // Router uni tashlab yuboradi va `?theme=newyear` ishlamaydi.
+    expect(route).toContain("validateSearch:");
+    expect(route).toContain("typeof search[\"theme\"] === \"string\"");
+  });
+
+  test("qor brauzerda yoqiladi — server HTML'i bilan bir xil boyaladi", () => {
+    // `useState(false)` + effekt: klass hydratsiyadan keyin qo'shiladi, shuning
+    // uchun server va brauzer javobi zid chiqmaydi.
+    expect(route).toContain("const [ny, setNy] = useState(false)");
+    expect(route).toContain("useEffect(() => {");
+    expect(route).not.toContain("useState(seasonTheme(");
+  });
+
+  test("harakat CSS'da, tasodifiy son yo'q va bezak mijozga xalaqit bermaydi", () => {
+    // Izohda bu so'zlarning o'zi yozilgan — tekshiruv kod qismiga qaratiladi.
+    const code = snow.slice(snow.indexOf("const FLAKES"));
+    expect(code).not.toContain("Math.random");
+    expect(code).not.toContain("requestAnimationFrame");
+    expect(snow).toContain('aria-hidden="true"');
+    expect(css).toContain("@keyframes ny-fall");
+    expect(css).toContain("animation-name: ny-fall");
+    // Harakatni so'ramagan mijozga qor umuman ko'rinmaydi.
+    expect(css).toContain("@media (prefers-reduced-motion: reduce) {\n  .ny-snow {\n    display: none;");
+    // Telefonda parchalar soni kamayadi — eski ekran 24 animatsiyani sekinlaydi.
+    expect(css).toContain("@media (max-width: 640px)");
+    expect(css).toContain(".ny-flake-alt {\n    display: none;");
+  });
+
+  test("bezak bron oqimini tegilmay qoldiradi", () => {
+    for (const keep of [
+      "getPublicSlots",
+      "createPublicBooking",
+      "avansFor(activeService",
+      'queryKey: ["public-slots"',
+      "if (!slot) {",
+    ]) {
+      expect(route).toContain(keep);
+    }
+    expect(route.match(/<div className="min-w-0">/g)?.length).toBe(3);
   });
 });
