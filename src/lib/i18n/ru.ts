@@ -1344,11 +1344,14 @@ const table: Record<string, string> = {
   "Yangi tur": "Новый тип",
   "Menyu, modullar va atamalar shu sablondan olinadi. O‘zgartirish ma’lumotlarni o‘chirmaydi.":
     "Меню, модули и термины берутся из этого шаблона. Смена ничего не удаляет.",
+  "Menyu, modullar va atamalar shu sablondan olinadi.": "Меню, модули и термины берутся из этого шаблона.",
   "Bu turda mavjud bo‘lmagan modullar (yozuvlar o‘chirilmaydi):":
     "Модули, которых нет в новом типе (записи сохраняются):",
   "Barcha modullar yangi turda ham mavjud.": "Все модули есть и в новом типе.",
   "Tasdiqlab, turni o‘zgartirish": "Подтвердить и сменить тип",
   "Biznes turi o‘zgartirildi": "Тип бизнеса изменён",
+  "Biznes turini faqat KetaOne administratori o‘zgartira oladi. Kerak bo‘lsa administratorga murojaat qiling.":
+    "Тип бизнеса может изменить только администратор KetaOne. Если нужно — обратитесь к администратору.",
   "ta yozuv saqlanadi, modul yangi turda mavjud emas":
     "записей сохранены, этого модуля в новом типе нет",
   "Ixtiyoriy maydonlar — hozir tashlab, keyinroq to‘ldirishingiz mumkin.":

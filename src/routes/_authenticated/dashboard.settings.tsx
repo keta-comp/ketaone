@@ -80,7 +80,7 @@ function SettingsPage() {
 
       <AccountPasswordCard />
 
-      <PresetCard isAdmin={settings.data.isAdmin} />
+      <PresetCard isAdmin={settings.data.isAdmin} isSuperAdmin={settings.data.isSuperAdmin} />
 
       {settings.data.isAdmin ? <MedicalAuditCard /> : null}
 
@@ -108,7 +108,7 @@ function SettingsPage() {
   );
 }
 
-function PresetCard({ isAdmin }: { isAdmin: boolean }) {
+function PresetCard({ isAdmin, isSuperAdmin }: { isAdmin: boolean; isSuperAdmin: boolean }) {
   const queryClient = useQueryClient();
   const fetchConfig = useServerFn(getMyCrmConfig);
   const switchPreset = useServerFn(switchCrmPreset);
@@ -186,63 +186,72 @@ function PresetCard({ isAdmin }: { isAdmin: boolean }) {
       <div className="space-y-1">
         <h2 className="font-display text-lg font-semibold">{t("Biznes turi")}</h2>
         <p className="text-sm text-muted-foreground">
-          {t("Menyu, modullar va atamalar shu sablondan olinadi. O‘zgartirish ma’lumotlarni o‘chirmaydi.")}
+          {isSuperAdmin
+            ? t("Menyu, modullar va atamalar shu sablondan olinadi. O‘zgartirish ma’lumotlarni o‘chirmaydi.")
+            : t("Menyu, modullar va atamalar shu sablondan olinadi.")}
         </p>
         <p className="text-sm">
           {t("Joriy tur")}: <span className="font-medium">{current.emoji} {t(current.name)}</span>
         </p>
+        {!isSuperAdmin ? (
+          <p className="text-sm text-muted-foreground">
+            {t("Biznes turini faqat KetaOne administratori o‘zgartira oladi. Kerak bo‘lsa administratorga murojaat qiling.")}
+          </p>
+        ) : null}
       </div>
 
-      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-        {INDUSTRIES.map((option) => {
-          const parent = presetForId(resolvePresetId(option.key));
-          if (!parent) return null;
-          const children = SUB_PRESETS[parent.id] ?? [];
-          const active = currentId === parent.id;
-          return (
-            <div key={option.key} className="space-y-1.5">
-              <button
-                type="button"
-                onClick={() => setChoice(parent.id === currentId ? null : parent.id)}
-                className={cn(
-                  "flex w-full items-center gap-2 rounded-2xl px-3 py-2 text-left text-sm font-medium transition-all",
-                  active
-                    ? "clay-raised border border-primary/40 ring-2 ring-primary/30"
-                    : "border border-transparent bg-card hover:shadow-clay",
+      {isSuperAdmin ? (
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {INDUSTRIES.map((option) => {
+            const parent = presetForId(resolvePresetId(option.key));
+            if (!parent) return null;
+            const children = SUB_PRESETS[parent.id] ?? [];
+            const active = currentId === parent.id;
+            return (
+              <div key={option.key} className="space-y-1.5">
+                <button
+                  type="button"
+                  onClick={() => setChoice(parent.id === currentId ? null : parent.id)}
+                  className={cn(
+                    "flex w-full items-center gap-2 rounded-2xl px-3 py-2 text-left text-sm font-medium transition-all",
+                    active
+                      ? "clay-raised border border-primary/40 ring-2 ring-primary/30"
+                      : "border border-transparent bg-card hover:shadow-clay",
+                  )}
+                >
+                  <span className="text-lg">{parent.emoji}</span>
+                  {t(parent.name)}
+                </button>
+                {children.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 pl-2">
+                    {children.map((child) => {
+                      const childActive = currentId === child.id;
+                      return (
+                        <button
+                          key={child.id}
+                          type="button"
+                          onClick={() => setChoice(childActive ? null : child.id)}
+                          className={cn(
+                            "flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-medium transition-all",
+                            childActive
+                              ? "clay-raised border border-primary/40 ring-2 ring-primary/30"
+                              : "border border-transparent bg-card hover:shadow-clay",
+                          )}
+                        >
+                          <span>{child.emoji}</span>
+                          {t(child.shortName ?? child.name)}
+                        </button>
+                      );
+                    })}
+                  </div>
                 )}
-              >
-                <span className="text-lg">{parent.emoji}</span>
-                {t(parent.name)}
-              </button>
-              {children.length > 0 && (
-                <div className="flex flex-wrap gap-1.5 pl-2">
-                  {children.map((child) => {
-                    const childActive = currentId === child.id;
-                    return (
-                      <button
-                        key={child.id}
-                        type="button"
-                        onClick={() => setChoice(childActive ? null : child.id)}
-                        className={cn(
-                          "flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-medium transition-all",
-                          childActive
-                            ? "clay-raised border border-primary/40 ring-2 ring-primary/30"
-                            : "border border-transparent bg-card hover:shadow-clay",
-                        )}
-                      >
-                        <span>{child.emoji}</span>
-                        {t(child.shortName ?? child.name)}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : null}
 
-      {target && target.id !== currentId ? (
+      {isSuperAdmin && target && target.id !== currentId ? (
         <div className="space-y-3 rounded-2xl border border-border/60 bg-card/60 p-4">
           <p className="text-sm font-medium">
             {t("Yangi tur")}: {target.emoji} {t(target.name)}

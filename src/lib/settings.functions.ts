@@ -21,10 +21,11 @@ export const getSettings = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { requireBusinessId } = await import("./tenant.server");
     const businessId = await requireBusinessId(context.supabase);
-    const [business, ai, adminFlag, brand] = await Promise.all([
+    const [business, ai, adminFlag, superFlag, brand] = await Promise.all([
       context.supabase.from("business_settings").select("*").limit(1).maybeSingle(),
       context.supabase.from("ai_settings").select("*").limit(1).maybeSingle(),
       context.supabase.rpc("is_business_admin", { _business_id: businessId }),
+      context.supabase.rpc("is_super_admin"),
       context.supabase.from("businesses").select("name").eq("id", businessId).maybeSingle(),
     ]);
     if (business.error) throw new Error(business.error.message);
@@ -38,6 +39,8 @@ export const getSettings = createServerFn({ method: "GET" })
       ai: ai.data,
       aiKeyConfigured: Boolean(process.env["LOVABLE_API_KEY"]),
       isAdmin: adminFlag.data === true,
+      // Biznes turi plitkalari faqat Super Admin ochiq; egaga qulflangan holda ko'rsatiladi.
+      isSuperAdmin: superFlag.data === true,
     };
   });
 

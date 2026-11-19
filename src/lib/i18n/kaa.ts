@@ -1344,11 +1344,14 @@ const table: Record<string, string> = {
   "Yangi tur": "Jańa turi",
   "Menyu, modullar va atamalar shu sablondan olinadi. O‘zgartirish ma’lumotlarni o‘chirmaydi.":
     "Menzyu, modullar hám atamalar usı shablonnan alınadı. Ózgertiw maǵlıwmatlardı óshirmeydi.",
+  "Menyu, modullar va atamalar shu sablondan olinadi.": "Menzyu, modullar hám atamalar usı shablonnan alınadı.",
   "Bu turda mavjud bo‘lmagan modullar (yozuvlar o‘chirilmaydi):":
     "Bul turda joq modullar (jazbalar óshirilmeydi):",
   "Barcha modullar yangi turda ham mavjud.": "Barlıq modullar jańa turda da bar.",
   "Tasdiqlab, turni o‘zgartirish": "Tastıqlap, turdı ózgertiw",
   "Biznes turi o‘zgartirildi": "Biznes turi ózgertildi",
+  "Biznes turini faqat KetaOne administratori o‘zgartira oladi. Kerak bo‘lsa administratorga murojaat qiling.":
+    "Biznes turın tek ǵana KetaOne platforma administratori ózgerte aladı. Kerak bolǵanda administratorǵa múrájaat qılıń.",
   "ta yozuv saqlanadi, modul yangi turda mavjud emas":
     "jazba saqlanadı, modul jańa turda joq",
   "Ixtiyoriy maydonlar — hozir tashlab, keyinroq to‘ldirishingiz mumkin.":

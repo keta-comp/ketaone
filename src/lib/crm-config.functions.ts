@@ -146,6 +146,44 @@ async function requireSettingsAdmin(supabase: SbClient): Promise<string> {
   return businessId;
 }
 
+export const PRESET_LOCK_MESSAGE =
+  "Biznes turini faqat KetaOne administratori o‘zgartira oladi. Kerak bo‘lsa administratorga murojaat qiling.";
+
+/**
+ * Biznes turi ro'yxatdan o'tishda bir marta tanlanadi va keyin qulflanadi: turni
+ * o'zgartirish butun menyuni siljitadi, shuning uchun buni faqat Super Admin bajaradi.
+ * Birinchi tanlov (hali qator yo'q) va turni o'zgartirmagan saqlash qulfdan tashqarida.
+ */
+export function presetChangeAllowed(input: {
+  hasStoredPreset: boolean;
+  isSamePreset: boolean;
+  isSuperAdmin: boolean;
+}): boolean {
+  if (!input.hasStoredPreset || input.isSamePreset) return true;
+  return input.isSuperAdmin;
+}
+
+/** Har bir preset yozuvini shu qulf orqali o'tkazadi — API'dan chaqirish ham rad etiladi. */
+async function assertPresetUnlocked(supabase: SbClient, businessId: string, targetId: string): Promise<void> {
+  const { data: row, error } = await supabase
+    .from("crm_configs")
+    .select("industry, config")
+    .eq("business_id", businessId)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  const storedId = row
+    ? resolvePresetId(row.industry, (row.config as CrmConfigData | null)?.presetId)
+    : null;
+  const { data: superFlag, error: superError } = await supabase.rpc("is_super_admin");
+  if (superError) throw new Error(superError.message);
+  const allowed = presetChangeAllowed({
+    hasStoredPreset: Boolean(row),
+    isSamePreset: storedId === targetId,
+    isSuperAdmin: superFlag === true,
+  });
+  if (!allowed) throw new Error(PRESET_LOCK_MESSAGE);
+}
+
 function normalizeField(raw: unknown): CrmField | null {
   if (!raw || typeof raw !== "object") return null;
   const r = raw as Record<string, unknown>;
@@ -522,6 +560,8 @@ export const generateCrmConfig = createServerFn({ method: "POST" })
     const businessId = await requireSettingsAdmin(context.supabase);
     const preset = presetForIndustry(data.industryKey);
     const presetId = resolvePresetId(data.industryKey, data.presetId);
+    // Onboarding qayta ochilib, tanlangan turni almashtira olmasligi kerak.
+    await assertPresetUnlocked(context.supabase, businessId, presetId);
     const registryPreset = presetForId(presetId);
     const defaults = registryPreset?.defaults;
     const industryLabel =
@@ -625,6 +665,11 @@ export const updateCrmConfig = createServerFn({ method: "POST" })
     if (loadError) throw new Error(loadError.message);
     const base = (row?.config ?? crmConfigForPreset(resolvePresetId(null))) as unknown as CrmConfigData;
     const normalized = attachPresetId(row?.industry ?? null, normalizeConfig(data.config, base));
+    await assertPresetUnlocked(
+      context.supabase,
+      businessId,
+      resolvePresetId(row?.industry, normalized.presetId),
+    );
     // `crm_configs.industry` NOT NULL: qatori yo'q biznesni saqlashda soha nomini
     // konfiguratsiyadagi presetdan olamiz, aks holda yozuv butunlay rad etiladi.
     const industry =
@@ -668,6 +713,8 @@ export const switchCrmPreset = createServerFn({ method: "POST" })
     const businessId = await requireSettingsAdmin(context.supabase);
     const target: IndustryPreset | undefined = presetForId(data.presetId);
     if (!target) throw new Error("Bunday biznes turi mavjud emas.");
+    // Ro'yxatdan o'tishda tanlangan tur keyin faqat Super Admin qo'li bilan o'zgaradi.
+    await assertPresetUnlocked(context.supabase, businessId, target.id);
 
     const { data: row, error: loadError } = await context.supabase
       .from("crm_configs")
@@ -742,6 +789,8 @@ export const syncPresetModules = createServerFn({ method: "POST" })
     addedFields: string[];
   }> => {
     const businessId = await requireSettingsAdmin(context.supabase);
+    // `presetId` argumenti turni siljitadi — uni ham faqat Super Admin bera oladi.
+    if (data.presetId) await assertPresetUnlocked(context.supabase, businessId, data.presetId);
     const { data: row, error: loadError } = await context.supabase
       .from("crm_configs")
       .select("industry, config")
