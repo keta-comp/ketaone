@@ -24,6 +24,7 @@ import { Route as AuthenticatedSuperAdminRouteImport } from './routes/_authentic
 import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as BSlugRouteImport } from './routes/b.$slug'
 import { Route as AuthenticatedDashboardIndexRouteImport } from './routes/_authenticated/dashboard.index'
+import { Route as AuthenticatedDashboardAiOperatorRouteImport } from './routes/_authenticated/dashboard.ai-operator'
 import { Route as AuthenticatedDashboardAnalyticsRouteImport } from './routes/_authenticated/dashboard.analytics'
 import { Route as AuthenticatedDashboardAppointmentsRouteImport } from './routes/_authenticated/dashboard.appointments'
 import { Route as AuthenticatedDashboardAssistantRouteImport } from './routes/_authenticated/dashboard.assistant'
@@ -77,6 +78,8 @@ import { Route as ApiAuthGoogleStartRouteImport } from './routes/api/auth/google
 import { Route as ApiAuthTelegramSignupRouteImport } from './routes/api/auth/telegram/signup'
 import { Route as ApiAuthTelegramStateRouteImport } from './routes/api/auth/telegram/state'
 import { Route as ApiAuthTelegramVerifyRouteImport } from './routes/api/auth/telegram/verify'
+import { Route as ApiPublicAiOperatorScanRouteImport } from './routes/api/public/ai-operator/scan'
+import { Route as ApiPublicAiOperatorSmsStatusRouteImport } from './routes/api/public/ai-operator/sms-status'
 import { Route as ApiPublicClickActionRouteImport } from './routes/api/public/click.$action'
 import { Route as ApiPublicInstagramWebhookRouteImport } from './routes/api/public/instagram/webhook'
 import { Route as ApiPublicTelegramDailyReportRouteImport } from './routes/api/public/telegram/daily-report'
@@ -155,6 +158,12 @@ const AuthenticatedDashboardIndexRoute =
   AuthenticatedDashboardIndexRouteImport.update({
     id: '/',
     path: '/',
+    getParentRoute: () => AuthenticatedDashboardRoute,
+  } as any)
+const AuthenticatedDashboardAiOperatorRoute =
+  AuthenticatedDashboardAiOperatorRouteImport.update({
+    id: '/ai-operator',
+    path: '/ai-operator',
     getParentRoute: () => AuthenticatedDashboardRoute,
   } as any)
 const AuthenticatedDashboardAnalyticsRoute =
@@ -466,6 +475,17 @@ const ApiAuthTelegramVerifyRoute = ApiAuthTelegramVerifyRouteImport.update({
   path: '/api/auth/telegram/verify',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicAiOperatorScanRoute = ApiPublicAiOperatorScanRouteImport.update({
+  id: '/api/public/ai-operator/scan',
+  path: '/api/public/ai-operator/scan',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicAiOperatorSmsStatusRoute =
+  ApiPublicAiOperatorSmsStatusRouteImport.update({
+    id: '/api/public/ai-operator/sms-status',
+    path: '/api/public/ai-operator/sms-status',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicClickActionRoute = ApiPublicClickActionRouteImport.update({
   id: '/api/public/click/$action',
   path: '/api/public/click/$action',
@@ -504,6 +524,7 @@ export interface FileRoutesByFullPath {
   '/super-admin': typeof AuthenticatedSuperAdminRouteWithChildren
   '/api/health': typeof ApiHealthRoute
   '/b/$slug': typeof BSlugRoute
+  '/dashboard/ai-operator': typeof AuthenticatedDashboardAiOperatorRoute
   '/dashboard/analytics': typeof AuthenticatedDashboardAnalyticsRoute
   '/dashboard/appointments': typeof AuthenticatedDashboardAppointmentsRoute
   '/dashboard/assistant': typeof AuthenticatedDashboardAssistantRoute
@@ -556,6 +577,8 @@ export interface FileRoutesByFullPath {
   '/api/auth/telegram/signup': typeof ApiAuthTelegramSignupRoute
   '/api/auth/telegram/state': typeof ApiAuthTelegramStateRoute
   '/api/auth/telegram/verify': typeof ApiAuthTelegramVerifyRoute
+  '/api/public/ai-operator/scan': typeof ApiPublicAiOperatorScanRoute
+  '/api/public/ai-operator/sms-status': typeof ApiPublicAiOperatorSmsStatusRoute
   '/api/public/click/$action': typeof ApiPublicClickActionRoute
   '/api/public/instagram/webhook': typeof ApiPublicInstagramWebhookRoute
   '/api/public/telegram/daily-report': typeof ApiPublicTelegramDailyReportRoute
@@ -575,6 +598,7 @@ export interface FileRoutesByTo {
   '/onboarding': typeof AuthenticatedOnboardingRoute
   '/api/health': typeof ApiHealthRoute
   '/b/$slug': typeof BSlugRoute
+  '/dashboard/ai-operator': typeof AuthenticatedDashboardAiOperatorRoute
   '/dashboard/analytics': typeof AuthenticatedDashboardAnalyticsRoute
   '/dashboard/appointments': typeof AuthenticatedDashboardAppointmentsRoute
   '/dashboard/assistant': typeof AuthenticatedDashboardAssistantRoute
@@ -626,6 +650,8 @@ export interface FileRoutesByTo {
   '/api/auth/telegram/signup': typeof ApiAuthTelegramSignupRoute
   '/api/auth/telegram/state': typeof ApiAuthTelegramStateRoute
   '/api/auth/telegram/verify': typeof ApiAuthTelegramVerifyRoute
+  '/api/public/ai-operator/scan': typeof ApiPublicAiOperatorScanRoute
+  '/api/public/ai-operator/sms-status': typeof ApiPublicAiOperatorSmsStatusRoute
   '/api/public/click/$action': typeof ApiPublicClickActionRoute
   '/api/public/instagram/webhook': typeof ApiPublicInstagramWebhookRoute
   '/api/public/telegram/daily-report': typeof ApiPublicTelegramDailyReportRoute
@@ -649,6 +675,7 @@ export interface FileRoutesById {
   '/_authenticated/super-admin': typeof AuthenticatedSuperAdminRouteWithChildren
   '/api/health': typeof ApiHealthRoute
   '/b/$slug': typeof BSlugRoute
+  '/_authenticated/dashboard/ai-operator': typeof AuthenticatedDashboardAiOperatorRoute
   '/_authenticated/dashboard/analytics': typeof AuthenticatedDashboardAnalyticsRoute
   '/_authenticated/dashboard/appointments': typeof AuthenticatedDashboardAppointmentsRoute
   '/_authenticated/dashboard/assistant': typeof AuthenticatedDashboardAssistantRoute
@@ -701,6 +728,8 @@ export interface FileRoutesById {
   '/api/auth/telegram/signup': typeof ApiAuthTelegramSignupRoute
   '/api/auth/telegram/state': typeof ApiAuthTelegramStateRoute
   '/api/auth/telegram/verify': typeof ApiAuthTelegramVerifyRoute
+  '/api/public/ai-operator/scan': typeof ApiPublicAiOperatorScanRoute
+  '/api/public/ai-operator/sms-status': typeof ApiPublicAiOperatorSmsStatusRoute
   '/api/public/click/$action': typeof ApiPublicClickActionRoute
   '/api/public/instagram/webhook': typeof ApiPublicInstagramWebhookRoute
   '/api/public/telegram/daily-report': typeof ApiPublicTelegramDailyReportRoute
@@ -724,6 +753,7 @@ export interface FileRouteTypes {
     | '/super-admin'
     | '/api/health'
     | '/b/$slug'
+    | '/dashboard/ai-operator'
     | '/dashboard/analytics'
     | '/dashboard/appointments'
     | '/dashboard/assistant'
@@ -776,6 +806,8 @@ export interface FileRouteTypes {
     | '/api/auth/telegram/signup'
     | '/api/auth/telegram/state'
     | '/api/auth/telegram/verify'
+    | '/api/public/ai-operator/scan'
+    | '/api/public/ai-operator/sms-status'
     | '/api/public/click/$action'
     | '/api/public/instagram/webhook'
     | '/api/public/telegram/daily-report'
@@ -795,6 +827,7 @@ export interface FileRouteTypes {
     | '/onboarding'
     | '/api/health'
     | '/b/$slug'
+    | '/dashboard/ai-operator'
     | '/dashboard/analytics'
     | '/dashboard/appointments'
     | '/dashboard/assistant'
@@ -846,6 +879,8 @@ export interface FileRouteTypes {
     | '/api/auth/telegram/signup'
     | '/api/auth/telegram/state'
     | '/api/auth/telegram/verify'
+    | '/api/public/ai-operator/scan'
+    | '/api/public/ai-operator/sms-status'
     | '/api/public/click/$action'
     | '/api/public/instagram/webhook'
     | '/api/public/telegram/daily-report'
@@ -868,6 +903,7 @@ export interface FileRouteTypes {
     | '/_authenticated/super-admin'
     | '/api/health'
     | '/b/$slug'
+    | '/_authenticated/dashboard/ai-operator'
     | '/_authenticated/dashboard/analytics'
     | '/_authenticated/dashboard/appointments'
     | '/_authenticated/dashboard/assistant'
@@ -920,6 +956,8 @@ export interface FileRouteTypes {
     | '/api/auth/telegram/signup'
     | '/api/auth/telegram/state'
     | '/api/auth/telegram/verify'
+    | '/api/public/ai-operator/scan'
+    | '/api/public/ai-operator/sms-status'
     | '/api/public/click/$action'
     | '/api/public/instagram/webhook'
     | '/api/public/telegram/daily-report'
@@ -949,6 +987,8 @@ export interface RootRouteChildren {
   ApiAuthTelegramSignupRoute: typeof ApiAuthTelegramSignupRoute
   ApiAuthTelegramStateRoute: typeof ApiAuthTelegramStateRoute
   ApiAuthTelegramVerifyRoute: typeof ApiAuthTelegramVerifyRoute
+  ApiPublicAiOperatorScanRoute: typeof ApiPublicAiOperatorScanRoute
+  ApiPublicAiOperatorSmsStatusRoute: typeof ApiPublicAiOperatorSmsStatusRoute
   ApiPublicClickActionRoute: typeof ApiPublicClickActionRoute
   ApiPublicInstagramWebhookRoute: typeof ApiPublicInstagramWebhookRoute
   ApiPublicTelegramDailyReportRoute: typeof ApiPublicTelegramDailyReportRoute
@@ -1060,6 +1100,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/dashboard/'
       preLoaderRoute: typeof AuthenticatedDashboardIndexRouteImport
+      parentRoute: typeof AuthenticatedDashboardRoute
+    }
+    '/_authenticated/dashboard/ai-operator': {
+      id: '/_authenticated/dashboard/ai-operator'
+      path: '/ai-operator'
+      fullPath: '/dashboard/ai-operator'
+      preLoaderRoute: typeof AuthenticatedDashboardAiOperatorRouteImport
       parentRoute: typeof AuthenticatedDashboardRoute
     }
     '/_authenticated/dashboard/analytics': {
@@ -1433,6 +1480,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthTelegramVerifyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/ai-operator/scan': {
+      id: '/api/public/ai-operator/scan'
+      path: '/api/public/ai-operator/scan'
+      fullPath: '/api/public/ai-operator/scan'
+      preLoaderRoute: typeof ApiPublicAiOperatorScanRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/ai-operator/sms-status': {
+      id: '/api/public/ai-operator/sms-status'
+      path: '/api/public/ai-operator/sms-status'
+      fullPath: '/api/public/ai-operator/sms-status'
+      preLoaderRoute: typeof ApiPublicAiOperatorSmsStatusRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/click/$action': {
       id: '/api/public/click/$action'
       path: '/api/public/click/$action'
@@ -1483,6 +1544,7 @@ const AuthenticatedDashboardCustomersRouteWithChildren =
   )
 
 interface AuthenticatedDashboardRouteChildren {
+  AuthenticatedDashboardAiOperatorRoute: typeof AuthenticatedDashboardAiOperatorRoute
   AuthenticatedDashboardAnalyticsRoute: typeof AuthenticatedDashboardAnalyticsRoute
   AuthenticatedDashboardAppointmentsRoute: typeof AuthenticatedDashboardAppointmentsRoute
   AuthenticatedDashboardAssistantRoute: typeof AuthenticatedDashboardAssistantRoute
@@ -1516,6 +1578,8 @@ interface AuthenticatedDashboardRouteChildren {
 
 const AuthenticatedDashboardRouteChildren: AuthenticatedDashboardRouteChildren =
   {
+    AuthenticatedDashboardAiOperatorRoute:
+      AuthenticatedDashboardAiOperatorRoute,
     AuthenticatedDashboardAnalyticsRoute: AuthenticatedDashboardAnalyticsRoute,
     AuthenticatedDashboardAppointmentsRoute:
       AuthenticatedDashboardAppointmentsRoute,
@@ -1638,6 +1702,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAuthTelegramSignupRoute: ApiAuthTelegramSignupRoute,
   ApiAuthTelegramStateRoute: ApiAuthTelegramStateRoute,
   ApiAuthTelegramVerifyRoute: ApiAuthTelegramVerifyRoute,
+  ApiPublicAiOperatorScanRoute: ApiPublicAiOperatorScanRoute,
+  ApiPublicAiOperatorSmsStatusRoute: ApiPublicAiOperatorSmsStatusRoute,
   ApiPublicClickActionRoute: ApiPublicClickActionRoute,
   ApiPublicInstagramWebhookRoute: ApiPublicInstagramWebhookRoute,
   ApiPublicTelegramDailyReportRoute: ApiPublicTelegramDailyReportRoute,

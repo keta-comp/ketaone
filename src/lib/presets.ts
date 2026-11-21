@@ -277,6 +277,13 @@ const ADMIN_TAIL: PresetMenuItem[] = [
   },
   { to: "/dashboard/assistant", label: "AI yordamchi", icon: "bot", section: "admin" },
   {
+    to: "/dashboard/ai-operator",
+    label: "AI Operator",
+    icon: "messages",
+    section: "admin",
+    permission: "settings.manage",
+  },
+  {
     to: "/dashboard/crm-builder",
     label: "AI CRM sozlash",
     icon: "sparkles",

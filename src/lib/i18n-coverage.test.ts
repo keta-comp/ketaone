@@ -46,6 +46,8 @@ describe("import va guruhlar sahifasi to'liq tarjima qilingan", () => {
     join(COMPONENTS, "StudentImportDialog.tsx"),
     join(ROUTES, "dashboard.groups.tsx"),
     join(ROUTES, "dashboard.customers.index.tsx"),
+    // AI Operator SMS sahifasi: menyudagi tugma ham, xabarlar ham uch tilda bo'lishi kerak.
+    join(ROUTES, "dashboard.ai-operator.tsx"),
   ];
 
   test("har bir t() kaliti uchta lug'atda ham bor", () => {

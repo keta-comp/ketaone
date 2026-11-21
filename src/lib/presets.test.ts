@@ -194,6 +194,8 @@ describe("preset registry", () => {
         "/dashboard/team",
         "/dashboard/analytics",
         "/dashboard/crm-builder",
+        // SMS eslatmalar — ega/administrator bo'limi; klub menyusi o'z 5 bo'limidan chiqmaydi.
+        "/dashboard/ai-operator",
       ]) {
         expect(isRouteAllowed(id, to)).toBe(false);
       }
