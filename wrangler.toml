@@ -14,7 +14,18 @@ binding = "ASSETS"
 # Fayllar Neon bazasida (public.storage_objects) — bucket kalitlari kerak emas.
 # Oddiy (maxfiy bo'lmagan) qiymatlar esa shu yerda:
 [vars]
-PUBLIC_APP_URL = "https://www.keta.one"
+# Apex: www 308 bilan shu yerga qaytadi, shuning uchun havolalar darhol apex'da yoziladi.
+PUBLIC_APP_URL = "https://keta.one"
+# Neon Auth imzo kalitlari. Deploy oldin yozilgan oddiy (maxfiy bo'lmagan)
+# o'zgaruvchilarni o'chiradi, shuning uchun u shu yerda ham turadi.
+NEON_JWKS_URL = "https://ep-calm-resonance-b8nw2ji3.neonauth.c-14.us-east-1.aws.neon.tech/neondb/auth/.well-known/jwks.json"
+
+# Workers'da TCP yo'q — Neon'ga Hyperdrive orqali ulanamiz (src/lib/db.ts shu
+# binding'ni birinchi oladi). `ketaone-neon` konfiguratsiyasi: origin —
+# ep-calm-resonance-b8nw2ji3 (neondb/neondb_owner), kesh o'chirilgan.
+[[hyperdrive]]
+binding = "HYPERDRIVE"
+id = "99bbdc398beb497a9923a9d8ed70ef9d"
 
 # Cloudflare cron trigger'i faqat `/` ga GET yuboradi, shuning uchun kunlik
 # hisobot va eslatmalarni .github/workflows/scheduler.yml chaqiradi.
