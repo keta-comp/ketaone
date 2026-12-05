@@ -7,6 +7,7 @@
 import postgres, { type Sql, type TransactionSql } from "postgres";
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { sql as dsql } from "drizzle-orm";
+import { getRequest } from "@tanstack/react-start/server";
 
 import * as schema from "@/db/schema";
 
@@ -22,32 +23,65 @@ let db: Db | undefined;
  * binding'larni `globalThis.__env__`ga qo'yadi, shuning uchun manzil shu
  * yerdan olinadi; Vercel/lokalda Hyperdrive bo'lmaydi — `NEON_DATABASE_URL` qoladi.
  */
+type CloudflareEnv = { HYPERDRIVE?: { connectionString?: string } };
+
+function envBindings(): CloudflareEnv | undefined {
+  return (globalThis as { __env__?: CloudflareEnv }).__env__;
+}
+
 function hyperdriveUrl(): string | undefined {
-  const env = (globalThis as { __env__?: { HYPERDRIVE?: { connectionString?: string } } }).__env__;
-  return env?.HYPERDRIVE?.connectionString?.trim() || undefined;
+  return envBindings()?.HYPERDRIVE?.connectionString?.trim() || undefined;
+}
+
+/**
+ * Workers'da I/O obyektlari so'rovga bog'langan: bir so'rovda ochilgan soketni
+ * keyingisida ishlatib bo'lmaydi — «Cannot perform I/O on behalf of a different
+ * request». Shuning uchun Hyperdrive ostida klient modul darajasida saqlanmaydi,
+ * har so'rov o'z klientini oladi (ulanish narxini Hyperdrive o'zi yashiradi).
+ */
+const requestPools = new WeakMap<object, Sql>();
+
+function requestKey(): object | undefined {
+  try {
+    const request = getRequest();
+    return request ? (request as unknown as object) : undefined;
+  } catch {
+    // So'rov konteksti topilmasa `__env__` obyekti ham yetarli — u ham har
+    // so'rovda yangi.
+    return undefined;
+  }
 }
 
 function connection(): Sql {
-  if (pool) return pool;
   const hyperdrive = hyperdriveUrl();
-  const url = hyperdrive ?? process.env["NEON_DATABASE_URL"];
-  if (!url) throw new Error("Baza manzili sozlanmagan: Hyperdrive binding yoki NEON_DATABASE_URL kerak.");
-  pool = postgres(url, {
-    max: 10,
-    connect_timeout: 15,
-    idle_timeout: 30,
+  if (hyperdrive) {
+    const key = requestKey() ?? (envBindings() as object);
+    const cached = requestPools.get(key);
+    if (cached) return cached;
     // Hyperdrive manzili `sslmode=disable` bilan keladi: TLS'ni Cloudflare o'zi
-    // Neon'gacha yopadi. `ssl` ni qo'lda bersak postgres.js shu parametni yozib
-    // hyperdrive.local:5432 bilan TLS qilmogchi bo'ladi va `CONNECT_TIMEOUT`
-    // beradi — shuning uchun Hyperdrive holatida `ssl` umuman berilmaydi.
-    // `max_lifetime` esa havzani Hyperdrive'ning o'zi ulanishni yopishidan oldin
-    // chiqaradi, aks holda mijozga «connection has been closed» ko'rinadi.
-    ...(hyperdrive ? { max_lifetime: 60 * 20 } : { ssl: "require" as const }),
-  });
+    // Neon'gacha yopadi, shuning uchun bu yerda `ssl` umuman berilmaydi.
+    // `idle_timeout: 1` esa so'rov tugagach soketni ham yopadi — qolsa u tugagan
+    // so'rovga bog'lanib keyingi so'rovda xuddi shu I/O xatosini qaytardi.
+    const client = postgres(hyperdrive, {
+      max: 5,
+      connect_timeout: 15,
+      idle_timeout: 1,
+      max_lifetime: 60 * 30,
+    });
+    requestPools.set(key, client);
+    return client;
+  }
+  if (pool) return pool;
+  const url = process.env["NEON_DATABASE_URL"];
+  if (!url) throw new Error("Baza manzili sozlanmagan: Hyperdrive binding yoki NEON_DATABASE_URL kerak.");
+  pool = postgres(url, { max: 10, connect_timeout: 15, idle_timeout: 30, ssl: "require" });
   return pool;
 }
 
 function database(): Db {
+  // Hyperdrive ostida klient har so'rovda boshqa, shuning uchun drizzle qobig'i
+  // ham modul darajasida qolmasligi kerak — aks holda u eski soketga yopishadi.
+  if (hyperdriveUrl()) return drizzle(connection(), { schema });
   if (db) return db;
   db = drizzle(connection(), { schema });
   return db;
