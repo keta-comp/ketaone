@@ -356,6 +356,7 @@ export const searchRelatedRecords = createServerFn({ method: "GET" })
         .from("customers")
         .select("id, full_name, phone, telegram_username")
         .eq("business_id", businessId)
+        .is("erased_at", null)
         .order("created_at", { ascending: false })
         .limit(20);
       if (term) q = q.or(`full_name.ilike.%${term}%,phone.ilike.%${term}%,telegram_username.ilike.%${term}%`);
@@ -1120,6 +1121,8 @@ export const getWidgetStats = createServerFn({ method: "GET" })
             const linkedTable = linkedModule?.link ? LINKED_COUNT_TABLE[linkedModule.link] : undefined;
             if (linkedTable && !jsonbValue) {
               let linkedQuery = sb.from(linkedTable).select("id").eq("business_id", businessId);
+              // O'chirilgan mijozlar «Mijozlar» soniga kirmaydi.
+              if (linkedTable === "customers") linkedQuery = linkedQuery.is("erased_at", null);
               if (widget.kind === "module_count_today") {
                 linkedQuery = linkedQuery.gte("created_at", todayStart.toISOString());
               }

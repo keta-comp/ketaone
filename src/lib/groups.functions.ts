@@ -362,7 +362,10 @@ export const listStudyGroupMembers = createServerFn({ method: "GET" })
 
     const paidByStudent = new Map<string, number>();
     for (const row of paid.data ?? []) {
-      if (row.status !== "pending") {
+      // `cancelled` — bekor qilingan hisob (mijoz ma'lumotlari o'chirilganda
+      // shunday bo'ladi): u ham pul, ham qarz emas, shuning uchun ikkala
+      // tomondan ham hisobga olinmaydi.
+      if (row.status !== "pending" && row.status !== "cancelled") {
         paidByStudent.set(
           row.customer_id,
           (paidByStudent.get(row.customer_id) ?? 0) + (Number(row.amount) || 0),
@@ -720,6 +723,9 @@ export const generateGroupTuition = createServerFn({ method: "POST" })
         .select("customer_id, group_id")
         .eq("business_id", businessId)
         .eq("period_month", data.period)
+        // Bekor qilingan hisob oylikni qayta hisoblashni to'smaydi: o'quvchi
+        // guruhga qaytib kelsa shu oy uchun yangi hisob ochilishi mumkin.
+        .neq("status", "cancelled")
         .in("group_id", groupIds),
     ]);
     if (membersResult.error) throw new Error(membersResult.error.message);

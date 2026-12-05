@@ -54,7 +54,9 @@ export const savePayment = createServerFn({ method: "POST" })
         order_id: z.string().nullable().optional(),
         amount: z.number().positive("Summa 0 dan katta bo‘lishi kerak."),
         method: z.string(),
-        status: z.enum(["pending", "paid", "partial", "refunded"]),
+        // `cancelled` — mijoz ma'lumotlari o'chirilganda qolgan bekor hisob: u
+        // ro'yxatda ko'rinadi va tahrirlanganda holati saqlanib qolishi kerak.
+        status: z.enum(["pending", "paid", "partial", "refunded", "cancelled"]),
         due_date: z.string().nullable().optional(),
         note: z.string().nullable().optional(),
       })

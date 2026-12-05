@@ -159,6 +159,7 @@ export const getAttendanceDay = createServerFn({ method: "GET" })
         .from("customers")
         .select("id, full_name, phone, status")
         .eq("business_id", businessId)
+        .is("erased_at", null)
         .in("status", ["active", "vip"])
         .order("full_name", { ascending: true })
         .limit(2000),
@@ -448,6 +449,7 @@ export const getAttendanceReport = createServerFn({ method: "GET" })
         .from("customers")
         .select("id, full_name, phone")
         .eq("business_id", businessId)
+        .is("erased_at", null)
         .limit(2000),
       schedule
         ? context.supabase

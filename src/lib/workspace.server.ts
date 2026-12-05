@@ -72,6 +72,7 @@ export async function buildKpis(supabase: Client) {
       .from("customers")
       .select("id", { count: "exact", head: true })
       .eq("business_id", businessId)
+      .is("erased_at", null)
       .gte("created_at", today),
     supabase
       .from("orders")
@@ -197,6 +198,8 @@ export async function buildSearch(supabase: Client, term: string) {
     supabase
       .from("customers")
       .select("id, full_name, phone")
+      // Ma'lumotlari o'chirilgan mijoz qidiruvda ham chiqmaydi.
+      .is("erased_at", null)
       .or(`full_name.ilike.${like},phone.ilike.${like},email.ilike.${like}`)
       .limit(5),
     supabase.from("orders").select("id, order_number, total, status").ilike("order_number", like).limit(5),
@@ -266,7 +269,7 @@ export async function buildReport(supabase: Client, from: string, to: string): P
       .select("id, total, status, created_at, assigned_member_id")
       .gte("created_at", from)
       .lte("created_at", to),
-    supabase.from("customers").select("id, source, created_at").gte("created_at", from).lte("created_at", to),
+    supabase.from("customers").select("id, source, created_at").is("erased_at", null).gte("created_at", from).lte("created_at", to),
     supabase.from("payments").select("amount, status, paid_at, created_at").gte("created_at", from).lte("created_at", to),
     supabase
       .from("order_items")

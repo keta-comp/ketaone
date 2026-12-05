@@ -5,8 +5,9 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/lib/auth-middleware";
 import { withAssigneeName, withAssigneeNames } from "./assignee.server";
 import { compact } from "./compact";
+import { ERASURE_PAYMENT_NOTE, erasureProblem, paymentsToCancel } from "./customer-erasure";
 import { canonicalPhone, phoneCore, phoneVariants } from "./phone";
-import { can, isAdminRole, type MemberRole } from "./roles";
+import { can, isAdminRole, isOwnerRole, type MemberRole } from "./roles";
 import { resolveStudyScope, studyStudentIds } from "./teacher-scope.server";
 import { requireBusinessId } from "./tenant.server";
 
@@ -101,6 +102,9 @@ export const listCrmCustomers = createServerFn({ method: "GET" })
       .select(
         "id, full_name, phone, email, location, status, source, notes, total_orders, total_spent, last_contact_at, last_interaction_at, created_at, assigned_member_id, telegram_username, marketing_consent, erased_at",
       )
+      // O'chirilgan mijoz ro'yxatda ko'rinmaydi: ismi «O'chirilgan mijoz» bo'lib
+      // qolaveradi va odamga buzilgan yozuvdek tuyuladi.
+      .is("erased_at", null)
       .limit(500);
 
     if (ownStudents) query = query.in("id", ownStudents);
@@ -256,7 +260,7 @@ export const getCustomerProfile = createServerFn({ method: "GET" })
     const namedCustomer = await withAssigneeName(context.supabase, customer.data);
     return {
       customer: namedCustomer,
-      canErase: isAdminRole(role),
+      canErase: isOwnerRole(role),
       canConsent: can(role, "sales.manage"),
       orders: orders.data ?? [],
       payments: payments.data ?? [],
@@ -370,9 +374,8 @@ export const eraseCrmCustomer = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { businessId, role } = await memberContext(context.supabase);
-    if (!isAdminRole(role)) {
-      throw new Error("Mijoz ma’lumotlarini o’chirish faqat ego yoki admin uchun.");
-    }
+    const problem = erasureProblem(role);
+    if (problem) throw new Error(problem);
 
     const { data: customer, error: loadError } = await context.supabase
       .from("customers")
@@ -389,6 +392,8 @@ export const eraseCrmCustomer = createServerFn({ method: "POST" })
       .eq("customer_id", data.id);
     const conversationIds = (chats ?? []).map((row) => row.id);
 
+    const erasedAt = new Date().toISOString();
+
     // Messages first: conversations cascade-delete their rows in some setups.
     if (conversationIds.length) {
       const { error: messageError } = await context.supabase
@@ -402,7 +407,40 @@ export const eraseCrmCustomer = createServerFn({ method: "POST" })
       context.supabase.from("activities").delete().eq("customer_id", data.id).select("id"),
     ]);
 
-    const erasedAt = new Date().toISOString();
+    // Yuon ta'sirlar AVVAL bajariladi: birortasi xato bersa mijoz o'chirilmagan
+    // holida qoladi va ega qaytadan bosishi mumkin.
+    //
+    // 1. Guruh a'zoligi arxivlanadi — o'chirilgan kishi endi o'quvchi emas. Shu
+    //    bitta yozuv o'quvchilar sonini, ustoz yuklamasini va guruhning
+    //    rejalashgan oyligini o'zi kamaytiradi; ularning hisobini o'zgartirmaymiz.
+    const { data: archivedMembers, error: memberError } = await context.supabase
+      .from("group_members")
+      .update({ status: "archived", updated_at: erasedAt })
+      .eq("business_id", businessId)
+      .eq("student_id", data.id)
+      .eq("status", "active")
+      .select("group_id");
+    if (memberError) throw new Error(memberError.message);
+
+    // 2. To'lanmagan qarzi kutilayotgan daromad hisobidan olinadi. To'langan
+    //    qatorlar tegilmaydi — buxgalteriya izi shu yerda qoladi.
+    const { data: customerPayments, error: paymentReadError } = await context.supabase
+      .from("payments")
+      .select("id, status, order_id")
+      .eq("business_id", businessId)
+      .eq("customer_id", data.id);
+    if (paymentReadError) throw new Error(paymentReadError.message);
+
+    const cancelIds = paymentsToCancel(customerPayments ?? []);
+    if (cancelIds.length) {
+      const { error: paymentError } = await context.supabase
+        .from("payments")
+        .update({ status: "cancelled", note: ERASURE_PAYMENT_NOTE, updated_at: erasedAt })
+        .eq("business_id", businessId)
+        .in("id", cancelIds);
+      if (paymentError) throw new Error(paymentError.message);
+    }
+
     const { error } = await context.supabase
       .from("customers")
       .update({
@@ -427,7 +465,7 @@ export const eraseCrmCustomer = createServerFn({ method: "POST" })
       entityType: "customer",
       entityId: data.id,
       action: "customer_erased",
-      detail: `${customer.full_name ?? "Mijoz"} — PII o’chirildi, moliyaviy yozuvlar saqlandi`,
+      detail: `${customer.full_name ?? "Mijoz"} — PII o’chirildi, moliyaviy yozuvlar saqlandi; guruhdan ${archivedMembers?.length ?? 0}, qarz ${cancelIds.length} bekor`,
       actorUserId: context.userId,
     });
     const { logAudit } = await import("./audit.server");
@@ -441,6 +479,8 @@ export const eraseCrmCustomer = createServerFn({ method: "POST" })
       metadata: {
         conversations: conversations.data?.length ?? 0,
         activities: activities.data?.length ?? 0,
+        students_archived: archivedMembers?.length ?? 0,
+        payments_cancelled: cancelIds.length,
       },
     });
     return {
@@ -448,5 +488,7 @@ export const eraseCrmCustomer = createServerFn({ method: "POST" })
       erased_at: erasedAt,
       conversations_removed: conversations.data?.length ?? 0,
       activities_removed: activities.data?.length ?? 0,
+      students_archived: archivedMembers?.length ?? 0,
+      payments_cancelled: cancelIds.length,
     };
   });

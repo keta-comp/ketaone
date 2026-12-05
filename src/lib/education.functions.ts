@@ -73,6 +73,8 @@ async function scopedCustomerCounts(
     .from("customers")
     .select("id, status, created_at")
     .eq("business_id", businessId)
+    // Ma'lumotlari o'chirilgan kishi endi o'quvchi emas — sanovga kirmaydi.
+    .is("erased_at", null)
     .in("status", ["active", "vip"])
     .limit(5000);
   if (error) throw new Error(error.message);
@@ -101,6 +103,8 @@ async function headCount(
     .from("customers")
     .select("id", { count: "exact", head: true })
     .eq("business_id", businessId)
+    // Ma'lumotlari o'chirilgan kishi endi o'quvchi emas — sanovga kirmaydi.
+    .is("erased_at", null)
     .in("status", ["active", "vip"]);
   if (from) query = query.gte("created_at", from);
   if (to) query = query.lt("created_at", to);

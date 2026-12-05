@@ -377,7 +377,7 @@ function PaymentsPage() {
                 order_id: editing.order_id,
                 amount: String(editing.amount),
                 method: editing.method,
-                status: editing.status as "pending" | "paid" | "partial" | "refunded",
+                status: editing.status,
                 due_date: editing.due_date,
                 note: editing.note,
               }

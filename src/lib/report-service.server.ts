@@ -199,6 +199,7 @@ export async function buildBusinessReport(
       .from("customers")
       .select("id, full_name, phone, source, status, created_at")
       .eq("business_id", businessId)
+      .is("erased_at", null)
       .gte("created_at", range.from)
       .lte("created_at", range.to)
       .limit(5000),

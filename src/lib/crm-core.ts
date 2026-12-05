@@ -12,7 +12,7 @@ export const CUSTOMER_SOURCES = [
   "other",
 ] as const;
 export const PAYMENT_METHODS = ["cash", "card", "transfer", "online", "other"] as const;
-export const PAYMENT_RECORD_STATUSES = ["pending", "paid", "partial", "refunded"] as const;
+export const PAYMENT_RECORD_STATUSES = ["pending", "paid", "partial", "refunded", "cancelled"] as const;
 export const TASK_PRIORITIES = ["low", "medium", "high"] as const;
 export const TASK_STATUSES = ["pending", "in_progress", "completed"] as const;
 
@@ -39,6 +39,8 @@ export const CRM_LABELS: Record<string, string> = {
   pending: "Kutilmoqda",
   in_progress: "Jarayonda",
   completed: "Bajarildi",
+  // `cancelled` — bekor qilingan hisob: necha yig‘ilgan, necha kutilayotgan pul.
+  cancelled: "Bekor qilindi",
   // priority
   low: "Past",
   medium: "O‘rta",

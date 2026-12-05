@@ -69,6 +69,14 @@ export function isAdminRole(role: MemberRole | null | undefined): boolean {
   return role === "owner" || role === "admin";
 }
 
+/**
+ * Faqat biznes egasi — administrator ham emas. Buzib bo'lmaydigan yoki mijoz
+ * ma'lumotini butunlay o'chiradigan amallar shu rolga qoldiriladi.
+ */
+export function isOwnerRole(role: MemberRole | null | undefined): boolean {
+  return role === "owner";
+}
+
 /** A role change that would remove management access from the last owner/admin is forbidden. */
 export function isDemotionBelow(current: MemberRole, next: MemberRole): boolean {
   return isAdminRole(current) && !isAdminRole(next);

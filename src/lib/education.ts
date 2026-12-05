@@ -22,8 +22,11 @@ export type TuitionTotals = {
 
 /**
  * `refunded` qaytarilgan pul — u ham yig‘ilgan emas, shuning uchun ikkala
- * tomondan ham chiqarib tashlanadi. Noma'lum holatdagi qator qoldiq hisoblanadi:
- * xavfsiz tomon — egasi to‘lanmagan deb ko‘radi, to‘langan deb ko‘rmaydi.
+ * tomondan ham chiqarib tashlanadi. `cancelled` — bekor qilingan hisob: u necha
+ * yig‘ilgan, necha kutilayotgan daromad hisoblanadi (mijoz ma'lumotlari
+ * o'chirilganda shu holatga o'tkaziladi). Noma'lum holatdagi qator qoldiq
+ * hisoblanadi: xavfsiz tomon — egasi to‘lanmagan deb ko‘radi, to‘langan deb
+ * ko‘rmaydi.
  */
 export function tuitionTotals(rows: TuitionRow[]): TuitionTotals {
   let collected = 0;
@@ -31,7 +34,7 @@ export function tuitionTotals(rows: TuitionRow[]): TuitionTotals {
   let debtCount = 0;
   for (const row of rows) {
     const amount = Math.max(Number(row.amount) || 0, 0);
-    if (row.status === "refunded") continue;
+    if (row.status === "refunded" || row.status === "cancelled") continue;
     if (row.status === "paid" || row.status === "partial") {
       collected += amount;
       continue;
@@ -141,7 +144,8 @@ export type TuitionPaymentPlan = {
  * to‘lov hisob yozuvini qisqartiradi va yig‘ilganini alohida `paid` qatoriga yozadi;
  * to‘liq to‘lov hisobni `paid` holatiga o‘tkazadi. Bitta (guruh, o‘quvchi, oy) uchun
  * ochiq hisob bitta — bazadagi unikal indeks shuni kafolatlaydi, shuning uchun
- * ro‘yxatdagi birinchi ochiq qatorga tayanamiz.
+ * ro‘yxatdagi birinchi ochiq qatorga tayanamiz. `cancelled` — bekor qilingan hisob:
+ * u ochiq hisob emas, keyin to‘lov qilingancha pul oddiy `paid` qatoriga yoziladi.
  */
 export function planTuitionPayment(
   rows: TuitionLedgerRow[],
@@ -152,7 +156,11 @@ export function planTuitionPayment(
     .filter((row) => row.status === "paid" || row.status === "partial")
     .reduce((sum, row) => sum + Math.max(Math.round(row.amount), 0), 0);
   const open = rows.find(
-    (row) => row.status !== "paid" && row.status !== "partial" && row.status !== "refunded",
+    (row) =>
+      row.status !== "paid" &&
+      row.status !== "partial" &&
+      row.status !== "refunded" &&
+      row.status !== "cancelled",
   );
   const monthly = Math.round(Number(price) || 0);
   const outstanding = Math.max(monthly - collected, 0);
