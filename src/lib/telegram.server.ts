@@ -49,7 +49,10 @@ export async function telegramCall<T = unknown>(
     description?: string;
   };
   if (!response.ok || !payload.ok) {
-    const description = scrubTelegramToken(payload.description ?? `Telegram ${method} failed`, token);
+    const description = scrubTelegramToken(
+      payload.description ?? `Telegram ${method} failed`,
+      token,
+    );
     console.error(`[telegram] ${method} rejected (${response.status})`, description);
     throw new TelegramError(description, response.status);
   }
@@ -88,7 +91,11 @@ export async function sendTelegramMessage(token: string, chatId: string | number
 
 /** Xabarni chatdan o'chiradi. Muvaffaqiyatsizlikni jim o'tkazamiz: xabar allaqachon
  *  yo'q bo'lishi yoki botning o'chirish huquqi bo'lmasligi mumkin. */
-export async function deleteMessage(token: string, chatId: string | number, messageId: string | number) {
+export async function deleteMessage(
+  token: string,
+  chatId: string | number,
+  messageId: string | number,
+) {
   try {
     await telegramCall(token, "deleteMessage", { chat_id: chatId, message_id: Number(messageId) });
   } catch (error) {
@@ -151,7 +158,11 @@ export async function replaceMessageHeadline(
 }
 
 /** Xabar ostidagi tugmalarni o'chiradi (amallar bajarilgandan keyin qayta bosilmasligi uchun). */
-export async function removeInlineButtons(token: string, chatId: string | number, messageId: string | number) {
+export async function removeInlineButtons(
+  token: string,
+  chatId: string | number,
+  messageId: string | number,
+) {
   try {
     await telegramCall(token, "editMessageReplyMarkup", {
       chat_id: chatId,
@@ -160,6 +171,24 @@ export async function removeInlineButtons(token: string, chatId: string | number
     });
   } catch (error) {
     console.error("[telegram] editMessageReplyMarkup failed", error);
+  }
+}
+
+/**
+ * «… yozmoqda» indikatori. Uzoq ish (savolga javob, ovozni tanib olish)
+ * boshlanishida yuboriladi — Telegram uni ~5 sekund ushlaydi, shundan keyin
+ * odam javob kelishini kutib turishini biladi. Xato bo'lsa jim o'tamiz:
+ * indikator yo'qligi javobni bildirmaydi.
+ */
+export async function sendChatAction(
+  token: string,
+  chatId: string | number,
+  action: "typing" | "record_audio" = "typing",
+): Promise<void> {
+  try {
+    await telegramCall(token, "sendChatAction", { chat_id: chatId, action });
+  } catch (error) {
+    console.error("[telegram] sendChatAction failed", scrubTelegramToken(String(error), token));
   }
 }
 
@@ -209,14 +238,19 @@ export async function downloadTelegramFile(
 
   let response: Response;
   try {
-    response = await fetch(telegramFileUrl(token, filePath), { signal: AbortSignal.timeout(20_000) });
+    response = await fetch(telegramFileUrl(token, filePath), {
+      signal: AbortSignal.timeout(20_000),
+    });
   } catch (error) {
     const reason = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
     console.error("[telegram] getFile download failed", scrubTelegramToken(reason, token));
     throw new TelegramError("Telegram could not be reached. Please try again.", 0);
   }
   if (!response.ok) {
-    throw new TelegramError(scrubTelegramToken(`download ${response.status}`, token), response.status);
+    throw new TelegramError(
+      scrubTelegramToken(`download ${response.status}`, token),
+      response.status,
+    );
   }
   const bytes = new Uint8Array(await response.arrayBuffer());
   if (!bytes.length || bytes.length > maxBytes) {

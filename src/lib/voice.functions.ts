@@ -16,15 +16,18 @@ import { requireSupabaseAuth } from "@/lib/auth-middleware";
 import { STT_EMPTY, TRANSCRIPT_MAX_CHARS, cleanTranscript } from "./voice-stt";
 import { requireBusinessId } from "./tenant.server";
 
-export const getVoiceState = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
-  .handler(async () => {
-    const [{ sttConfigured }, { ttsConfigured }] = await Promise.all([
-      import("./voice-stt.server"),
-      import("./voice-tts.server"),
-    ]);
-    return { stt: sttConfigured(), tts: ttsConfigured() };
-  });
+/**
+ * Mikrofon yo'llari bormi — faqat ikkita bayroq. Sessiya tekshiruvi ataylab
+ * olingan: u har chaqiruvda bazaga bir qo'shimcha so'rov degani, bu funksiya
+ * esa har bir ochilishda chaqiriladi. Kalitning o'zi qaytarilmaydi.
+ */
+export const getVoiceState = createServerFn({ method: "GET" }).handler(async () => {
+  const [{ sttConfigured }, { ttsConfigured }] = await Promise.all([
+    import("./voice-stt.server"),
+    import("./voice-tts.server"),
+  ]);
+  return { stt: sttConfigured(), tts: ttsConfigured() };
+});
 
 /**
  * Bir mikrofon yozuvin olib, savolga javob qaytaradi.

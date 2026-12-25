@@ -58,6 +58,9 @@ const PUBLIC_READ_FNS = new Set([
   "auth.functions.ts:getAuthSession",
   // Kirish usullari bayrog'i: faqat Google sozlanganmi-yo'qmi, kalitning o'zi chiqmaydi.
   "auth.functions.ts:getAuthProviders",
+  // Mikrofon yo'llari bayrog'i (stt/tts) — tenant ma'lumoti yo'q, kalit qaytarilmaydi.
+  // Sessiya tekshiruvi olingan: har betda bir ortiqcha baza so'rovi ketmasligi uchun.
+  "voice.functions.ts:getVoiceState",
   "public-booking.functions.ts:getPublicBookingPage",
   "public-booking.functions.ts:getPublicSlots",
   // Mijoz akkauntsiz bron holatini qaraydi — faqat o'qish, bitta biznes chegarasida.
@@ -234,7 +237,7 @@ describe("server funksiya ruxsat qatlami", () => {
 
     const link = fns.find((fn) => fn.name === "linkEmployeeAccount");
     expect(link).toBeDefined();
-    expect(link.body).toContain('requirePermission(');
+    expect(link.body).toContain("requirePermission(");
     expect(link.body).toContain('"members.manage"');
     expect(link.body).toContain('.from("business_members")');
     expect(link.body).toContain('.eq("business_id", businessId)');

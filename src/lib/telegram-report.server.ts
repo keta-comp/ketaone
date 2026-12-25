@@ -8,7 +8,13 @@
  */
 import { randomBytes } from "node:crypto";
 
-import { escapeHtml, scrubTelegramToken, telegramCall, webhookBaseUrl } from "./telegram.server";
+import {
+  escapeHtml,
+  scrubTelegramToken,
+  sendChatAction,
+  telegramCall,
+  webhookBaseUrl,
+} from "./telegram.server";
 import {
   buildReportExcel,
   formatReportMessage,
@@ -92,7 +98,9 @@ export async function sendDocument(
   form.append("parse_mode", "HTML");
   form.append(
     "document",
-    new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }),
+    new Blob([bytes], {
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    }),
     filename,
   );
   const response = await fetch(`https://api.telegram.org/bot${token}/sendDocument`, {
@@ -131,7 +139,9 @@ export async function sendPhoto(
     body: form,
   });
   if (!response.ok)
-    throw new Error(`sendPhoto failed: ${response.status} ${scrubTelegramToken(await response.text(), token)}`);
+    throw new Error(
+      `sendPhoto failed: ${response.status} ${scrubTelegramToken(await response.text(), token)}`,
+    );
 }
 
 /**
@@ -268,7 +278,10 @@ export async function sendExcel(token: string, link: TelegramLinkRow, kind: Repo
 
 /* -------------------------------- sozlamalar -------------------------------- */
 
-const SETTABLE_COLUMNS = new Set<string>(["daily_reports", ...NOTIFY_FLAGS.map((flag) => flag.column)]);
+const SETTABLE_COLUMNS = new Set<string>([
+  "daily_reports",
+  ...NOTIFY_FLAGS.map((flag) => flag.column),
+]);
 
 function settingsText(link: TelegramLinkRow): string {
   const onOff = (value: boolean) => (value ? "🟢" : "⚪️");
@@ -292,7 +305,10 @@ function settingsMarkup(link: TelegramLinkRow) {
         },
       ]),
       [
-        { text: `${link.daily_reports ? "🟢" : "⚪️"} Kunlik hisobot`, callback_data: "set:daily_reports" },
+        {
+          text: `${link.daily_reports ? "🟢" : "⚪️"} Kunlik hisobot`,
+          callback_data: "set:daily_reports",
+        },
         { text: "⏰ Vaqtni tanlash", callback_data: "time:pick" },
       ],
       [
@@ -327,7 +343,9 @@ async function toggleSetting(token: string, link: TelegramLinkRow, column: strin
 async function changeReportTime(token: string, link: TelegramLinkRow, value: string) {
   if (value === "pick") {
     await sendMessage(token, link.telegram_chat_id, "⏰ Kunlik hisobot qaysi soatda kelsin?", {
-      inline_keyboard: [REPORT_TIMES.map((time) => ({ text: time, callback_data: `time:${time}` }))],
+      inline_keyboard: [
+        REPORT_TIMES.map((time) => ({ text: time, callback_data: `time:${time}` })),
+      ],
     });
     return;
   }
@@ -457,6 +475,9 @@ async function answerWithAssistant(
     ]);
     const supabase = userClient(link.user_id);
     const businessId = await requireBusinessId(supabase);
+    // Javob bir necha soniya olishi mumkin (baza so'rovlari + model) — avval
+    // «yozmoqda» belgisi chiqadi, aks holda bot javobsiz qolgandek tuyuladi.
+    await sendChatAction(token, link.telegram_chat_id, "typing");
     const turn = await runAssistantTurn({
       supabase,
       userId: link.user_id,
@@ -468,7 +489,10 @@ async function answerWithAssistant(
     if (spoken) await speakAnswer(token, link, turn.answer);
     return true;
   } catch (error) {
-    console.error("[telegram] yordamchi javob bermadi", error instanceof Error ? error.message : error);
+    console.error(
+      "[telegram] yordamchi javob bermadi",
+      error instanceof Error ? error.message : error,
+    );
     return false;
   }
 }
@@ -523,12 +547,18 @@ export async function handleTelegramVoice(input: {
     return;
   }
 
+  // Yuklab olish + tanib olish bir necha soniya — «… yozmoqda» belgisi shuni
+  // ko'rsatib turadi, aksi holda bot jim qolgandek bo'ladi.
+  await sendChatAction(token, chatId, "record_audio");
   const { downloadTelegramFile } = await import("./telegram.server");
   let bytes: Uint8Array;
   try {
     bytes = await downloadTelegramFile(token, voice.file_id);
   } catch (error) {
-    console.error("[telegram] ovoz yuklab olinmadi", error instanceof Error ? error.message : error);
+    console.error(
+      "[telegram] ovoz yuklab olinmadi",
+      error instanceof Error ? error.message : error,
+    );
     await sendMessage(token, chatId, "🎙 Ovoz yuklab olinmadi — qayta yuborib ko‘ring.");
     return;
   }
@@ -572,7 +602,9 @@ export async function handleTelegramCallback(input: {
   data: string;
 }) {
   const { token, callbackId, chatId, messageId, telegramUserId, username, data } = input;
-  await telegramCall(token, "answerCallbackQuery", { callback_query_id: callbackId }).catch(() => {});
+  await telegramCall(token, "answerCallbackQuery", { callback_query_id: callbackId }).catch(
+    () => {},
+  );
 
   const auth = await import("./telegram-auth.server");
   if (await auth.handleAuthCallback({ token, chatId, telegramUserId, username, data })) return;
