@@ -91,7 +91,11 @@ async function sendToAuth(
     .map((entry) => entry.split(";")[0] ?? "")
     .find((pair) => pair.startsWith(`${UPSTREAM_COOKIE}=`));
 
-  return { status: response.status, body, cookie: match ? match.slice(UPSTREAM_COOKIE.length + 1) : null };
+  return {
+    status: response.status,
+    body,
+    cookie: match ? match.slice(UPSTREAM_COOKIE.length + 1) : null,
+  };
 }
 
 function persist(cookie: string) {
@@ -120,8 +124,10 @@ function upstreamMessage(body: unknown, fallback: string): string {
   // Better Auth xabarlari inglizcha — eng keng tarqalganlari tarjima qilinadi.
   if (/invalid origin/i.test(message))
     return "Bu domen hali tizimga kiritilmagan — keta.comp.dev@gmail.com manziliga yozing.";
-  if (/already exists|already registered/i.test(message)) return "Bu email allaqachon ro'yxatdan o'tgan.";
-  if (/invalid email or password|invalid credentials/i.test(message)) return "Email yoki parol xato.";
+  if (/already exists|already registered/i.test(message))
+    return "Bu email allaqachon ro'yxatdan o'tgan.";
+  if (/invalid email or password|invalid credentials/i.test(message))
+    return "Email yoki parol xato.";
   if (/password/i.test(message) && /short|length/i.test(message))
     return "Parol juda qisqa — kamida 8 belgi kiriting.";
   if (/user not found/i.test(message)) return "Bunday foydalanuvchi topilmadi.";
@@ -135,9 +141,11 @@ export async function signUpWithPassword(input: { email: string; password: strin
 }
 
 /** Ro'yxatdan o'tish + sessiya cookie qiymati (saqlamasdan). */
-export async function createSessionBySignUp(
-  input: { email: string; password: string; name: string },
-): Promise<{ userId: string; cookie: string }> {
+export async function createSessionBySignUp(input: {
+  email: string;
+  password: string;
+  name: string;
+}): Promise<{ userId: string; cookie: string }> {
   const response = await authFetch("/sign-up/email", {
     method: "POST",
     body: { email: input.email, password: input.password, name: input.name },
@@ -241,6 +249,7 @@ export async function signOut() {
     }
   }
   deleteCookie(COOKIE, { path: "/" });
+  dropSessionCache();
 }
 
 /** Parolni token bilan yangilash.
@@ -258,6 +267,7 @@ export async function resetPassword(token: string, newPassword: string) {
   if (response.status >= 400) {
     throw new Error(upstreamMessage(response.body, "Parol yangilanmadi."));
   }
+  dropSessionCache();
 }
 
 /** Administrator parolni o'zi belgilaydi.
@@ -274,7 +284,9 @@ export async function adminSetPassword(userId: string, newPassword: string) {
     cookie,
   });
   if (response.status === 404)
-    throw new Error("Neon Auth admin plagini yoqish kerak — parol almashtirish endpointi topilmadi.");
+    throw new Error(
+      "Neon Auth admin plagini yoqish kerak — parol almashtirish endpointi topilmadi.",
+    );
   if (response.status === 403)
     throw new Error(
       "Sizning hisobingizda admin roli yo'q: node scripts/super-admin.mjs --grant=<email> --apply ni qayta ishga tushiring.",
@@ -295,6 +307,47 @@ export async function changePassword(currentPassword: string, newPassword: strin
   if (response.status >= 400) {
     throw new Error(upstreamMessage(response.body, "Parol yangilanmadi."));
   }
+  // revokeOtherSessions bilan eski token'lar yopiladi — ular keshda qolmasin.
+  dropSessionCache();
+}
+
+/**
+ * Sessiya tekshiruvi qisqa vaqtga keshlanadi.
+ *
+ * Har bir autlangan so'rov (sahifa va server-fn) sessiyani bazada tekshiradi —
+ * so'rovning o'zi 0,1 ms, lekin Worker bilan Neon orasidagi bir round-trip
+ * ~600 ms. Bitta ochilishda bir nechta shunday so'rov bo'lgani uchun natija
+ * isolate ichida saqlanadi: xuddi shu token 20 sekund ichida qayta so'ralmaydi.
+ *
+ * Kemshiligi — sessiya o'chirilgandan keyin ham shu 20 sekund ichida kirish
+ * mumkin, shuning uchun chiqish va parol almashtirish keshni tozalaydi.
+ */
+const SESSION_CACHE_TTL_MS = 20_000;
+const SESSION_CACHE_MAX = 200;
+const sessionCache = new Map<string, { at: number; session: AuthSession }>();
+
+/** Faqat muvaffaqiyatli sessiya saqlanadi — kirishdan keyingi birinchi so'rov bazani ko'radi. */
+function cachedSession(token: string): AuthSession | null {
+  const hit = sessionCache.get(token);
+  if (!hit) return null;
+  if (Date.now() - hit.at > SESSION_CACHE_TTL_MS) {
+    sessionCache.delete(token);
+    return null;
+  }
+  return hit.session;
+}
+
+function rememberSession(token: string, session: AuthSession): void {
+  if (sessionCache.size >= SESSION_CACHE_MAX) {
+    const oldest = sessionCache.keys().next().value;
+    if (oldest !== undefined) sessionCache.delete(oldest);
+  }
+  sessionCache.set(token, { at: Date.now(), session });
+}
+
+/** Sessiya buzilganda (chiqish, parol almashtirish) kesh ham tozalanadi. */
+export function dropSessionCache(): void {
+  sessionCache.clear();
 }
 
 /** Cookie'dagi sessiya tokenini Neon'dagi Better Auth jadvaliga solishtiradi. */
@@ -304,7 +357,12 @@ export async function currentSession(): Promise<AuthSession | null> {
   const token = cookie.split(".")[0];
   if (!token) return null;
 
-  const rows = await ownerSql()<{ user_id: string; email: string; name: string | null; banned: boolean | null }[]>`
+  const cached = cachedSession(token);
+  if (cached) return cached;
+
+  const rows = await ownerSql()<
+    { user_id: string; email: string; name: string | null; banned: boolean | null }[]
+  >`
     select s."userId" as user_id, u.email, u.name, u.banned
     from neon_auth.session s
     join neon_auth."user" u on u.id = s."userId"
@@ -313,7 +371,9 @@ export async function currentSession(): Promise<AuthSession | null> {
   `;
   const row = rows[0];
   if (!row || row.banned) return null;
-  return { userId: row.user_id, email: row.email, name: row.name };
+  const session: AuthSession = { userId: row.user_id, email: row.email, name: row.name };
+  rememberSession(token, session);
+  return session;
 }
 
 export async function requireSession(): Promise<AuthSession> {
