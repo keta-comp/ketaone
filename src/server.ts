@@ -73,7 +73,10 @@ const SECURITY_HEADERS: Record<string, string> = {
   "referrer-policy": "strict-origin-when-cross-origin",
   "x-frame-options": "SAMEORIGIN",
   "content-security-policy": "frame-ancestors 'self'; base-uri 'self'; form-action 'self'",
-  "permissions-policy": "geolocation=(self), camera=(), microphone=()",
+  // `microphone=(self)` shart: ovozli CRM mikrofonni shu hujjatdan so'raydi.
+  // `microphone=()` bo'lsa brauzer umuman ruxsat so'ramaydi — getUserMedia
+  // darhol rad etiladi, foydalanuvchi esa hech narsa ko'rmaydi.
+  "permissions-policy": "geolocation=(self), camera=(), microphone=(self)",
 };
 
 function withSecurityHeaders(response: Response, request: Request): Response {

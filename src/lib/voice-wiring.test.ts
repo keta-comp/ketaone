@@ -25,6 +25,7 @@ const pwa = read("./pwa.ts");
 const sw = read("../../public/sw.js");
 const shell = read("../components/app/DashboardShell.tsx");
 const assistantPage = read("../routes/_authenticated/dashboard.assistant.tsx");
+const serverEntry = read("../server.ts");
 
 describe("ovozli so'rov server funksiylari", () => {
   test("mikrofon funksiyasi auth + biznes chegarasi + hajm limiti bilan keladi", () => {
@@ -200,6 +201,18 @@ describe("mikrofon interfeysi", () => {
   test("hech bir ovoz yo'li bo'lmasa tugma ko'rinmaydi", () => {
     expect(askUi).toMatch(/if \(!serverStt && !freeStt\) return null/);
     expect(askUi).toMatch(/serverStt: sttConfigured && micSupported\(\)/);
+  });
+
+  /**
+   * `Permissions-Policy: microphone=()` hujjat darajasida mikrofonni o'chiradi:
+   * brauzer ruxsat so'ramaydi, `getUserMedia` darhol NotAllowedError beradi.
+   * Ovozli CRM shu belgiga bog'liq — kamera yopiq qolsin, mikrofon ochiq bo'lsin.
+   */
+  test("server javoblari mikrofonga ruxsat beradi, kamerani bermaydi", () => {
+    const policy = /"permissions-policy":\s*"([^"]+)"/.exec(serverEntry)?.[1] ?? "";
+    expect(policy).toContain("microphone=(self)");
+    expect(policy).not.toMatch(/microphone=\(\)/);
+    expect(policy).toContain("camera=()");
   });
 
   test("STT kaliti bo'lmasa tekin brauzer yo'liga o'tiladi", () => {
