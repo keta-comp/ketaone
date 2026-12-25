@@ -17,7 +17,9 @@ const SRC_DIR = fileURLToPath(new URL("../", import.meta.url));
 
 /** `appointments` jadvaliga qator qo'shadigan fayllar (kartochka yuborishi shart). */
 const BOOKING_WRITERS = [
-  "appointments.functions.ts",
+  // CRM formasi va AI tasdiq kartochkasi `appointments.server.ts` yadrosini
+  // chaqiradi — insert shu faylda, `appointments.functions.ts`da emas.
+  "appointments.server.ts",
   "crm-backed.ts",
   "public-booking.functions.ts",
   "telegram-appointments.server.ts",
@@ -32,7 +34,8 @@ function tsFiles(dir) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const full = `${dir}${entry.name}`;
     if (entry.isDirectory()) out.push(...tsFiles(`${full}/`));
-    else if (/\.(ts|tsx)$/.test(entry.name) && !/\.test\.(ts|tsx)$/.test(entry.name)) out.push(full);
+    else if (/\.(ts|tsx)$/.test(entry.name) && !/\.test\.(ts|tsx)$/.test(entry.name))
+      out.push(full);
   }
   return out;
 }
@@ -45,8 +48,10 @@ describe("qabul Telegram kartochkasi", () => {
   test("qabul yozuvchilarining hammasi kartochka yuboradi", () => {
     for (const file of BOOKING_WRITERS) {
       const source = sourceOf(file);
-      expect(source.includes('from("appointments")') || source.includes('table === "appointments"'),
-        `${file} qabul yaratmaydi`).toBe(true);
+      expect(
+        source.includes('from("appointments")') || source.includes('table === "appointments"'),
+        `${file} qabul yaratmaydi`,
+      ).toBe(true);
       expect(notifies(source), `${file} Telegram kartochkasini yubormaydi`).toBe(true);
     }
   });
@@ -54,7 +59,9 @@ describe("qabul Telegram kartochkasi", () => {
   test("qabul yaratadigan boshqa fayl paytasa — kartochka qo'shish kerak", () => {
     const offenders = tsFiles(SRC_DIR)
       .filter((path) => !BOOKING_WRITERS.some((file) => path.endsWith(file)))
-      .filter((path) => /from\("appointments"\)[\s\S]{0,200}?\.insert\(/.test(readFileSync(path, "utf8")))
+      .filter((path) =>
+        /from\("appointments"\)[\s\S]{0,200}?\.insert\(/.test(readFileSync(path, "utf8")),
+      )
       .filter((path) => !notifies(readFileSync(path, "utf8")));
     expect(offenders).toEqual([]);
   });

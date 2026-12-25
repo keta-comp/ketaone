@@ -1,8 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+type TelegramVoice = {
+  file_id: string;
+  duration?: number;
+  mime_type?: string;
+  file_size?: number;
+};
+
 type TelegramMessage = {
   message_id: number;
   text?: string;
+  voice?: TelegramVoice;
   chat: { id: number; type: string };
   from?: { id: number; username?: string; first_name?: string; last_name?: string };
 };
@@ -21,8 +29,9 @@ type TelegramUpdate = {
 
 /**
  * KetaOne report bot webhook. Answers Telegram in milliseconds and does the
- * report work in the background. No AI sales chat here — Telegram is only a
- * reporting/notification channel.
+ * report work in the background. Mijoz suhbati bu yerda yuritilmaydi — bot
+ * faqat xodim/egaga xizmat qiladi: hisobot, qabullar va (matn yoki ovoz bilan)
+ * biznes savollariga CRM ma'lumotlaridan javob.
  */
 export const Route = createFileRoute("/api/public/telegram/webhook")({
   server: {
@@ -84,6 +93,18 @@ export const Route = createFileRoute("/api/public/telegram/webhook")({
                 username: message.from.username ?? null,
                 text: message.text,
                 messageId: message.message_id,
+              });
+              return;
+            }
+            // Ovozli savol: yuklab olinadi → matnga aylanadi → xuddi yozgandek ishlanadi.
+            if (message?.from && message.voice?.file_id) {
+              await bot.handleTelegramVoice({
+                token,
+                chatId: message.chat.id,
+                telegramUserId: String(message.from.id),
+                username: message.from.username ?? null,
+                messageId: message.message_id,
+                voice: message.voice,
               });
             }
           } catch (error) {

@@ -4,8 +4,11 @@ import { useServerFn } from "@tanstack/react-start";
 import { Loader2, Send, Sparkles } from "lucide-react";
 
 import { PageHeader } from "@/components/app/primitives";
+import { AssistantBookingCard } from "@/components/app/AssistantBookingCard";
+import { VoiceMicButton, type VoiceTurn } from "@/components/app/VoiceAsk";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import type { BookingProposal } from "@/lib/assistant-booking";
 import { askBusinessAssistant } from "@/lib/workspace.functions";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/friendly-error";
@@ -16,7 +19,9 @@ export const Route = createFileRoute("/_authenticated/dashboard/assistant")({
       { title: t("AI yordamchi — KetaOne") },
       {
         name: "description",
-        content: t("Biznesingiz haqida savol bering — javob faqat bazadagi real raqamlar asosida beriladi."),
+        content: t(
+          "Biznesingiz haqida savol bering — javob faqat bazadagi real raqamlar asosida beriladi.",
+        ),
       },
       { property: "og:title", content: t("AI yordamchi — KetaOne") },
       { property: "og:description", content: t("Savol bering, AI hisobotni o‘zi tahlil qiladi.") },
@@ -25,14 +30,16 @@ export const Route = createFileRoute("/_authenticated/dashboard/assistant")({
   component: AssistantPage,
 });
 
-const SUGGESTIONS = [
-  "Bu oyda tushum qancha bo‘ldi?",
-  "Eng ko‘p sotilgan mahsulot qaysi?",
-  "Qaysi mijozlar qarzdor?",
-  "Konversiya foizini yaxshilash uchun nima qilaylik?",
+// Funktsiya ichida: modul darajasida chaqirilsa til bir marta — import paytida —
+// o'qiladi va almashtirgich ishlemay qoladi.
+const suggestions = () => [
+  t("Bugun qancha daromad qildik?"),
+  t("Qaysi mijozlar qarzdor?"),
+  t("Qoldiq qancha, nima tugadi?"),
+  t("Bugun qabulga kimlar yozilgan?"),
 ];
 
-type Msg = { role: "user" | "assistant"; content: string };
+type Msg = { role: "user" | "assistant"; content: string; proposal?: BookingProposal | null };
 
 function AssistantPage() {
   const ask = useServerFn(askBusinessAssistant);
@@ -48,7 +55,10 @@ function AssistantPage() {
     setBusy(true);
     try {
       const result = await ask({ data: { question: text } });
-      setMessages((prev) => [...prev, { role: "assistant", content: result.answer }]);
+      setMessages((prev) => [
+        ...prev,
+        { role: "assistant", content: result.answer, proposal: result.proposal ?? null },
+      ]);
     } catch (error) {
       setMessages((prev) => [
         ...prev,
@@ -57,6 +67,19 @@ function AssistantPage() {
     } finally {
       setBusy(false);
     }
+  };
+
+  const appendTurn = (turn: VoiceTurn) => {
+    setMessages((prev) => [
+      ...prev,
+      { role: "user", content: turn.question },
+      { role: "assistant", content: turn.answer, proposal: turn.proposal ?? null },
+    ]);
+  };
+
+  /** Kartochka yozilganda yoki bekur qilinganda — taklifni saqlab qo'ymaymiz. */
+  const dropProposal = (index: number) => {
+    setMessages((prev) => prev.map((m, i) => (i === index ? { ...m, proposal: null } : m)));
   };
 
   return (
@@ -77,7 +100,7 @@ function AssistantPage() {
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
-                {SUGGESTIONS.map((s) => (
+                {suggestions().map((s) => (
                   <Button key={s} variant="outline" size="sm" onClick={() => void send(s)}>
                     {s}
                   </Button>
@@ -86,13 +109,23 @@ function AssistantPage() {
             </div>
           ) : (
             messages.map((message, index) => (
-              <div
-                key={index}
-                className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-4 py-3 text-sm ${
-                  message.role === "user" ? "clay-raised ml-auto" : "clay-inset"
-                }`}
-              >
-                {message.content}
+              <div key={index} className="space-y-2">
+                <div
+                  className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-4 py-3 text-sm ${
+                    message.role === "user" ? "clay-raised ml-auto" : "clay-inset"
+                  }`}
+                >
+                  {message.content}
+                </div>
+                {/* Yozuv taklifi faqat matn bilan birga, alohida blokda chiqadi. */}
+                {message.proposal ? (
+                  <div className="max-w-[92%]">
+                    <AssistantBookingCard
+                      proposal={message.proposal}
+                      onDone={() => dropProposal(index)}
+                    />
+                  </div>
+                ) : null}
               </div>
             ))
           )}
@@ -119,6 +152,8 @@ function AssistantPage() {
           <Button type="submit" size="icon" disabled={busy} aria-label={t("Yuborish")}>
             <Send className="size-4" />
           </Button>
+          {/* Bir bosishda yozib yuborish: STT sozlanmagan bo'lsa tugma chiqmaydi. */}
+          <VoiceMicButton onTurn={appendTurn} disabled={busy} />
         </form>
       </div>
     </>

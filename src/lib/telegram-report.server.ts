@@ -8,7 +8,7 @@
  */
 import { randomBytes } from "node:crypto";
 
-import { scrubTelegramToken, telegramCall, webhookBaseUrl } from "./telegram.server";
+import { escapeHtml, scrubTelegramToken, telegramCall, webhookBaseUrl } from "./telegram.server";
 import {
   buildReportExcel,
   formatReportMessage,
@@ -134,6 +134,30 @@ export async function sendPhoto(
     throw new Error(`sendPhoto failed: ${response.status} ${scrubTelegramToken(await response.text(), token)}`);
 }
 
+/**
+ * Javobni ovoz bilan ham yuboradi (TTS kaliti sozlangan bo'lsa). Telegram
+ * `sendVoice` faqat OGG/MP3/M4A qabul qiladi — adapter audio/mpeg qaytaradi.
+ */
+export async function sendVoice(
+  token: string,
+  chatId: string | number,
+  base64: string,
+  filename: string,
+) {
+  const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+  const form = new FormData();
+  form.append("chat_id", String(chatId));
+  form.append("voice", new Blob([bytes], { type: "audio/mpeg" }), filename);
+  const response = await fetch(`https://api.telegram.org/bot${token}/sendVoice`, {
+    method: "POST",
+    body: form,
+  });
+  if (!response.ok)
+    throw new Error(
+      `sendVoice failed: ${response.status} ${scrubTelegramToken(await response.text(), token)}`,
+    );
+}
+
 export async function findLink(telegramUserId: string): Promise<TelegramLinkRow | null> {
   const { supabaseAdmin } = await import("@/lib/platform.server");
   const { data } = await supabaseAdmin
@@ -213,6 +237,8 @@ const HELP_TEXT = [
   "/settings — bildirishta sozlamalari",
   "/cancel — joriy amalni bekor qilish",
   "/help — yordam",
+  "",
+  "🎙 Ovoz yuboring yoki oddiy yozing: «kimlarning qarzi bor», «qoldiq qancha».",
 ].join("\n");
 
 export async function sendReport(
@@ -333,12 +359,15 @@ export async function handleTelegramText(input: {
   username: string | null;
   text: string;
   messageId: number | string;
-}) {
-  const { token, chatId, telegramUserId, username, text, messageId } = input;
+  /** Ovozdan kelgan savol: javob MP3 bilan ham qaytariladi (kalit bo'lsa). */
+  spoken?: boolean | undefined;
+}): Promise<"handled" | "unmatched"> {
+  const { token, chatId, telegramUserId, username, text, messageId, spoken } = input;
   const normalized = text.trim().replace(/@\w+$/, "");
 
   const auth = await import("./telegram-auth.server");
-  if (await auth.handleAuthText({ token, chatId, telegramUserId, username, text, messageId })) return;
+  if (await auth.handleAuthText({ token, chatId, telegramUserId, username, text, messageId }))
+    return "handled";
 
   const link = await findLink(telegramUserId);
   if (!link) {
@@ -346,11 +375,12 @@ export async function handleTelegramText(input: {
       ? "👋 <b>KetaOne</b>ga xush kelibsiz.\n\nSaytga kirmasdan ishlang: hisobotlar, bugungi qabullar va yangi qabul — hammasi shu botda."
       : "Avval KetaOne akkauntingiz bilan kiring.";
     await auth.sendAuthIntro({ token, chatId, telegramUserId, username, intro });
-    return;
+    return "handled";
   }
 
   const bookings = await import("./telegram-appointments.server");
-  if (await bookings.handleBookingText({ token, chatId, telegramUserId, text, link })) return;
+  if (await bookings.handleBookingText({ token, chatId, telegramUserId, text, link }))
+    return "handled";
 
   if (String(link.telegram_chat_id) !== String(chatId)) {
     const { supabaseAdmin } = await import("@/lib/platform.server");
@@ -363,15 +393,15 @@ export async function handleTelegramText(input: {
 
   if (/^\/start\b/.test(normalized)) {
     await sendMenu(token, chatId, "✅ Akkauntingiz ulangan. Kerakli bo‘limni tanlang:");
-    return;
+    return "handled";
   }
   if (/^\/help\b/.test(normalized)) {
     await sendMenu(token, chatId, HELP_TEXT);
-    return;
+    return "handled";
   }
   if (SETTINGS_TRIGGER.test(normalized)) {
     await sendSettings(token, link);
-    return;
+    return "handled";
   }
   if (EXCEL_TRIGGER.test(normalized)) {
     await sendMessage(token, chatId, "📥 Qaysi davr uchun Excel kerak?", {
@@ -383,24 +413,152 @@ export async function handleTelegramText(input: {
         ],
       ],
     });
-    return;
+    return "handled";
   }
   if (APPOINTMENTS_TRIGGER.test(normalized)) {
     await bookings.sendTodayAppointments(token, link);
-    return;
+    return "handled";
   }
   if (NEW_BOOKING_TRIGGER.test(normalized)) {
     await bookings.startQuickBooking(token, link);
-    return;
+    return "handled";
   }
 
   const trigger = REPORT_TRIGGERS.find((item) => item.match.test(normalized));
   if (trigger) {
     await sendReport(token, link, trigger.kind);
+    return "handled";
+  }
+
+  // Buyruq ro'yxatiga tushmagan har qanday yozuv — savol. Bot javobni CRM
+  // ma'lumotlaridan oladi; AI yoqilmagan tenant avvalgidek menyu ko'radi.
+  if (await answerWithAssistant(token, link, normalized, Boolean(spoken))) return "handled";
+
+  await sendMenu(token, chatId, "Quyidagi bo‘limlardan birini tanlang 👇");
+  return "unmatched";
+}
+
+/**
+ * Savol-javob: veb-dagi yordamchining bir aylanishi. Rol tekshiruvi `runAssistantTurn`
+ * ichida — kassir bilan ustozga pul qrollari umuman berilmaydi.
+ */
+async function answerWithAssistant(
+  token: string,
+  link: TelegramLinkRow,
+  question: string,
+  spoken: boolean,
+): Promise<boolean> {
+  if (question.trim().length < 3) return false;
+  try {
+    const [{ userClient }, { requireBusinessId }, { runAssistantTurn }] = await Promise.all([
+      import("./pg-rest.server"),
+      import("./tenant.server"),
+      import("./assistant-agent.server"),
+    ]);
+    const supabase = userClient(link.user_id);
+    const businessId = await requireBusinessId(supabase);
+    const turn = await runAssistantTurn({
+      supabase,
+      userId: link.user_id,
+      businessId,
+      question,
+      source: "telegram",
+    });
+    await sendMessage(token, link.telegram_chat_id, escapeHtml(turn.answer));
+    if (spoken) await speakAnswer(token, link, turn.answer);
+    return true;
+  } catch (error) {
+    console.error("[telegram] yordamchi javob bermadi", error instanceof Error ? error.message : error);
+    return false;
+  }
+}
+
+/** Ovozli savolga javobni MP3 bilan ham qaytaramiz (kalit sozlangan bo'lsa). */
+async function speakAnswer(token: string, link: TelegramLinkRow, answer: string) {
+  try {
+    const { synthesizeAnswerAudio } = await import("./voice-tts.server");
+    const audio = await synthesizeAnswerAudio(answer, "uz");
+    if (!audio) return;
+    await sendVoice(token, link.telegram_chat_id, audio.base64, "javob.mp3");
+  } catch (error) {
+    console.error("[telegram] ovoz yuborilmadi", error instanceof Error ? error.message : error);
+  }
+}
+
+export const VOICE_MAX_SECONDS = 60;
+
+/**
+ * Ovozli xabar: yuklab olinadi → matnga aylantiriladi → xuddi yozib
+ * yuborilgan savoldek ishlanadi. Transkripsiya hech qayerda saqlanmaydi.
+ */
+export async function handleTelegramVoice(input: {
+  token: string;
+  chatId: number | string;
+  telegramUserId: string;
+  username: string | null;
+  messageId: number;
+  voice: { file_id: string; duration?: number; file_size?: number; mime_type?: string };
+}) {
+  const { token, chatId, telegramUserId, username, messageId, voice } = input;
+  const seconds = Math.max(0, Math.round(Number(voice.duration ?? 0)));
+  if (seconds > VOICE_MAX_SECONDS) {
+    await sendMessage(
+      token,
+      chatId,
+      `Yozuv juda uzun (${seconds} sekund). ${VOICE_MAX_SECONDS} sekundgacha qisqa savol yuboring.`,
+    );
     return;
   }
 
-  await sendMenu(token, chatId, "Quyidagi bo‘limlardan birini tanlang 👇");
+  const link = await findLink(telegramUserId);
+  if (!link) {
+    const auth = await import("./telegram-auth.server");
+    await auth.sendAuthIntro({
+      token,
+      chatId,
+      telegramUserId,
+      username,
+      intro: "Ovozli savol berishdan oldin KetaOne akkauntingiz bilan kiring.",
+    });
+    return;
+  }
+
+  const { downloadTelegramFile } = await import("./telegram.server");
+  let bytes: Uint8Array;
+  try {
+    bytes = await downloadTelegramFile(token, voice.file_id);
+  } catch (error) {
+    console.error("[telegram] ovoz yuklab olinmadi", error instanceof Error ? error.message : error);
+    await sendMessage(token, chatId, "🎙 Ovoz yuklab olinmadi — qayta yuborib ko‘ring.");
+    return;
+  }
+
+  const { transcribeAudioBytes } = await import("./voice-stt.server");
+  const transcript = await transcribeAudioBytes(bytes);
+  if (!transcript.ok) {
+    await sendMessage(token, chatId, `⚠️ ${escapeHtml(transcript.error)}`);
+    return;
+  }
+
+  // Qaysi so'z qabul qilinganini ko'rsatamiz: noto'g'ri tushunilsa foydalanuvchi
+  // o'zi tuzatadi — aks holda xato javob yordamchinikidek ko'rinadi.
+  await sendMessage(token, chatId, `🎙 <i>${escapeHtml(transcript.text)}</i>`);
+  const handled = await handleTelegramText({
+    token,
+    chatId,
+    telegramUserId,
+    username,
+    text: transcript.text,
+    messageId,
+    spoken: true,
+  });
+  if (handled === "unmatched") {
+    await sendMessage(
+      token,
+      chatId,
+      "🤔 Bu savolga javob topa olmadim. Raqamlar, qarz yoki qabullar haqida so‘rang.",
+    );
+  }
 }
 
 /** Inline tugmalar: kirish, qabul amallari, sozlamalar va Excel davri. */

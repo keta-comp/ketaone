@@ -1,0 +1,50 @@
+{
+  "name": "KetaOne — biznes CRM",
+  "short_name": "KetaOne",
+  "description": "Savdo, qoldiq, qarz va qabullar — bitta ilovada. Ovoz bilan so'rang.",
+  "id": "/",
+  "start_url": "/dashboard",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait-primary",
+  "background_color": "#F7F7F7",
+  "theme_color": "#F7F7F7",
+  "lang": "uz",
+  "dir": "ltr",
+  "categories": ["business", "productivity", "finance"],
+  "icons": [
+    {
+      "src": "/favicon.png",
+      "sizes": "256x256",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/app-icon.png",
+      "sizes": "1024x1024",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/app-icon.png",
+      "sizes": "1024x1024",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "AI yordamchi",
+      "short_name": "AI",
+      "url": "/dashboard/assistant",
+      "icons": [{ "src": "/favicon.png", "sizes": "256x256" }]
+    },
+    {
+      "name": "Qabullar",
+      "short_name": "Qabul",
+      "url": "/dashboard/appointments",
+      "icons": [{ "src": "/favicon.png", "sizes": "256x256" }]
+    }
+  ]
+}

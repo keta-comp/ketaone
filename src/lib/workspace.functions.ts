@@ -1,10 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
-import { generateText } from "ai";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/lib/auth-middleware";
-import { gatewayErrorMessage, resolveAiRuntime } from "./ai-gateway.server";
-import { logAiUsage } from "./audit.server";
 import { crmLabel } from "./crm-core";
 import { requirePermission } from "./guards.server";
 import { hiddenRoutesForTenant } from "./section-guards.server";
@@ -34,9 +31,7 @@ export const globalSearch = createServerFn({ method: "GET" })
 
 export const getReport = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) =>
-    z.object({ from: z.string(), to: z.string() }).parse(input),
-  )
+  .inputValidator((input: unknown) => z.object({ from: z.string(), to: z.string() }).parse(input))
   .handler(async ({ data, context }) => {
     // The analytics panel is the Max-plan feature the Control Center can switch off,
     // so it is gated here rather than merely hidden in the browser.
@@ -88,15 +83,15 @@ export const exportReportExcel = createServerFn({ method: "POST" })
       {
         name: "Xulosa",
         rows: [
-          { "Ko‘rsatkich": "Tushum", "Qiymat": report.kpis.revenue },
-          { "Ko‘rsatkich": "Xarajat", "Qiymat": report.kpis.expenses },
-          { "Ko‘rsatkich": "Sof foyda", "Qiymat": report.kpis.profit },
-          { "Ko‘rsatkich": "Buyurtmalar", "Qiymat": report.kpis.orders },
-          { "Ko‘rsatkich": "Yakunlangan buyurtmalar", "Qiymat": report.kpis.completedOrders },
-          { "Ko‘rsatkich": "Konversiya (%)", "Qiymat": report.kpis.conversionRate },
-          { "Ko‘rsatkich": "O‘rtacha buyurtma", "Qiymat": report.kpis.averageOrderValue },
-          { "Ko‘rsatkich": "Yangi mijozlar", "Qiymat": report.kpis.newCustomers },
-          { "Ko‘rsatkich": "Kutilayotgan to‘lovlar", "Qiymat": report.kpis.pendingPayments },
+          { "Ko‘rsatkich": "Tushum", Qiymat: report.kpis.revenue },
+          { "Ko‘rsatkich": "Xarajat", Qiymat: report.kpis.expenses },
+          { "Ko‘rsatkich": "Sof foyda", Qiymat: report.kpis.profit },
+          { "Ko‘rsatkich": "Buyurtmalar", Qiymat: report.kpis.orders },
+          { "Ko‘rsatkich": "Yakunlangan buyurtmalar", Qiymat: report.kpis.completedOrders },
+          { "Ko‘rsatkich": "Konversiya (%)", Qiymat: report.kpis.conversionRate },
+          { "Ko‘rsatkich": "O‘rtacha buyurtma", Qiymat: report.kpis.averageOrderValue },
+          { "Ko‘rsatkich": "Yangi mijozlar", Qiymat: report.kpis.newCustomers },
+          { "Ko‘rsatkich": "Kutilayotgan to‘lovlar", Qiymat: report.kpis.pendingPayments },
         ],
       },
       {
@@ -146,90 +141,29 @@ export const exportReportExcel = createServerFn({ method: "POST" })
       },
     ]);
 
-    return { base64, filename: `ketaone-hisobot-${data.from.slice(0, 10)}_${data.to.slice(0, 10)}.xlsx` };
+    return {
+      base64,
+      filename: `ketaone-hisobot-${data.from.slice(0, 10)}_${data.to.slice(0, 10)}.xlsx`,
+    };
   });
 
 export const askBusinessAssistant = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => z.object({ question: z.string().min(2).max(500) }).parse(input))
+  .inputValidator((input: unknown) =>
+    z.object({ question: z.string().min(2).max(500) }).parse(input),
+  )
   .handler(async ({ data, context }) => {
-    const { assertFeature } = await import("./billing.server");
-    await assertFeature(context.supabase, "ai_assistant");
-    const runtime = resolveAiRuntime();
-    if ("error" in runtime) throw new Error(runtime.error);
-
-    const { buildKpis, buildReport, buildTodoActions, dayStart } = await import("./workspace.server");
-    const from = dayStart(-29).toISOString();
-    const to = new Date().toISOString();
-    const hidden = await hiddenRoutesForTenant(context.supabase);
-
-    const [kpis, report, todos, openTasks] = await Promise.all([
-      buildKpis(context.supabase),
-      buildReport(context.supabase, from, to),
-      buildTodoActions(context.supabase, hidden),
-      context.supabase
-        .from("tasks")
-        .select("title, due_date, priority, status")
-        .neq("status", "completed")
-        .order("due_date", { ascending: true, nullsFirst: false })
-        .limit(15),
-    ]);
-
-    const snapshot = {
-      valyuta: kpis.currency,
-      bugun: {
-        tushum: kpis.revenueToday,
-        yangi_mijozlar: kpis.newCustomers,
-        yangi_buyurtmalar: kpis.newOrders,
-      },
-      oylik_tushum: kpis.revenueMonth,
-      kutilayotgan_tolovlar: {
-        soni: kpis.pendingPaymentsCount,
-        summa: kpis.pendingPaymentsAmount,
-      },
-      oxirgi_30_kun: report.kpis,
-      kunlik_dinamika: report.days.slice(-14),
-      manbalar: report.bySource,
-      masullar: report.byMember,
-      top_mahsulotlar: report.topProducts,
-      bugungi_vazifalar: todos.map((t) => `${t.count} ${t.label}`),
-      ochiq_vazifalar: openTasks.data ?? [],
-    };
-
-    const prompt = [
-      "Siz KetaOne ichidagi biznes tahlilchisisiz. Faqat berilgan REAL ma'lumotlar asosida javob bering.",
-      "Qoidalar:",
-      "- Hech qachon taxminiy yoki uydirma raqam bermang.",
-      "- Agar ma'lumot yetarli bo'lmasa, aynan shu gapni yozing: \"Bu ma'lumotni aniqlash uchun yetarli ma'lumot mavjud emas.\"",
-      "- O'zbek tilida, qisqa va aniq javob bering. Raqamlarni valyuta bilan ko'rsating.",
-      "- Kerak bo'lsa 3-5 punktli ro'yxat ishlating.",
-      "",
-      "REAL MA'LUMOTLAR (JSON):",
-      JSON.stringify(snapshot),
-      "",
-      `SAVOL: ${data.question}`,
-    ].join("\n");
-
-    try {
-      const result = await generateText({
-        model: runtime.model(runtime.defaultModel),
-        prompt,
-        maxOutputTokens: 700,
-      });
-      const businessId = await requireBusinessId(context.supabase).catch(() => null);
-      void logAiUsage({
-        businessId,
-        userId: context.userId,
-        feature: "assistant",
-        model: runtime.defaultModel,
-        inputTokens: result.usage?.inputTokens ?? null,
-        outputTokens: result.usage?.outputTokens ?? null,
-      });
-      const answer = result.text.trim();
-      return {
-        answer: answer || "Bu ma'lumotni aniqlash uchun yetarli ma'lumot mavjud emas.",
-      };
-    } catch (error) {
-      throw new Error(gatewayErrorMessage(error));
-    }
+    const businessId = await requireBusinessId(context.supabase);
+    // Savol aylanishi — ovozli va Telegram kanallari bilan ortiq (assistant-agent).
+    const { runAssistantTurn } = await import("./assistant-agent.server");
+    const turn = await runAssistantTurn({
+      supabase: context.supabase,
+      userId: context.userId,
+      businessId,
+      question: data.question,
+      source: "web",
+      // Vebda javobni odam o'zi ko'radi — yozuv taklifini kartochkada beramiz.
+      allowWrite: "web",
+    });
+    return { answer: turn.answer, proposal: turn.proposal };
   });

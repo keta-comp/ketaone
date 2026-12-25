@@ -167,3 +167,60 @@ export async function removeInlineButtons(token: string, chatId: string | number
 export function escapeHtml(value: string): string {
   return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
+
+/* --------------------------------- fayllar --------------------------------- */
+
+/** Ovoz yozuvi uchun yetarli chegara: 60 sekundlik opus ~480 KB. */
+export const TELEGRAM_FILE_MAX_BYTES = 2 * 1024 * 1024;
+
+export type TelegramFileInfo = {
+  file_id?: string;
+  file_unique_id?: string;
+  file_size?: number;
+  file_path?: string;
+};
+
+/**
+ * Yuklab olish URL'i. `file_path` Telegram javobidan keladi, lekin unga ham
+ * ishonmaymiz: `..` va boshlang'ich slash qatnashsa — manzil rad etiladi.
+ */
+export function telegramFileUrl(token: string, filePath: string): string {
+  const clean = filePath.replace(/^\/+/, "");
+  if (!clean || clean.split("/").includes("..")) {
+    throw new TelegramError("Telegram file path is not usable", 400);
+  }
+  return `${TELEGRAM_API}/file/bot${token}/${clean}`;
+}
+
+/**
+ * Botga yuborilgan faylni (ovoz, hujjat) yuklab oladi. `getFile` vaqtincha
+ * manzil beradi — shu sababli natija darhol xotiraga olinadi, saqlanmaydi.
+ */
+export async function downloadTelegramFile(
+  token: string,
+  fileId: string,
+  maxBytes: number = TELEGRAM_FILE_MAX_BYTES,
+): Promise<Uint8Array> {
+  if (!fileId) throw new TelegramError("File id is empty", 400);
+  const info = await telegramCall<TelegramFileInfo>(token, "getFile", { file_id: fileId });
+  const filePath = info?.file_path;
+  if (!filePath) throw new TelegramError("Telegram file is not available yet", 404);
+  if ((info.file_size ?? 0) > maxBytes) throw new TelegramError("Telegram file is too large", 413);
+
+  let response: Response;
+  try {
+    response = await fetch(telegramFileUrl(token, filePath), { signal: AbortSignal.timeout(20_000) });
+  } catch (error) {
+    const reason = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+    console.error("[telegram] getFile download failed", scrubTelegramToken(reason, token));
+    throw new TelegramError("Telegram could not be reached. Please try again.", 0);
+  }
+  if (!response.ok) {
+    throw new TelegramError(scrubTelegramToken(`download ${response.status}`, token), response.status);
+  }
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  if (!bytes.length || bytes.length > maxBytes) {
+    throw new TelegramError("Telegram file is too large", 413);
+  }
+  return bytes;
+}

@@ -6,7 +6,7 @@ import { requireSupabaseAuth } from "@/lib/auth-middleware";
 import { requirePermission } from "./guards.server";
 import { readDepositReceipt } from "./deposit-collection.server";
 import { recordDepositPayment, refundDepositPayment } from "./deposit-settlement.server";
-import { DEPOSIT_METHODS, DEPOSIT_TYPES, depositFor } from "@/lib/deposit";
+import { DEPOSIT_METHODS, DEPOSIT_TYPES } from "@/lib/deposit";
 import {
   DEFAULT_BUSINESS_TZ,
   APPOINTMENT_STATUSES,
@@ -17,8 +17,8 @@ import {
   isWithinTimeOff,
   isoWeekdayOf,
   slotInstant,
-  zonedParts,
 } from "./booking";
+import { conflictError, saveAppointmentRow } from "./appointments.server";
 import { businessWorkWindows } from "./work-hours.server";
 import { requireBusinessId } from "./tenant.server";
 
@@ -30,119 +30,6 @@ const STEP_MINUTES = 30;
 /** Booking is open to every workspace member; RLS keeps rows tenant-scoped. */
 async function requireBookingBusiness(supabase: Client): Promise<string> {
   return requireBusinessId(supabase);
-}
-
-/**
- * Tanlangan obyektlar shu biznesniki — tekshiriladi. RLS begona qatorni ko'rsatmaydi,
- * lekin o'z qatorimizga begona `id` yozishga to'sqinlik qilmaydi: natijada narxi
- * bo'lmagan qabul yoki chet biznesning mijoziga bog'lanib qolgan yozuv chiqadi.
- */
-async function assertOwnRecord(
-  supabase: Client,
-  businessId: string,
-  table: "customers" | "employees" | "branches",
-  id: string,
-  label: string,
-): Promise<void> {
-  const { data, error } = await supabase
-    .from(table)
-    .select("id")
-    .eq("business_id", businessId)
-    .eq("id", id)
-    .maybeSingle();
-  if (error) throw new Error(error.message);
-  if (!data) throw new Error(`${label} topilmadi — ro'yxatdan qayta tanlang.`);
-}
-
-/**
- * Server-side availability: the appointment must fall inside the employee's weekly
- * working windows (when defined) and must not overlap any recorded time off.
- * The DB exclusion constraint still guards against concurrent double-booking.
- */
-async function assertEmployeeAvailable(
-  supabase: Client,
-  employeeId: string,
-  startsAt: string,
-  endsAt: string,
-  durationMinutes: number,
-): Promise<void> {
-  const [{ data: schedule }, { data: timeOff }] = await Promise.all([
-    supabase.from("work_schedules").select("*").eq("employee_id", employeeId),
-    supabase
-      .from("time_off")
-      .select("starts_at, ends_at")
-      .eq("employee_id", employeeId)
-      .lt("starts_at", endsAt)
-      .gt("ends_at", startsAt),
-  ]);
-
-  if ((timeOff ?? []).length > 0) {
-    throw new Error("Xodim bu vaqtda ta'tilda.");
-  }
-
-  const dayRows = schedule ?? [];
-  if (dayRows.length === 0) return; // no schedule configured → availability unconstrained
-
-  const { weekday, minutes } = zonedParts(startsAt, DEFAULT_BUSINESS_TZ);
-  const windows = dayWindows(dayRows.filter((row) => row.weekday === weekday));
-  if (windows.length === 0) {
-    throw new Error("Xodim bu kunda ishlamaydi.");
-  }
-  if (!fitsInWindows(minutes, durationMinutes, windows)) {
-    throw new Error("Bron xodim ish vaqtidan tashqarida.");
-  }
-}
-
-/**
- * A second booked window in the same slot is the collision customers actually see, so it
- * is answered here instead of waiting for the DB: with a staff member the existing
- * `appointments_no_double_booking` exclusion only fires as a bare 23P01, and an
- * unassigned dashboard entry is covered by no constraint at all (the partial exclusion
- * guard is scoped to online bookings, `created_by IS NULL`).
- *
- * `findEmployeeConflict` cannot be reused: it returns null when the candidate has no
- * employee, i.e. exactly the unassigned case that needs guarding here.
- */
-async function assertSlotFree(
-  supabase: Client,
-  businessId: string,
-  candidate: { id?: string | undefined; employeeId: string | null; startsAt: string; endsAt: string },
-): Promise<void> {
-  let query = supabase
-    .from("appointments")
-    .select("id, starts_at, ends_at, service_name, employees:employee_id(full_name), customers:customer_id(full_name)")
-    .eq("business_id", businessId)
-    .in("status", [...BOOKED_STATUSES])
-    .lt("starts_at", candidate.endsAt)
-    .gt("ends_at", candidate.startsAt)
-    .limit(5);
-  query = candidate.employeeId
-    ? query.eq("employee_id", candidate.employeeId)
-    : query.is("employee_id", null);
-  if (candidate.id) query = query.neq("id", candidate.id);
-
-  const { data, error } = await query;
-  if (error) throw new Error(error.message);
-  const clash = (data ?? [])[0] as
-    | {
-        starts_at: string;
-        service_name: string | null;
-        employees?: { full_name?: string | null } | null;
-        customers?: { full_name?: string | null } | null;
-      }
-    | undefined;
-  if (!clash) return;
-
-  const at = new Date(clash.starts_at).toLocaleTimeString("ru-RU", {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-  const who = clash.customers?.full_name || clash.service_name || "";
-  throw new Error(
-    candidate.employeeId
-      ? `Bu xodim ${at} da band${who ? ` — ${who}` : ""} — boshqa vaqt yoki xodim tanlang.`
-      : `${at} dagi joyning o'zi band${who ? ` (${who})` : ""} — xodim tanlang yoki boshqa vaqtni bering.`,
-  );
 }
 
 /* -------------------------------- services ------------------------------- */
@@ -311,39 +198,42 @@ export const listFreeSlots = createServerFn({ method: "GET" })
     if (serviceResult.error) throw new Error(serviceResult.error.message);
     const duration = Number(serviceResult.data?.duration_minutes ?? 0) || 60;
 
-    const allEmployees = ((employeesResult.data ?? []) as Array<{ id: string; full_name: string | null }>).map(
-      (row) => ({ id: row.id, full_name: row.full_name || "Xodim" }),
-    );
+    const allEmployees = (
+      (employeesResult.data ?? []) as Array<{ id: string; full_name: string | null }>
+    ).map((row) => ({ id: row.id, full_name: row.full_name || "Xodim" }));
     const scoped = data.employee_id
       ? allEmployees.filter((employee) => employee.id === data.employee_id)
       : allEmployees;
-    if (data.employee_id && scoped.length === 0) throw new Error("Xodim topilmadi — ro'yxatdan qayta tanlang.");
+    if (data.employee_id && scoped.length === 0)
+      throw new Error("Xodim topilmadi — ro'yxatdan qayta tanlang.");
 
     const weekday = isoWeekdayOf(data.date);
     const dayStart = slotInstant(data.date, 0);
     const dayEnd = slotInstant(data.date, 24 * 60);
     const nowIso = new Date().toISOString();
 
-    const [{ data: scheduleRows }, { data: timeOffRows }, { data: bookedRows }] = await Promise.all([
-      context.supabase
-        .from("work_schedules")
-        .select("employee_id, weekday, start_time, end_time, break_start, break_end")
-        .eq("business_id", businessId)
-        .eq("weekday", weekday),
-      context.supabase
-        .from("time_off")
-        .select("employee_id, starts_at, ends_at")
-        .eq("business_id", businessId)
-        .lt("starts_at", dayEnd)
-        .gt("ends_at", dayStart),
-      context.supabase
-        .from("appointments")
-        .select("employee_id, starts_at, ends_at, status")
-        .eq("business_id", businessId)
-        .in("status", [...BOOKED_STATUSES])
-        .lt("starts_at", dayEnd)
-        .gt("ends_at", dayStart),
-    ]);
+    const [{ data: scheduleRows }, { data: timeOffRows }, { data: bookedRows }] = await Promise.all(
+      [
+        context.supabase
+          .from("work_schedules")
+          .select("employee_id, weekday, start_time, end_time, break_start, break_end")
+          .eq("business_id", businessId)
+          .eq("weekday", weekday),
+        context.supabase
+          .from("time_off")
+          .select("employee_id, starts_at, ends_at")
+          .eq("business_id", businessId)
+          .lt("starts_at", dayEnd)
+          .gt("ends_at", dayStart),
+        context.supabase
+          .from("appointments")
+          .select("employee_id, starts_at, ends_at, status")
+          .eq("business_id", businessId)
+          .in("status", [...BOOKED_STATUSES])
+          .lt("starts_at", dayEnd)
+          .gt("ends_at", dayStart),
+      ],
+    );
 
     const bookedFor = (employeeId: string | null) =>
       (bookedRows ?? []).filter((row) => (row.employee_id ?? null) === employeeId);
@@ -351,13 +241,23 @@ export const listFreeSlots = createServerFn({ method: "GET" })
     // Ish grafigi sozlanmagan xodimlar va xodimsiz bizneslar uchun umumiy oyna.
     const fallbackWindows = await businessWorkWindows(context.supabase, businessId);
 
-    const slots: Array<{ starts_at: string; ends_at: string; employee_id: string; employee_name: string }> = [];
+    const slots: Array<{
+      starts_at: string;
+      ends_at: string;
+      employee_id: string;
+      employee_name: string;
+    }> = [];
     const push = (minutes: number, employeeId: string, employeeName: string) => {
       const startsAt = slotInstant(data.date, minutes);
       if (startsAt <= nowIso) return;
       const endsAt = appointmentEnd(startsAt, duration);
       if (overlapsAny(startsAt, endsAt, bookedFor(employeeId || null))) return;
-      slots.push({ starts_at: startsAt, ends_at: endsAt, employee_id: employeeId, employee_name: employeeName });
+      slots.push({
+        starts_at: startsAt,
+        ends_at: endsAt,
+        employee_id: employeeId,
+        employee_name: employeeName,
+      });
     };
 
     if (scoped.length === 0) {
@@ -383,11 +283,22 @@ export const listFreeSlots = createServerFn({ method: "GET" })
     }
 
     slots.sort((a, b) => a.starts_at.localeCompare(b.starts_at));
-    return { slots: slots.slice(0, 40), durationMinutes: duration, hasStaff: allEmployees.length > 0 };
+    return {
+      slots: slots.slice(0, 40),
+      durationMinutes: duration,
+      hasStaff: allEmployees.length > 0,
+    };
   });
 
-function overlapsAny(startsAt: string, endsAt: string, rows: Array<{ starts_at: string; ends_at: string }>): boolean {
-  return rows.some((row) => new Date(startsAt) < new Date(row.ends_at) && new Date(row.starts_at) < new Date(endsAt));
+function overlapsAny(
+  startsAt: string,
+  endsAt: string,
+  rows: Array<{ starts_at: string; ends_at: string }>,
+): boolean {
+  return rows.some(
+    (row) =>
+      new Date(startsAt) < new Date(row.ends_at) && new Date(row.starts_at) < new Date(endsAt),
+  );
 }
 
 export const saveAppointment = createServerFn({ method: "POST" })
@@ -414,116 +325,15 @@ export const saveAppointment = createServerFn({ method: "POST" })
       "Qabullarni faqat qabul xodimi, menejer, admin yoki egasi boshqaradi.",
     );
 
-    let duration = data.duration_minutes;
-    let snapshot: { name: string; price: number; duration_minutes: number } | null = null;
-    let depositRule: { deposit_type: string; deposit_value: number } | null = null;
-    if (data.service_id) {
-      const { data: service, error } = await context.supabase
-        .from("services")
-        .select("duration_minutes, name, price, deposit_type, deposit_value")
-        .eq("business_id", businessId)
-        .eq("id", data.service_id)
-        .maybeSingle();
-      if (error) throw new Error(error.message);
-      // Xizmat topilmasa avval narxi bo'lmagan qabul yozib qo'yilar edi.
-      if (!service) throw new Error("Xizmat topilmadi — ro'yxatdan qayta tanlang.");
-      snapshot = {
-        name: service.name,
-        price: Number(service.price),
-        duration_minutes: service.duration_minutes,
-      };
-      depositRule = {
-        deposit_type: service.deposit_type,
-        deposit_value: Number(service.deposit_value),
-      };
-      if (duration === undefined) duration = service.duration_minutes;
-    }
-    if (duration === undefined) throw new Error("Xizmat yoki davomiylikni tanlang.");
-    const endsAt = appointmentEnd(data.starts_at, duration);
-
-    for (const [table, id, label] of [
-      ["customers", data.customer_id, "Mijoz"],
-      ["employees", data.employee_id, "Xodim"],
-      ["branches", data.branch_id, "Filial"],
-    ] as const) {
-      if (id) await assertOwnRecord(context.supabase, businessId, table, id, label);
-    }
-
-    if (data.employee_id) {
-      await assertEmployeeAvailable(
-        context.supabase,
-        data.employee_id,
-        data.starts_at,
-        endsAt,
-        duration,
-      );
-    }
-
-    await assertSlotFree(context.supabase, businessId, {
-      id: data.id,
-      employeeId: data.employee_id ?? null,
-      startsAt: data.starts_at,
-      endsAt,
+    // Butun tekshiruv va yozish bitta yadroda: AI tasdiq kartochkasi ham shu
+    // funksiyaning o'zidan foydalanadi (appointments.server.ts).
+    return saveAppointmentRow({
+      client: context.supabase,
+      businessId,
+      userId: context.userId,
+      data,
+      cardSource: "CRM — qabulxona",
     });
-
-    // Depozit snapshoti xizmat qoidasidan hisoblanadi. To'langan depoziti bo'lgan
-    // qabul tahrirlansa summa o'zgarmaydi — mijozga aytilgan pul orqaga qaytarilmaydi.
-    let depositAmount = depositFor(depositRule, snapshot?.price ?? null);
-    if (data.id) {
-      const { data: existing, error: existingError } = await context.supabase
-        .from("appointments")
-        .select("deposit_amount, deposit_paid_at")
-        .eq("id", data.id)
-        .eq("business_id", businessId)
-        .maybeSingle();
-      if (existingError) throw new Error(existingError.message);
-      if (existing?.deposit_paid_at) depositAmount = Number(existing.deposit_amount ?? 0) || 0;
-    }
-
-    const row = {
-      service_id: data.service_id ?? null,
-      service_name: snapshot?.name ?? null,
-      price: snapshot?.price ?? null,
-      duration_minutes: duration,
-      deposit_amount: depositAmount > 0 ? depositAmount : null,
-      customer_id: data.customer_id ?? null,
-      employee_id: data.employee_id ?? null,
-      branch_id: data.branch_id ?? null,
-      starts_at: data.starts_at,
-      ends_at: endsAt,
-      note: data.note ?? "",
-      status: data.status ?? "confirmed",
-    };
-
-    if (data.id) {
-      const { data: savedRow, error } = await context.supabase
-        .from("appointments")
-        .update(row)
-        .eq("id", data.id)
-        .eq("business_id", businessId)
-        .select("id")
-        .maybeSingle();
-      if (error) throw conflictError(error);
-      // RLS begona qatorni yangilamaydi va so'rov muvaffaqiyatli qaytadi — xodim
-      // o'zgartirganini o'ylab qolmasligi uchun natijani tekshiramiz.
-      if (!savedRow) throw new Error("Qabul topilmadi — sahifani yangilab, qayta urinib ko'ring.");
-      return { ok: true, id: data.id };
-    }
-
-    const { data: created, error } = await context.supabase
-      .from("appointments")
-      .insert({ ...row, business_id: businessId, created_by: context.userId })
-      .select("id")
-      .single();
-    if (error) throw conflictError(error);
-
-    const appointmentId = created?.id ?? null;
-    if (appointmentId) {
-      const { sendAppointmentCardById } = await import("./telegram-appointments.server");
-      await sendAppointmentCardById(businessId, appointmentId, "CRM — qabulxona");
-    }
-
-    return { ok: true, id: appointmentId };
   });
 
 export const setAppointmentStatus = createServerFn({ method: "POST" })
@@ -572,14 +382,6 @@ export const deleteAppointment = createServerFn({ method: "POST" })
     }
     return { ok: true };
   });
-
-/** Exclusion constraint appointments_no_double_booking fires as 23P01. */
-function conflictError(error: { code?: string; message: string }): Error {
-  if (error.code === "23P01") {
-    return new Error("Bu xodim tanlangan vaqtda band — boshqa vaqt yoki xodim tanlang.");
-  }
-  return new Error(error.message);
-}
 
 /* -------------------------------- deposits -------------------------------- */
 
@@ -645,7 +447,8 @@ export const recordDeposit = createServerFn({ method: "POST" })
     if (result.status === "missing") throw new Error("Qabul topilmadi.");
     if (result.status === "no-deposit") throw new Error("Bu qabul uchun depozit belgilanmagan.");
     if (result.status === "already-paid") throw new Error("Depozit allaqachon qabul qilingan.");
-    if (result.status === "race-lost") throw new Error("Depozit allaqachon qabul qilingan — sahifani yangilang.");
+    if (result.status === "race-lost")
+      throw new Error("Depozit allaqachon qabul qilingan — sahifani yangilang.");
 
     const { notifyCurrentBusiness } = await import("./telegram-notify.server");
     await notifyCurrentBusiness(
@@ -677,7 +480,8 @@ export const refundDeposit = createServerFn({ method: "POST" })
     });
     if (result.status === "missing") throw new Error("Qabul topilmadi.");
     if (result.status === "not-paid") throw new Error("Qaytariladigan depozit yo'q.");
-    if (result.status === "race-lost") throw new Error("Depozit allaqachon qaytarilgan — sahifani yangilang.");
+    if (result.status === "race-lost")
+      throw new Error("Depozit allaqachon qaytarilgan — sahifani yangilang.");
     if (result.status === "no-ledger-row") {
       throw new Error("Depozit allaqachon qaytarilgan — sahifani yangilab, qayta urinib ko'ring.");
     }
@@ -742,7 +546,9 @@ export const getBookingSummary = createServerFn({ method: "GET" })
       .filter((row) => BOOKED_STATUSES.has(row.status as never))
       .slice(0, 5);
 
-    const todayRows = rows.filter((row) => held(row) && inRange(row, todayFrom, todayTo.toISOString()));
+    const todayRows = rows.filter(
+      (row) => held(row) && inRange(row, todayFrom, todayTo.toISOString()),
+    );
     // Bugungi bemorlar — bir bemorning kun ichida ikki qabuli ikki kishi emas, bittadir.
     const todayPatients = new Set(
       todayRows.map((row) => (row.customers as { id?: string } | null)?.id).filter(Boolean),
@@ -757,9 +563,13 @@ export const getBookingSummary = createServerFn({ method: "GET" })
       if (!held(row)) continue;
       const employee = row.employees as { id?: string; full_name?: string | null } | null;
       if (!employee?.id) continue;
-      const entry =
-        activity.get(employee.id) ??
-        { id: employee.id, name: employee.full_name || "Xodim", visits: 0, patients: new Set<string>(), revenue: 0 };
+      const entry = activity.get(employee.id) ?? {
+        id: employee.id,
+        name: employee.full_name || "Xodim",
+        visits: 0,
+        patients: new Set<string>(),
+        revenue: 0,
+      };
       entry.visits += 1;
       const patientId = (row.customers as { id?: string } | null)?.id;
       if (patientId) entry.patients.add(patientId);

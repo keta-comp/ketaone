@@ -19,6 +19,7 @@ import { getLang, t } from "@/lib/i18n";
 import { AnalyticsScripts } from "@/components/app/analytics";
 import { SeasonalSkin } from "@/components/app/SeasonalSkin";
 import { verificationMeta } from "@/lib/analytics";
+import { registerServiceWorker } from "@/lib/pwa";
 import {
   BRAND_DESCRIPTION,
   BRAND_TITLE,
@@ -92,8 +93,14 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   head: () => ({
     meta: [
       { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1" },
+      // viewport-fit=cover: pastki panel safe-area (uy chizig'i) ostiga o'tadi.
+      { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
       { name: "theme-color", content: "#F7F7F7" },
+      // PWA: telefondan «Ekranga qo'shish» orqali ochilganda mustaqil ilova bo'ladi.
+      { name: "mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-status-bar-style", content: "default" },
+      { name: "apple-mobile-web-app-title", content: SITE_NAME },
       { title: t(BRAND_TITLE) },
       { name: "description", content: t(BRAND_DESCRIPTION) },
       { property: "og:site_name", content: SITE_NAME },
@@ -119,6 +126,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
       { rel: "icon", href: "/favicon.png", type: "image/png" },
       { rel: "apple-touch-icon", href: "/favicon.png" },
+      { rel: "manifest", href: "/manifest.webmanifest" },
     ],
   }),
   shellComponent: RootShell,
@@ -144,6 +152,7 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  useEffect(() => registerServiceWorker(), []);
 
   return (
     <QueryClientProvider client={queryClient}>

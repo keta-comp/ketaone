@@ -55,6 +55,7 @@ import { LanguageSwitcher } from "@/components/app/LanguageSwitcher";
 import { NyArt } from "@/components/app/NyArt";
 import { useSeasonTheme } from "@/components/app/SeasonalSkin";
 import { QuickNewButton } from "@/components/app/crm-dialogs";
+import { VoiceAsk } from "@/components/app/VoiceAsk";
 import { getMyCrmConfig } from "@/lib/crm-config.functions";
 import { getPlatformNotice } from "@/lib/notifications.functions";
 import { buildNavItems, mobileTabsForNav, type MobileTab, type NavSource } from "@/lib/nav";
@@ -359,6 +360,8 @@ export function DashboardShell({
           industry={crm?.industry}
           bookingRoute={isClub ? "/dashboard/appointments" : undefined}
         />
+        {/* Katta mikrofon: bir bosishda savol berish (STT sozlanmagan bo'lsa chiqmaydi). */}
+        <VoiceAsk />
       </div>
     </div>
   );
