@@ -15,6 +15,25 @@ import { DEFAULT_BUSINESS_TZ } from "./booking";
 
 export const NO_DATA_ANSWER = "Bu ma'lumotni aniqlash uchun yetarli ma'lumot mavjud emas.";
 
+/**
+ * Savol bugungi pul haqida bo'lishi mumkinmi?
+ *
+ * Bugungi sonlarni oldindan sanash bir nechta baza so'rovini oladi, shuning
+ * uchun u faqat pul savollarida qilinadi. Ro'yxatda faqat ot so'zlar turadi:
+ * «qancha» har qanday savolga to'g'ri keladi, «ombor» esa pul emas.
+ * Uzbek, qaraqalpoq va ruscha yozuvlar qamtilgan.
+ */
+const MONEY_WORDS = [
+  "savdo", "sawda", "sotuv", "tushum", "daromad", "pul", "xarajat", "shıǵın", "chiqim",
+  "foyda", "qarz", "qarız", "to'lov", "tolov", "kirim", "kassa", "hisobot", "so'm", "uzs",
+  "выручка", "доход", "прибыль", "расход", "долг", "оплат", "касса", "отчёт", "денег",
+];
+
+export function asksMoney(text: string): boolean {
+  const low = (text ?? "").toLowerCase();
+  return MONEY_WORDS.some((word) => low.includes(word));
+}
+
 /** Bir so'rovda 1 yildan uzoq oyni sanamaymiz — bazadan minglab qator tortib keladi. */
 export const MAX_PERIOD_DAYS = 366;
 export const DEBTOR_LIMIT = 25;
@@ -244,10 +263,10 @@ export function buildAssistantRules(input: {
     "- Hech qachon taxminiy yoki uydirma raqam bermang. Raqam faqat qural/snapshotdan keladi.",
     `- Ma'lumot yo'q bo'lsa aynan shu gapni yozing: "${NO_DATA_ANSWER}"`,
     "- Qo'lda sanash kerak bo'lsa (masalan bir necha kundik jami) quralni chaqiring, javobdan eslatmang.",
-    `- Bugungi sana: ${input.today}. Valyuta: ${input.currency}. Raqamlarni valyuta bilan ko'rsating.`,
+    `- Bugungi sana: ${input.today}. Pul birligi: ${input.currency}. Javobda pul birligini so'z bilan yozing — «so'm» (ruscha javobda «сум»); qisqartma yozib, uni buzma.`,
     "- Javob qisqa bo'lsin: 2-4 gap yoki 3-5 bandli ro'yxat. Markdown jadval va emoji spam'i yo'q.",
     `- Bu ish joyida sizga ruxsat: ${allowed.length ? allowed.join(", ") : "faqat umumiy savollar"}.`,
-    "- Ruxsat berilmagan bo'lim haqida so'ralsa: «Bu ma'lumot sizning rolingizga ochilmagan» deb yozing, son uydirmang.",
+    "- Bo'lim yopiq bo'lsa (rol ruxsat bermasa yoki ish joyi sozlamasida o'chirilgan bo'lsa): «Bu bo'lim sizga ochilmagan» deb yozing, son uydirmang.",
     "- Javobni so'rov tilida bering (savol qaysi tilda bo'lsa, o'sha tilda).",
   ]
     .concat(

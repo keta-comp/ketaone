@@ -13,7 +13,7 @@ import type { OperatorLanguage } from "./ai-operator";
 import { voicePlanFor } from "./ai-operator.providers";
 import { runtimeEnv } from "./runtime-env";
 
-export type SpeechProvider = "azure" | "elevenlabs";
+export type SpeechProvider = "azure" | "elevenlabs" | "gemini";
 
 export type SpeechResolution =
   | { configured: true; provider: SpeechProvider }
@@ -24,7 +24,11 @@ export function resolveSpeech(
 ): SpeechResolution {
   const wanted = (env["AI_OPERATOR_TTS"] ?? "").trim().toLowerCase();
   const order: SpeechProvider[] =
-    wanted === "elevenlabs" ? ["elevenlabs"] : ["azure", "elevenlabs"];
+    wanted === "elevenlabs"
+      ? ["elevenlabs"]
+      : wanted === "gemini"
+        ? ["gemini"]
+        : ["azure", "elevenlabs", "gemini"];
 
   for (const provider of order) {
     if (
@@ -41,15 +45,27 @@ export function resolveSpeech(
     ) {
       return { configured: true, provider: "elevenlabs" };
     }
+    // Gemini kaliti allaqachon matn uchun ishlatiladi — uni ovozda ham
+    // ishlatish mumkin, shunda yangi hisob ochish (pullik) talab qilinmaydi.
+    if (provider === "gemini" && (env["GEMINI_API_KEY"] ?? "").trim()) {
+      return { configured: true, provider: "gemini" };
+    }
   }
 
   return {
     configured: false,
     provider: null,
     reason:
-      "Ovoz kaliti sozlanmagan — AZURE_SPEECH_KEY + AZURE_SPEECH_REGION yoki ELEVENLABS_API_KEY + ELEVENLABS_VOICE_ID kerak",
+      "Ovoz kaliti sozlanmagan — GEMINI_API_KEY yetarli, yoki AZURE_SPEECH_KEY + AZURE_SPEECH_REGION / ELEVENLABS_API_KEY + ELEVENLABS_VOICE_ID kerak",
   };
 }
+
+/**
+ * Gemini TTS — ovoz modellari kalitda mavjud, chet el hisobsiz ishlaydi.
+ * Natija: 24 kHz WAV. O'zbek/qaraqalpoq matnni modelning o'zi tanlaydi.
+ */
+const GEMINI_TTS_MODEL = "gemini-3.8-flash-lite-tts";
+const GEMINI_TTS_VOICE: Record<"uz" | "ru", string> = { uz: "Kore", ru: "Charon" };
 
 /** Azure'da tasdiqlangan o'zbek/rus ovozlari; kaa uchun o'zbek ovozi ishlatiladi. */
 const AZURE_VOICES: Record<"uz" | "ru", string> = {
@@ -110,6 +126,17 @@ export async function synthesizeSpeech(
   }
 
   try {
+    if (resolution.provider === "gemini") {
+      const audio = await geminiAudio(trimmed, plan.spokenLanguage, env);
+      return {
+        ok: true,
+        contentType: audio.contentType,
+        bytes: audio.bytes,
+        spokenLanguage: plan.spokenLanguage,
+        warning: plan.warning,
+        error: "",
+      };
+    }
     if (resolution.provider === "azure") {
       const bytes = await azureSsml(trimmed, plan.spokenLanguage, env);
       return {
@@ -138,6 +165,51 @@ export async function synthesizeSpeech(
       error: error instanceof Error ? error.message : String(error),
     };
   }
+}
+
+async function geminiAudio(
+  text: string,
+  spokenLanguage: "uz" | "ru",
+  env: Record<string, string | undefined>,
+): Promise<{ bytes: ArrayBuffer; contentType: string }> {
+  const key = (env["GEMINI_API_KEY"] ?? "").trim();
+  if (!key) throw new Error("GEMINI_API_KEY yo'q");
+  const model = (env["GEMINI_TTS_MODEL"] ?? "").trim() || GEMINI_TTS_MODEL;
+  const voice = (env["GEMINI_TTS_VOICE"] ?? "").trim() || GEMINI_TTS_VOICE[spokenLanguage];
+  const response = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-goog-api-key": key },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text }] }],
+        generationConfig: {
+          responseModalities: ["AUDIO"],
+          speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } },
+        },
+      }),
+      signal: AbortSignal.timeout(25_000),
+    },
+  );
+  if (!response.ok) {
+    const raw = await response.text().catch(() => "");
+    // Kalit javob matniga tushib qolsa ham jurnalga chiqmasligi kerak.
+    const detail = raw.replace(/AIza[A-Za-z0-9_-]+/g, "KEY");
+    throw new Error(`Gemini TTS ${response.status}: ${detail.slice(0, 180)}`);
+  }
+  const json = (await response.json()) as {
+    candidates?: Array<{
+      content?: { parts?: Array<{ inlineData?: { data?: string; mimeType?: string } }> };
+    }>;
+  };
+  const inline = json.candidates?.[0]?.content?.parts?.find((part) => part.inlineData?.data)
+    ?.inlineData;
+  if (!inline?.data) throw new Error("Gemini TTS audio qaytarmadi");
+  const raw = Buffer.from(inline.data, "base64");
+  return {
+    bytes: raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength),
+    contentType: inline.mimeType || "audio/wav",
+  };
 }
 
 async function azureSsml(

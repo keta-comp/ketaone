@@ -146,18 +146,20 @@ export async function sendPhoto(
 
 /**
  * Javobni ovoz bilan ham yuboradi (TTS kaliti sozlangan bo'lsa). Telegram
- * `sendVoice` faqat OGG/MP3/M4A qabul qiladi — adapter audio/mpeg qaytaradi.
+ * `sendVoice` odatda OGG/MP3 kutadi — adapter audio/mpeg yoki audio/wav
+ * qaytarsa, format shu yerdagi mime/type bilan beriladi.
  */
 export async function sendVoice(
   token: string,
   chatId: string | number,
   base64: string,
   filename: string,
+  contentType = "audio/mpeg",
 ) {
   const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
   const form = new FormData();
   form.append("chat_id", String(chatId));
-  form.append("voice", new Blob([bytes], { type: "audio/mpeg" }), filename);
+  form.append("voice", new Blob([bytes], { type: contentType }), filename);
   const response = await fetch(`https://api.telegram.org/bot${token}/sendVoice`, {
     method: "POST",
     body: form,
@@ -165,6 +167,30 @@ export async function sendVoice(
   if (!response.ok)
     throw new Error(
       `sendVoice failed: ${response.status} ${scrubTelegramToken(await response.text(), token)}`,
+    );
+}
+
+/** Audio uchun cheklangan format (WAV) — «voice note» bo'lmaganda shu ishlaydi. */
+export async function sendAudio(
+  token: string,
+  chatId: string | number,
+  base64: string,
+  filename: string,
+  contentType = "audio/mpeg",
+  title = "",
+) {
+  const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+  const form = new FormData();
+  form.append("chat_id", String(chatId));
+  form.append("audio", new Blob([bytes], { type: contentType }), filename);
+  if (title) form.append("title", title);
+  const response = await fetch(`https://api.telegram.org/bot${token}/sendAudio`, {
+    method: "POST",
+    body: form,
+  });
+  if (!response.ok)
+    throw new Error(
+      `sendAudio failed: ${response.status} ${scrubTelegramToken(await response.text(), token)}`,
     );
 }
 
@@ -214,6 +240,54 @@ const APPOINTMENTS_TRIGGER = /^(\/qabullar|🗓\s*bugungi qabullar|bugungi qabul
 const NEW_BOOKING_TRIGGER = /^(\/yangi|➕\s*yangi qabul|yangi qabul)$/i;
 const SETTINGS_TRIGGER = /^(\/settings|⚙️\s*sozlamalar|sozlamalar)$/i;
 const EXCEL_TRIGGER = /^(\/excel|📥\s*excel yuklab olish|excel)$/i;
+
+/**
+ * Salomlashish so'zlari (lotin va kirill yozuvlari). Bularga model yuborilmaydi:
+ * javob bazadan kelmaydi, 25+ soniya kutish esa foydasiz.
+ */
+const GREETING_WORDS = new Set([
+  "salom",
+  "salomlash",
+  "salem",
+  "asalom",
+  "assalomu",
+  "hello",
+  "hi",
+  "hey",
+  "privet",
+  "привет",
+  "здравств",
+  "добр",
+  "qalay",
+  "yaxshi",
+  "rahmat",
+  "raxmat",
+  "qani",
+  "edami",
+]);
+
+/** Salomlashuvning yordamchi so'zlari — ular g'amdan emas, salomdan keyin keladi. */
+const GREETING_FILLERS = new Set(["mi", "mix", "ku", "miq", "alaykum", "allaykum", "xush", "kelibsiz", "bot", "hammaga", "barchaga"]);
+
+/**
+ * Faqat salomlashib yuborilgan xabar — «ha». Savol aralashgan yozuv
+ * («salom, qarz qancha») hisoblanmaydi: unda javob bazadan kelishi kerak.
+ */
+export function isGreetingText(text: string): boolean {
+  const cleaned = text
+    .trim()
+    .replace(/@\w+$/, "")
+    .replace(/[^\p{L}\p{N}\s,]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  const words = cleaned.split(/[\s,]+/).filter(Boolean);
+  if (!words.length || words.length > 3) return false;
+  const stems = [...GREETING_WORDS];
+  return words.every((word) => {
+    const low = word.toLowerCase();
+    return GREETING_FILLERS.has(low) || stems.some((stem) => low === stem || low.startsWith(stem));
+  });
+}
 
 /**
  * Doimiy klaviatura tugmalari va buyruqlar. Forma bosqichidagi xabar shunga
@@ -448,6 +522,17 @@ export async function handleTelegramText(input: {
     return "handled";
   }
 
+  // Salomlashish — savol emas. Modelni 25-45 soniya kutishning hojati yo'q:
+  // darhol menyu yuboriladi, keyingi yozuv esa oddiy savol sifatida ishlanadi.
+  if (isGreetingText(normalized)) {
+    await sendMenu(
+      token,
+      chatId,
+      "👋 Assalomu alaykum! Savolingizni yozing yoki ovoz yuboring — masalan «kimlarning qarzi bor», «qoldiq qancha». Tayyor bo'limlar quyida 👇",
+    );
+    return "handled";
+  }
+
   // Buyruq ro'yxatiga tushmagan har qanday yozuv — savol. Bot javobni CRM
   // ma'lumotlaridan oladi; AI yoqilmagan tenant avvalgidek menyu ko'radi.
   if (await answerWithAssistant(token, link, normalized, Boolean(spoken))) return "handled";
@@ -468,20 +553,20 @@ async function answerWithAssistant(
 ): Promise<boolean> {
   if (question.trim().length < 3) return false;
   try {
-    const [{ userClient }, { requireBusinessId }, { runAssistantTurn }] = await Promise.all([
+    const [{ userClient }, { runAssistantTurn }] = await Promise.all([
       import("./pg-rest.server"),
-      import("./tenant.server"),
       import("./assistant-agent.server"),
     ]);
     const supabase = userClient(link.user_id);
-    const businessId = await requireBusinessId(supabase);
     // Javob bir necha soniya olishi mumkin (baza so'rovlari + model) — avval
     // «yozmoqda» belgisi chiqadi, aks holda bot javobsiz qolgandek tuyuladi.
     await sendChatAction(token, link.telegram_chat_id, "typing");
     const turn = await runAssistantTurn({
       supabase,
       userId: link.user_id,
-      businessId,
+      // Bog'lanish satridagi biznes — foydalanuvchining «joriy» biznesi emas:
+      // ular xilma-xil bo'lsa bir ish joyining sonlari ikkinchisiga javob bo'ladi.
+      businessId: link.business_id,
       question,
       source: "telegram",
     });
@@ -489,21 +574,38 @@ async function answerWithAssistant(
     if (spoken) await speakAnswer(token, link, turn.answer);
     return true;
   } catch (error) {
-    console.error(
-      "[telegram] yordamchi javob bermadi",
-      error instanceof Error ? error.message : error,
-    );
+    const reason = (error instanceof Error ? error.message : String(error)).slice(0, 160);
+    console.error("[telegram] yordamchi javob bermadi", reason);
+    // Jim qolib menyu ko'rsatish — ega «bot o'ldi» deb o'ylaydi. Sabab qisqa
+    // aytiladi, so'ng menyu bilan boshqa yo'l qoladi.
+    await sendMessage(
+      token,
+      link.telegram_chat_id,
+      `⚠️ Yordamchi javob bera olmadi: ${escapeHtml(reason)}\n\nSavolni qayta yozib ko'ring yoki quyidagi bo'limlardan foydalaning.`,
+    ).catch(() => {});
     return false;
   }
 }
 
-/** Ovozli savolga javobni MP3 bilan ham qaytaramiz (kalit sozlangan bo'lsa). */
+/** Ovozli savolga javobni audio bilan ham qaytaramiz (kalit sozlangan bo'lsa). */
 async function speakAnswer(token: string, link: TelegramLinkRow, answer: string) {
   try {
     const { synthesizeAnswerAudio } = await import("./voice-tts.server");
     const audio = await synthesizeAnswerAudio(answer, "uz");
     if (!audio) return;
-    await sendVoice(token, link.telegram_chat_id, audio.base64, "javob.mp3");
+    const wav = audio.contentType.includes("wav");
+    const filename = wav ? "javob.wav" : "javob.mp3";
+    try {
+      await sendVoice(token, link.telegram_chat_id, audio.base64, filename, audio.contentType);
+    } catch (error) {
+      // Telegram «voice note»'da WAV rad etilishi mumkin — o'shanda oddiy
+      // audio yuboriladi, foydalanuvchi javobni baribir eshitadi.
+      console.error(
+        "[telegram] voice rad etildi, audio bilan yuboriladi",
+        error instanceof Error ? error.message.slice(0, 120) : String(error),
+      );
+      await sendAudio(token, link.telegram_chat_id, audio.base64, filename, audio.contentType, "");
+    }
   } catch (error) {
     console.error("[telegram] ovoz yuborilmadi", error instanceof Error ? error.message : error);
   }

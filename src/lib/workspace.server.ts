@@ -20,9 +20,15 @@ function zonedDay(date: Date): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: DEFAULT_BUSINESS_TZ }).format(date);
 }
 
-/** Dashboard KPI strip — every value comes from the live database. */
-export async function buildKpis(supabase: Client) {
-  const businessId = await requireBusinessId(supabase);
+/**
+ * Dashboard KPI strip — every value comes from the live database.
+ *
+ * `businessId` berilmasa mijoz kontekstidagi joriy ish joyi olinadi. Telegram
+ * va API kanallarida kontekst boshqa biznesni ko'rsatishi mumkin — sonlar
+ * adashib boshqa tenantdan chiqmasligi uchun u yerda biznes aniq ko'rsatiladi.
+ */
+export async function buildKpis(supabase: Client, businessIdArg?: string) {
+  const businessId = businessIdArg ?? (await requireBusinessId(supabase));
   const today = dayStart().toISOString();
   const monthStart = (() => {
     const d = dayStart();

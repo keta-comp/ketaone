@@ -160,6 +160,14 @@ describe("TTS adapter — kalitsiz sintez qilmaydi", () => {
       provider: "elevenlabs",
     });
     expect(resolveSpeech({ ELEVENLABS_API_KEY: "k" }).configured).toBe(false);
+    // Gemini kaliti matn uchun allaqachon bor — ovoz ham shu kalitdan ishlaydi,
+    // shuning uchun yangi (pullik) hisob ochish shart emas.
+    expect(resolveSpeech({ GEMINI_API_KEY: "k" })).toEqual({
+      configured: true,
+      provider: "gemini",
+    });
+    // Azure sozlangan bo'lsa birinchi bo'lib u ishlatiladi (MP3 qaytaradi).
+    expect(resolveSpeech({ ...AZURE_ENV, GEMINI_API_KEY: "k" }).provider).toBe("azure");
   });
 
   test("sozlanmagan muhitda so'rov ketmaydi, xato sababi qaytadi", () => {

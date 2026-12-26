@@ -1,8 +1,10 @@
 // @ts-nocheck — repo testlari shu usulda: `bun:test` uchun tur ta'rifi yo'q.
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 import { parseWhen } from "./telegram-appointments.server";
-import { isMainMenuText } from "./telegram-report.server";
+import { isGreetingText, isMainMenuText } from "./telegram-report.server";
 import { cronAuthorized } from "./secure-compare.server";
 
 const TZ = "Asia/Tashkent";
@@ -26,6 +28,46 @@ describe("bot main-menu text", () => {
     expect(isMainMenuText("+998901234567")).toBe(false);
     expect(isMainMenuText("ertaga 11:30")).toBe(false);
     expect(isMainMenuText("parol123")).toBe(false);
+  });
+});
+
+describe("salomlashish yordamchiga (modelga) yuborilmaydi", () => {
+  test("faqat salom — salomlashish", () => {
+    for (const text of ["Salom", "salom!", "Assalomu alaykum", "hello", "Привет", "Qalay, yaxshimisiz?", "rahmat", "Salom bot"])
+      expect(isGreetingText(text), text).toBe(true);
+  });
+
+  test("javob bazadan kelishi kerak bo'lgan yozuv — salomlashish emas", () => {
+    for (const text of [
+      "bugungi savdo qancha",
+      "qoldiq qancha",
+      "kimlarning qarzi bor",
+      "salom, qarz qancha",
+      "ertaga 15:30 ga qabulga yoz",
+    ])
+      expect(isGreetingText(text), text).toBe(false);
+  });
+
+  test("menyu tugmalari va buyruqlar salomlashish emas", () => {
+    expect(isGreetingText("📊 Bugungi hisobot")).toBe(false);
+    expect(isGreetingText("/help")).toBe(false);
+    expect(isGreetingText("")).toBe(false);
+  });
+
+  test("tekshiruv model aylanmasidan oldin keladi", () => {
+    const source = readFileSync(fileURLToPath(new URL("./telegram-report.server.ts", import.meta.url)), "utf8");
+    const handler = source.slice(source.indexOf("export async function handleTelegramText"));
+    expect(handler.indexOf("isGreetingText(normalized)")).toBeGreaterThan(-1);
+    expect(handler.indexOf("isGreetingText(normalized)")).toBeLessThan(handler.indexOf("await answerWithAssistant("));
+  });
+
+  test("yordamchi aylanmasi vaqt bilan uziladi", () => {
+    // Webhook 60 soniyadan oldin javob berishi kerak: ikki chaqiruv ham
+    // 25 soniyada tugasa, xizmat past bo'lsa foydalanuvchiga xato chiqadi.
+    const source = readFileSync(fileURLToPath(new URL("./assistant-agent.server.ts", import.meta.url)), "utf8");
+    expect(source).toContain("AbortSignal.timeout(25_000)");
+    // JURNAL: qancha vaqt sanok, qancha vaqt model ketgani ko'rinib turadi.
+    expect(source).toContain("sanok ${prefillMs}ms");
   });
 });
 
@@ -79,6 +121,32 @@ describe("quick booking time parsing", () => {
     expect(parseWhen("", TZ)).toBeNull();
   });
 });
+
+describe("yordamchi kanali — biznes va ovoz", () => {
+  test("yordamchi bog'langan biznes bo'yicha javob beradi", () => {
+    const source = readFileSync(
+      fileURLToPath(new URL("./telegram-report.server.ts", import.meta.url)),
+      "utf8",
+    );
+    const handler = source.slice(source.indexOf("async function answerWithAssistant"));
+    // Foydalanuvchining «joriy» biznesi bot bog'langan biznesdan farq qiladi —
+    // shunda bir biznesning sonlari ikkinchisiga javob bo'lib chiqadi.
+    expect(handler).toContain("businessId: link.business_id");
+    expect(handler).not.toContain("requireBusinessId(supabase)");
+  });
+
+  test("ovozli javob MP3 yoki WAV bilan yuboriladi", () => {
+    const source = readFileSync(
+      fileURLToPath(new URL("./telegram-report.server.ts", import.meta.url)),
+      "utf8",
+    );
+    const speech = source.slice(source.indexOf("async function speakAnswer"));
+    expect(speech).toContain("audio.contentType");
+    expect(speech).toContain("sendVoice(");
+    expect(speech).toContain("sendAudio(");
+  });
+});
+
 
 describe("cron request authorization", () => {
   const SECRET = "test-cron-secret";

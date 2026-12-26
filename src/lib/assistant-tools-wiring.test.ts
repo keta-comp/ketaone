@@ -83,6 +83,12 @@ describe("so'rovlar tenant chegarasida", () => {
     for (const query of queries) expect(query).toContain('eq("business_id", businessId)');
   });
 
+  test("bugungi pul qurali ham biznes bo'yicha sanaladi", () => {
+    // Kontekstdagi «joriy biznes» Telegram so'rovchisining biznesi bilan
+    // xilma-xil bo'lishi mumkin — sanalsa, boshqa tenant soni ko'rsatiladi.
+    expect(tools).toContain("buildKpis(supabase, businessId)");
+  });
+
   test("qarz ta'rifi AI Operator bilan bir xil: pending + due_date", () => {
     const debtors = sliceBetween(tools, "debtors: tool(", "const groups = groupDebts(");
     expect(debtors).toContain('.eq("status", "pending")');
@@ -132,16 +138,33 @@ describe("server funksiyasi xavfsiz ulanadi", () => {
   });
 
   test("qural zanjiri cheklangan va vaqt bilan uziladi", () => {
-    expect(agent).toContain("stopWhen: stepCountIs(4)");
+    // Gemini 3 thought_signature tufayli quraldan keyingi qadam 400 beradi —
+    // shuning uchun qural bitta qadamda to'xtaydi, javob alohida so'rovda.
+    expect(agent).toContain("stopWhen: stepCountIs(1)");
     expect(agent).toContain("AbortSignal.timeout(");
+    const second = sliceBetween(agent, "if (collected.length) {", "console.log(");
+    expect(second).toContain("generateText({");
+    // Ikkinchi so'rovda qural bo'lmаса — imzo talabi ham bo'lmaydi.
+    expect(second).not.toContain("tools,");
+    expect(second).toContain("QURAL NATIJOALARI");
   });
 
   test("sanok faqat pulga ruxsat bo'lsa sanaladi", () => {
-    expect(agent).toContain('capabilities.includes("money")');
-    const prefill = sliceBetween(agent, "const prefill =", "const prompt = [");
+    expect(agent).toContain('capabilities.includes("money") && asksMoney(question)');
+    const prefill = sliceBetween(agent, "const prefill:", "const prompt = [");
     expect(prefill).toContain('await import("./workspace.server")');
+    // Kontekstdagi «joriy ish joyi» Telegram biznesiga teng emas — sonlar
+    // boshqa tenantdan chiqmasligi uchun biznes aniq beriladi.
+    expect(prefill).toContain("buildKpis(input.supabase, input.businessId)");
     // Ruxsat bo'lmasa promptga birorta pul soni tushmaydi.
     expect(prefill).toContain(": null");
+  });
+
+  test("bugungi pul sanokda bo'lsa qural takrorlanmaydi", () => {
+    // Qural chaqiruvi ikkinchi model aylanishini qo'shadi — javob 25 soniyaga
+    // cho'ziladi, holbuki sanok TAYYOR SANOK qatorida allaqachon bor.
+    expect(agent).toContain('delete (tools as Record<string, unknown>)["today_numbers"]');
+    expect(agent).toContain("const prefill: TodayPrefill | null");
   });
 
   test("bitta server funksiyasi boshqa fayllar orqali ham RLS klienti bilan ishlaydi", () => {

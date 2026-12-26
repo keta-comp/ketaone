@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 
 import {
   DEBTOR_LIMIT,
+  asksMoney,
   MAX_PERIOD_DAYS,
   NO_DATA_ANSWER,
   appointmentTime,
@@ -220,6 +221,35 @@ describe("javob qoidalari", () => {
       capabilities: ["money", "stock", "appointments", "customers"],
     });
     expect(rules).toContain("Bugungi sana: 2026-12-26");
-    expect(rules).toContain("Valyuta: USD");
+    expect(rules).toContain("Pul birligi: USD");
+    // Model «USZ» kabi buzilgan qisqartma yozib, birlikni almashtirmasin.
+    expect(rules).toContain("qisqartma yozib, uni buzma");
+  });
+});
+
+describe("pul savoli matn ajratiladi", () => {
+  test("bugungi pul so'zlari sanokni qo'zgatadi", () => {
+    for (const text of [
+      "bugungi savdo qancha",
+      "tushum qancha bo'ldi",
+      "kimlarning qarzi bor",
+      "qarzdorlar ro'yxati",
+      "menga hisobot yubor",
+      "qancha to'lov kutilmoqda",
+      "сколько денег заработали",
+      "sawda qansha bolǵan",
+    ])
+      expect(asksMoney(text), text).toBe(true);
+  });
+
+  test("ombor, qabul va qidiruv savollari pul sanog'ini talab qilmaydi", () => {
+    for (const text of [
+      "omborda qoldiq qancha",
+      "nima tugadi",
+      "bugungi qabullar",
+      "Azizani top",
+      "salom",
+    ])
+      expect(asksMoney(text), text).toBe(false);
   });
 });

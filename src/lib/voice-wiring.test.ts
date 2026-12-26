@@ -106,7 +106,9 @@ describe("uch kanal — bitta savol aylanishi", () => {
 
   test("Telegram yordamchisi mijozning o'z klienti bilan ishlaydi (RLS saqlanadi)", () => {
     expect(telegramReport).toContain("userClient(link.user_id)");
-    expect(telegramReport).toContain("requireBusinessId(");
+    // Biznes ham bog'lanish satridan olinadi: foydalanuvchining «joriy» ish
+    // joyi boshqa bo'lsa, RLS ruxsat bersa-yu sonlar adashadi.
+    expect(telegramReport).toContain("businessId: link.business_id");
     expect(telegramReport).not.toMatch(/supabaseAdmin[\s\S]{0,200}runAssistantTurn/);
   });
 });
@@ -148,7 +150,12 @@ describe("Telegram ovozli xabari", () => {
     expect(telegramReport).toContain("/sendVoice");
     expect(telegramReport).toContain('form.append("voice"');
     expect(telegramReport).toContain("Uint8Array.from(atob(base64)");
-    expect(telegramReport).toMatch(/new Blob\(\[bytes\], \{ type: "audio\/mpeg" \}\)/);
+    // Format adapterdan keladi: Azure MP3, Gemini WAV — bir xil "audio/mpeg"
+    // deb yuborsak Telegram rad etadi.
+    expect(telegramReport).toMatch(/new Blob\(\[bytes\], \{ type: contentType \}\)/);
+    expect(telegramReport).toContain('contentType = "audio/mpeg"');
+    expect(telegramReport).toContain("/sendAudio");
+    expect(telegramReport).toContain("voice rad etildi, audio bilan yuboriladi");
     expect(telegramReport).toContain("scrubTelegramToken(await response.text(), token)");
     expect(ttsServer).toContain('contentType: result.contentType || "audio/mpeg"');
   });

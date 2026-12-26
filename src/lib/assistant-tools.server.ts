@@ -249,7 +249,7 @@ export async function buildAssistantTools(scope: AssistantScope) {
                 "Bugungi kirim, chiqim, sof foyda, yangi buyurtma/mijoz soni va kutilayotgan to'lovlar. «Bugun qancha savdo?» deganda shu qural.",
               inputSchema: z.object({}),
               execute: async () => {
-                const kpis = await buildKpis(supabase);
+                const kpis = await buildKpis(supabase, businessId);
                 return {
                   today,
                   currency: kpis.currency,

@@ -86,6 +86,33 @@ function stripVendorPrefix(id: string): string {
   return id.includes("/") ? id.slice(id.indexOf("/") + 1) : id;
 }
 
+/**
+ * Yordamchi (savol-javob) modeli — qurallar seriyasidan tez javob berishi kerak.
+ *
+ * `defaultModel` erkin agentlar uchun: u «o'ylaydi», shuning uchun bir javob
+ * 25-45 soniya oladi. Telegram/ovoz bosimi esa bir necha soniyani kutadi,
+ * javob esa qisqa va o'qib bo'ladigan darajada oddiy bo'lsa yetarli. Shuning
+ * uchun bu yerda yengil model turadi; kalitda bo'lmasa xato `gatewayErrorMessage`
+ * orqali foydalanuvchiga chiqadi, muhit o'zgaruvchisi bilan almashtiriladi.
+ */
+const ASSISTANT_MODEL: Record<AiRuntime["backend"], string | undefined> = {
+  gemini: "gemini-3.1-flash-lite",
+  openrouter: "google/gemini-2.5-flash-lite",
+  // Lovable gateway katalogi bizning qo'limizda — nomni o'zgartirmaymiz.
+  lovable: undefined,
+};
+
+const ASSISTANT_MODEL_ENV: Record<AiRuntime["backend"], string> = {
+  gemini: "GEMINI_ASSISTANT_MODEL",
+  openrouter: "OPENROUTER_ASSISTANT_MODEL",
+  lovable: "LOVABLE_ASSISTANT_MODEL",
+};
+
+export function assistantModelId(runtime: AiRuntime): string {
+  const fromEnv = runtimeEnv()[ASSISTANT_MODEL_ENV[runtime.backend]];
+  return fromEnv?.trim() || ASSISTANT_MODEL[runtime.backend] || runtime.defaultModel;
+}
+
 export function gatewayErrorMessage(error: unknown): string {
   const status =
     (error as { statusCode?: number; status?: number } | null)?.statusCode ??
