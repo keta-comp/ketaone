@@ -48,6 +48,8 @@ describe("import va guruhlar sahifasi to'liq tarjima qilingan", () => {
     join(ROUTES, "dashboard.customers.index.tsx"),
     // AI Operator SMS sahifasi: menyudagi tugma ham, xabarlar ham uch tilda bo'lishi kerak.
     join(ROUTES, "dashboard.ai-operator.tsx"),
+    // Ega ekrani: bitta betdagi har bir matn uch tilda ham bo'lishi shart.
+    join(COMPONENTS, "OwnerCockpit.tsx"),
   ];
 
   test("har bir t() kaliti uchta lug'atda ham bor", () => {

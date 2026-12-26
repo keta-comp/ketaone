@@ -17,6 +17,7 @@ import {
 
 import { EmptyState, ErrorState, LoadingState, PageHeader, StatCard, StatusBadge } from "@/components/app/primitives";
 import { QuickNewButton } from "@/components/app/crm-dialogs";
+import { OwnerCockpit } from "@/components/app/OwnerCockpit";
 import { Button } from "@/components/ui/button";
 import { LIVE_REFETCH_MS } from "@/lib/polling";
 import { getBookingSummary } from "@/lib/appointments.functions";
@@ -57,7 +58,9 @@ export const Route = createFileRoute("/_authenticated/dashboard/")({
 
 function DashboardEntry() {
   const { role } = Route.useLoaderData();
-  return role === "teacher" ? <TeacherOverview /> : <Overview />;
+  if (role === "teacher") return <TeacherOverview />;
+  // Ega — bitta ekran: modullarni izlamaydi, raqamlar shu yerda.
+  return <Overview owner={role === "owner"} />;
 }
 
 /**
@@ -193,7 +196,7 @@ function TeacherOverview() {
   );
 }
 
-function Overview() {
+function Overview({ owner = false }: { owner?: boolean }) {
   const navigate = useNavigate();
   const fetchKpis = useServerFn(getDashboardKpis);
   const fetchOrders = useServerFn(listOrders);
@@ -215,7 +218,7 @@ function Overview() {
   const landing = homeRouteForPreset(presetId);
   // Preset bo'limi yashirgan sahifaga havola ham, uning ma'lumot so'rovi ham bo'lmaydi.
   const hidden = hiddenRoutesForPreset(presetId);
-  const showOrders = !landing && !hidden.has("/dashboard/orders");
+  const showOrders = !owner && !landing && !hidden.has("/dashboard/orders");
   const kpis = useQuery({
     queryKey: ["kpis"],
     queryFn: () => fetchKpis(),
@@ -237,21 +240,21 @@ function Overview() {
   const widgetStats = useQuery({
     queryKey: ["crm-widgets"],
     queryFn: () => fetchWidgets(),
-    enabled: !landing && !!crmConfig.data?.hasConfig,
+    enabled: !owner && !landing && !!crmConfig.data?.hasConfig,
   });
   // Shifokorning bajarilgan muolajalari davolash rejasida turadi, qabul jadvalida emas.
   const doctorPlans = useQuery({
     queryKey: ["medical-doctor-activity"],
     queryFn: () => fetchDoctorPlans(),
     refetchInterval: LIVE_REFETCH_MS,
-    enabled: !landing && isMedical,
+    enabled: !owner && !landing && isMedical,
   });
   // Qayta kelish sanasi qo'yilgan bemorlar: eslatma cron'i shu ro'yxatni yuboradi.
   const recalls = useQuery({
     queryKey: ["upcoming-recalls"],
     queryFn: () => fetchRecalls(),
     refetchInterval: LIVE_REFETCH_MS,
-    enabled: !landing && isMedical,
+    enabled: !owner && !landing && isMedical,
   });
   // O‘quv markazi ko‘rsatkichlari yadro jadvallarida: CRM modullari yashirilgan.
   const education = useQuery({
@@ -269,6 +272,20 @@ function Overview() {
   const todos = kpis.data.todos;
   const currency = data.currency;
   const terms = crmConfig.data?.config?.terminology ?? {};
+  // Ega uchun ekran shu yerda tugaydi — modullarga kirib yurish shart emas.
+  if (owner)
+    return (
+      <OwnerCockpit
+        businessName={crmConfig.data?.businessName ?? ""}
+        currency={currency}
+        kpis={data}
+        todos={todos}
+        bookings={bookings.data ?? null}
+        education={education.data ?? null}
+        hidden={hidden}
+        customerTerm={terms["customer"]}
+      />
+    );
   const doctors = mergeDoctorActivity(bookings.data?.byEmployee ?? [], doctorPlans.data ?? []);
 
   return (

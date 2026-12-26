@@ -284,7 +284,7 @@ describe("ustoz ish ekrani va davomati faqat o'z ma'lumotini oladi", () => {
   test("rol sahifa chiqarilmasdan oldin ma'lum — ustoz biznes pullari umuman so'ralmaydi", () => {
     const entry = sliceBetween(indexPage, "export const Route = createFileRoute", "function TeacherOverview(");
     expect(entry).toContain("loader: async () => ({ role: (await getMyCrmConfig()).role })");
-    expect(entry).toContain('role === "teacher" ? <TeacherOverview /> : <Overview />');
+    expect(entry).toContain('if (role === "teacher") return <TeacherOverview />;');
   });
 
   test("ustoz ish ekrani faqat o'ziga qisqartirilgan ma'lumotdan tuziladi", () => {
