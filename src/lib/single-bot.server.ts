@@ -5,6 +5,7 @@
  */
 import { createHmac } from "node:crypto";
 
+import { readEnv } from "./runtime-env";
 import { getMe, getWebhookInfo, webhookBaseUrl } from "./telegram.server";
 
 export const SINGLE_WEBHOOK_PATH = "/api/public/telegram/webhook";
@@ -17,7 +18,7 @@ export const SINGLE_WEBHOOK_PATH = "/api/public/telegram/webhook";
  * scripts/telegram-setup.mjs repeats this exact formula — keep both in step.
  */
 export function singleBotHeaderSecret(token: string): string {
-  const explicit = process.env["TELEGRAM_WEBHOOK_SECRET"]?.trim();
+  const explicit = readEnv("TELEGRAM_WEBHOOK_SECRET");
   if (explicit) return explicit;
   return createHmac("sha256", token).update("telegram-webhook").digest("base64url");
 }
@@ -27,7 +28,9 @@ export function singleWebhookUrl(): string {
 }
 
 export function singleBotToken(): string {
-  const token = process.env["TELEGRAM_BOT_TOKEN"];
+  // Javobdan keyin ishlaydigan ishlarda (cron hisobot, webhook foni) `process.env`
+  // bo'sh qoladi — kalit bitta nuqtadan o'qiladi.
+  const token = readEnv("TELEGRAM_BOT_TOKEN");
   if (!token) {
     console.error("[telegram] TELEGRAM_BOT_TOKEN is not configured");
     throw new Error("Telegram boti vaqtincha sozlanmagan — administratorga murojaat qiling.");
@@ -40,7 +43,8 @@ const BUSINESS_TTL_MS = 300_000;
 
 /** The single workspace that owns every conversation. Cached to keep the webhook fast. */
 export async function singleBusinessId(): Promise<string> {
-  if (businessIdCache && Date.now() - businessIdCache.at < BUSINESS_TTL_MS) return businessIdCache.value;
+  if (businessIdCache && Date.now() - businessIdCache.at < BUSINESS_TTL_MS)
+    return businessIdCache.value;
   const { supabaseAdmin } = await import("@/lib/platform.server");
   const { data, error } = await supabaseAdmin
     .from("businesses")
@@ -125,7 +129,7 @@ const STATUS_TTL_MS = 60_000;
  */
 export async function inspectSingleBotWebhook(): Promise<BotWebhookStatus> {
   if (statusCache && Date.now() - statusCache.at < STATUS_TTL_MS) return statusCache.value;
-  if (!process.env["TELEGRAM_BOT_TOKEN"]) {
+  if (!readEnv("TELEGRAM_BOT_TOKEN")) {
     return NOT_CONFIGURED;
   }
   const token = singleBotToken();

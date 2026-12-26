@@ -40,10 +40,24 @@ export const Route = createFileRoute("/api/health")({
         }
 
         const healthy = Object.values(checks).every((value) => value === "ok");
+        // Kalitlar ko'rinmayaptimi — bitta bo'lmagan javob bilan aniq ko'rinadi.
+        // Hech qanday kalit qaytarilmaydi: faqat kelib chiqish nomi.
+        let aiBackend = "none";
+        let voiceReady = false;
+        try {
+          const { resolveAiRuntime } = await import("@/lib/ai-gateway.server");
+          const runtime = resolveAiRuntime();
+          aiBackend = "error" in runtime ? "none" : runtime.backend;
+          const { sttConfigured } = await import("@/lib/voice-stt.server");
+          voiceReady = sttConfigured();
+        } catch {
+          aiBackend = "error";
+        }
         return Response.json(
           {
             status: healthy ? "ok" : "degraded",
             uptime_s: Math.round(process.uptime()),
+            ai: { backend: aiBackend, voice: voiceReady },
             ...(exposeDetail ? { checks, errors_last_24h: errorsLast24h } : {}),
             time: new Date().toISOString(),
           },

@@ -197,6 +197,20 @@ describe("PWA", () => {
   });
 });
 
+describe("model nomlari — kalitga berilmagan model qayta kirib kelmasin", () => {
+  /**
+   * Google `gemini-2.5-flash` ni yangi kalitlardan yashirin holda oldi: so'rov
+   * 404 qaytadi, yordamchi esa «javob bermaydi» bo'lib qoladi. Ikala joyda ham
+   * audio va qural chaqiruvini bajaradigan model turadi (tekshirilgan).
+   */
+  test("ovoz va yordamchi bitta ishlaydigan modelga bog'langan", () => {
+    expect(read("./voice-stt.ts")).toMatch(/DEFAULT_STT_MODEL = "gemini-3\.5-flash"/);
+    expect(read("./ai-gateway.server.ts")).toMatch(
+      /defaultModel: env\["GEMINI_MODEL"\]\?\.trim\(\) \|\| "gemini-3\.5-flash"/,
+    );
+  });
+});
+
 describe("mikrofon interfeysi", () => {
   test("hech bir ovoz yo'li bo'lmasa tugma ko'rinmaydi", () => {
     expect(askUi).toMatch(/if \(!serverStt && !freeStt\) return null/);

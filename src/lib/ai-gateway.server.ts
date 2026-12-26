@@ -1,5 +1,7 @@
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 
+import { runtimeEnv } from "./runtime-env";
+
 export function createLovableAiGatewayProvider(apiKey: string) {
   return createOpenAICompatible({
     name: "lovable",
@@ -40,27 +42,32 @@ export type AiRuntime = {
  * - otherwise              → Lovable AI Gateway (LOVABLE_API_KEY).
  */
 export function resolveAiRuntime(): AiRuntime | { error: string } {
-  const openRouterKey = process.env["OPENROUTER_API_KEY"];
+  // Fon (waitUntil) vazifalarida `process.env` bo'sh qoladi — kalitlar bitta
+  // nuqtadan o'qiladi, aks holda Telegram yordamchisida «kalit yo'q» bo'ladi.
+  const env = runtimeEnv();
+  const openRouterKey = env["OPENROUTER_API_KEY"];
   if (openRouterKey) {
     const provider = createOpenRouterProvider(openRouterKey);
     return {
       backend: "openrouter",
       // OpenRouter uses "vendor/model" ids; override via OPENROUTER_MODEL.
-      defaultModel: process.env["OPENROUTER_MODEL"] ?? "google/gemini-2.5-flash",
+      defaultModel: env["OPENROUTER_MODEL"] ?? "google/gemini-2.5-flash",
       model: (id: string) => provider(id.includes("/") ? id : `google/${id}`),
     };
   }
-  const geminiKey = process.env["GEMINI_API_KEY"];
+  const geminiKey = env["GEMINI_API_KEY"];
   if (geminiKey) {
     const provider = createGeminiProvider(geminiKey);
     return {
       backend: "gemini",
       // Direct Gemini ids have no "vendor/" prefix; map gateway-style ids.
-      defaultModel: "gemini-2.5-flash",
+      // `gemini-2.5-flash` yangi kalitlarga 404 qaytaradi — shuning uchun
+      // qural chaqiruvini ham bajara oladigan yangi avlod modeli tanlanadi.
+      defaultModel: env["GEMINI_MODEL"]?.trim() || "gemini-3.5-flash",
       model: (id: string) => provider(stripVendorPrefix(id)),
     };
   }
-  const lovableKey = process.env["LOVABLE_API_KEY"];
+  const lovableKey = env["LOVABLE_API_KEY"];
   if (!lovableKey) {
     console.warn(
       "[ai-gateway] none of OPENROUTER_API_KEY, GEMINI_API_KEY, LOVABLE_API_KEY is configured",
@@ -80,7 +87,8 @@ function stripVendorPrefix(id: string): string {
 }
 
 export function gatewayErrorMessage(error: unknown): string {
-  const status = (error as { statusCode?: number; status?: number } | null)?.statusCode ??
+  const status =
+    (error as { statusCode?: number; status?: number } | null)?.statusCode ??
     (error as { status?: number } | null)?.status;
   if (status === 402) return "AI credits exhausted. Add credits in Lovable to resume the AI agent.";
   if (status === 403) return "AI access is blocked by workspace policy.";

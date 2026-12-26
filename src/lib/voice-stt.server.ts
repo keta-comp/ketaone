@@ -18,6 +18,7 @@ import {
   sttRequestPayload,
   type AudioKind,
 } from "./voice-stt";
+import { readEnv } from "./runtime-env";
 
 export type TranscriptResult =
   | { ok: true; text: string; kind: AudioKind }
@@ -61,7 +62,7 @@ export async function transcribeAudioBytes(bytes: Uint8Array): Promise<Transcrip
   const resolution = resolveStt();
   if (!resolution.configured) return { ok: false, error: STT_UNAVAILABLE, reason: "unconfigured" };
 
-  const key = (process.env["GEMINI_API_KEY"] ?? "").trim();
+  const key = readEnv("GEMINI_API_KEY");
   let response: Response;
   try {
     response = await fetch(sttEndpoint(resolution.model), {

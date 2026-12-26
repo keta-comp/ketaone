@@ -11,6 +11,7 @@
  */
 import type { OperatorLanguage } from "./ai-operator";
 import { voicePlanFor } from "./ai-operator.providers";
+import { runtimeEnv } from "./runtime-env";
 
 export type SpeechProvider = "azure" | "elevenlabs";
 
@@ -18,15 +19,26 @@ export type SpeechResolution =
   | { configured: true; provider: SpeechProvider }
   | { configured: false; provider: null; reason: string };
 
-export function resolveSpeech(env: Record<string, string | undefined> = process.env): SpeechResolution {
+export function resolveSpeech(
+  env: Record<string, string | undefined> = runtimeEnv(),
+): SpeechResolution {
   const wanted = (env["AI_OPERATOR_TTS"] ?? "").trim().toLowerCase();
-  const order: SpeechProvider[] = wanted === "elevenlabs" ? ["elevenlabs"] : ["azure", "elevenlabs"];
+  const order: SpeechProvider[] =
+    wanted === "elevenlabs" ? ["elevenlabs"] : ["azure", "elevenlabs"];
 
   for (const provider of order) {
-    if (provider === "azure" && (env["AZURE_SPEECH_KEY"] ?? "").trim() && (env["AZURE_SPEECH_REGION"] ?? "").trim()) {
+    if (
+      provider === "azure" &&
+      (env["AZURE_SPEECH_KEY"] ?? "").trim() &&
+      (env["AZURE_SPEECH_REGION"] ?? "").trim()
+    ) {
       return { configured: true, provider: "azure" };
     }
-    if (provider === "elevenlabs" && (env["ELEVENLABS_API_KEY"] ?? "").trim() && (env["ELEVENLABS_VOICE_ID"] ?? "").trim()) {
+    if (
+      provider === "elevenlabs" &&
+      (env["ELEVENLABS_API_KEY"] ?? "").trim() &&
+      (env["ELEVENLABS_VOICE_ID"] ?? "").trim()
+    ) {
       return { configured: true, provider: "elevenlabs" };
     }
   }
@@ -34,7 +46,8 @@ export function resolveSpeech(env: Record<string, string | undefined> = process.
   return {
     configured: false,
     provider: null,
-    reason: "Ovoz kaliti sozlanmagan — AZURE_SPEECH_KEY + AZURE_SPEECH_REGION yoki ELEVENLABS_API_KEY + ELEVENLABS_VOICE_ID kerak",
+    reason:
+      "Ovoz kaliti sozlanmagan — AZURE_SPEECH_KEY + AZURE_SPEECH_REGION yoki ELEVENLABS_API_KEY + ELEVENLABS_VOICE_ID kerak",
   };
 }
 
@@ -79,7 +92,7 @@ function escapeXml(value: string): string {
 export async function synthesizeSpeech(
   text: string,
   language: OperatorLanguage,
-  env: Record<string, string | undefined> = process.env,
+  env: Record<string, string | undefined> = runtimeEnv(),
 ): Promise<SynthesizedAudio> {
   const trimmed = (text ?? "").trim();
   const plan = voicePlanFor(language);
@@ -88,16 +101,35 @@ export async function synthesizeSpeech(
 
   const resolution = resolveSpeech(env);
   if (!resolution.configured) {
-    return { ...EMPTY, spokenLanguage: plan.spokenLanguage, warning: plan.warning, error: resolution.reason };
+    return {
+      ...EMPTY,
+      spokenLanguage: plan.spokenLanguage,
+      warning: plan.warning,
+      error: resolution.reason,
+    };
   }
 
   try {
     if (resolution.provider === "azure") {
       const bytes = await azureSsml(trimmed, plan.spokenLanguage, env);
-      return { ok: true, contentType: "audio/mpeg", bytes, spokenLanguage: plan.spokenLanguage, warning: plan.warning, error: "" };
+      return {
+        ok: true,
+        contentType: "audio/mpeg",
+        bytes,
+        spokenLanguage: plan.spokenLanguage,
+        warning: plan.warning,
+        error: "",
+      };
     }
     const bytes = await elevenlabsMp3(trimmed, env);
-    return { ok: true, contentType: "audio/mpeg", bytes, spokenLanguage: plan.spokenLanguage, warning: plan.warning, error: "" };
+    return {
+      ok: true,
+      contentType: "audio/mpeg",
+      bytes,
+      spokenLanguage: plan.spokenLanguage,
+      warning: plan.warning,
+      error: "",
+    };
   } catch (error) {
     return {
       ...EMPTY,
@@ -108,7 +140,11 @@ export async function synthesizeSpeech(
   }
 }
 
-async function azureSsml(text: string, spokenLanguage: "uz" | "ru", env: Record<string, string | undefined>): Promise<ArrayBuffer> {
+async function azureSsml(
+  text: string,
+  spokenLanguage: "uz" | "ru",
+  env: Record<string, string | undefined>,
+): Promise<ArrayBuffer> {
   const key = (env["AZURE_SPEECH_KEY"] ?? "").trim();
   const region = (env["AZURE_SPEECH_REGION"] ?? "").trim();
   const voice = (env["AZURE_SPEECH_VOICE"] ?? "").trim() || AZURE_VOICES[spokenLanguage];
@@ -134,18 +170,24 @@ async function azureSsml(text: string, spokenLanguage: "uz" | "ru", env: Record<
   return response.arrayBuffer();
 }
 
-async function elevenlabsMp3(text: string, env: Record<string, string | undefined>): Promise<ArrayBuffer> {
+async function elevenlabsMp3(
+  text: string,
+  env: Record<string, string | undefined>,
+): Promise<ArrayBuffer> {
   const key = (env["ELEVENLABS_API_KEY"] ?? "").trim();
   const voiceId = (env["ELEVENLABS_VOICE_ID"] ?? "").trim();
-  const response = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}`, {
-    method: "POST",
-    headers: { "xi-api-key": key, "Content-Type": "application/json", Accept: "audio/mpeg" },
-    body: JSON.stringify({
-      text,
-      model_id: "eleven_multilingual_v2",
-      voice_settings: { stability: 0.5, similarity_boost: 0.75 },
-    }),
-  });
+  const response = await fetch(
+    `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}`,
+    {
+      method: "POST",
+      headers: { "xi-api-key": key, "Content-Type": "application/json", Accept: "audio/mpeg" },
+      body: JSON.stringify({
+        text,
+        model_id: "eleven_multilingual_v2",
+        voice_settings: { stability: 0.5, similarity_boost: 0.75 },
+      }),
+    },
+  );
   if (!response.ok) {
     const detail = await response.text().catch(() => "");
     throw new Error(`ElevenLabs TTS ${response.status}: ${detail.slice(0, 200)}`);

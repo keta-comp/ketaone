@@ -1,3 +1,5 @@
+import { runtimeEnv } from "./runtime-env";
+
 /**
  * Ovoz → matn (STT) sof qatlami.
  *
@@ -31,7 +33,13 @@ export const AUDIO_MIME: Record<AudioKind, string> = {
   m4a: "audio/mp4",
 };
 
-const DEFAULT_STT_MODEL = "gemini-2.5-flash";
+/**
+ * `gemini-2.5-flash` yangi kalitlarga berilmaydi: Google 404 qaytaradi
+ * («no longer available to new users»), natijada ovozli savol javobsiz qoladi.
+ * Shuning uchun audio bilan ishlaydigan yangi avlod modeli — tekshirilgan:
+ * o'zbek tilidagi yozuvni to'g'ri matnga aylantiradi.
+ */
+const DEFAULT_STT_MODEL = "gemini-3.5-flash";
 
 function startsWith(bytes: Uint8Array, signature: number[], at = 0): boolean {
   if (bytes.length < at + signature.length) return false;
@@ -68,9 +76,7 @@ export type SttResolution =
   { configured: true; model: string } | { configured: false; model: null; reason: string };
 
 /** GEMINI_API_KEY bo'lmasa ovozli rejim umuman taklif qilinmaydi — yashirin, xatosiz. */
-export function resolveStt(
-  env: Record<string, string | undefined> = typeof process === "undefined" ? {} : process.env,
-): SttResolution {
+export function resolveStt(env: Record<string, string | undefined> = runtimeEnv()): SttResolution {
   const key = (env["GEMINI_API_KEY"] ?? "").trim();
   if (!key) {
     return {
@@ -156,6 +162,10 @@ export function cleanTranscript(raw: string): string {
 export function sttErrorMessage(status: number): string {
   if (status === 400) return "Ovoz formati qabul qilinmadi — qayta yozib urinib ko‘ring.";
   if (status === 401 || status === 403) return STT_UNAVAILABLE;
+  // 404 — model kalitga berilmagan. Foydalanuvchi buni tuzata olmaydi,
+  // shuning uchun administratorga manzil ko'rsatiladi.
+  if (status === 404)
+    return "Ovoz xizmatida model mavjud emas — GEMINI_STT_MODEL ni tekshirib, administratorga xabar bering.";
   if (status === 429)
     return "Ovozni qayta ishlash navbatda — bir necha soniyadan keyin urinib ko‘ring.";
   if (status >= 500)

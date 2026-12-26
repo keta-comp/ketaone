@@ -81,14 +81,15 @@ describe("STT kaliti", () => {
   });
 
   test("kalit bo'lsa model defaultdan olinadi, env bilan almashtiriladi", () => {
-    expect(resolveStt({ GEMINI_API_KEY: "k" }).model).toBe("gemini-2.5-flash");
+    // `gemini-2.5-flash` yangi kalitlarga 404 qaytaradi — default uni tepasida bo'lmasin.
+    expect(resolveStt({ GEMINI_API_KEY: "k" }).model).toBe("gemini-3.5-flash");
     expect(resolveStt({ GEMINI_API_KEY: "k", GEMINI_STT_MODEL: "gemini-2.5-pro" }).model).toBe(
       "gemini-2.5-pro",
     );
   });
 
   test("model nomi URL'ga kodlanib qo'yiladi", () => {
-    expect(sttEndpoint("gemini-2.5-flash")).toContain(":generateContent");
+    expect(sttEndpoint("gemini-3.5-flash")).toContain(":generateContent");
     expect(sttEndpoint("a/b")).not.toContain("a/b");
   });
 });
