@@ -88,6 +88,7 @@ export class VoiceRecorder {
   private meterTimer: ReturnType<typeof setInterval> | null = null;
   private stopTimer: ReturnType<typeof setTimeout> | null = null;
   private chunks: Blob[] = [];
+  private stopPromise: Promise<VoiceClip | null> | null = null;
   private startedAt = 0;
   private elapsedRecorded = 0;
   private mime = "";
@@ -111,6 +112,7 @@ export class VoiceRecorder {
     if (this.recorder) return;
     this.cancelled = false;
     this.chunks = [];
+    this.stopPromise = null;
     this.stream = await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
     });
@@ -135,8 +137,17 @@ export class VoiceRecorder {
 
   /** To'xtatib, base64 qaytaradi. Bo'sh yozuv (ruxsat berilgan-u, jim o'tgan) — null. */
   async stop(): Promise<VoiceClip | null> {
+    // 60 soniyada taymer o'zi to'xtatadi, odam esa tugmani bosgan bo'lishi mumkin
+    // — ikkala chaqiruv ham bir xil klipni olishi kerak. Aks holda ikkinchisi
+    // bo'sh qaytadi va «Yozuv bo'sh chiqdi» xatosi ko'rinadi.
+    if (this.stopPromise) return this.stopPromise;
     const recorder = this.recorder;
     if (!recorder) return null;
+    this.stopPromise = this.stopOnce(recorder);
+    return this.stopPromise;
+  }
+
+  private async stopOnce(recorder: MediaRecorder): Promise<VoiceClip | null> {
     this.recorder = null;
     this.clearTimers();
     const done = new Promise<void>((resolve) => {
@@ -169,6 +180,7 @@ export class VoiceRecorder {
     this.teardown();
     this.recorder = null;
     this.chunks = [];
+    this.stopPromise = null;
   }
 
   private startMeter(): void {

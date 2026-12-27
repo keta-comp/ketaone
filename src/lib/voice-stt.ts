@@ -34,12 +34,19 @@ export const AUDIO_MIME: Record<AudioKind, string> = {
 };
 
 /**
- * `gemini-2.5-flash` yangi kalitlarga berilmaydi: Google 404 qaytaradi
- * («no longer available to new users»), natijada ovozli savol javobsiz qoladi.
- * Shuning uchun audio bilan ishlaydigan yangi avlod modeli — tekshirilgan:
- * o'zbek tilidagi yozuvni to'g'ri matnga aylantiradi.
+ * Transkripsiya modellari — birinchi javob bergani ishlatiladi.
+ *
+ * Nega ro'yxat, bitta nom emas: bu kalitda `gemini-3.5-flash` har bir so'rovda
+ * 429 qaytaradi (26.12-da o'lchangan — 4 ta ketma-ket urinishning barchasi rad
+ * etilgan), tekin darajada faqat «lite» qatori ishlaydi. Bitta modelga
+ * bog'lansak, navbatga urilganda yozuv umuman o'qilmaydi va foydalanuvchi
+ * «keyinroq urinib ko'ring» degan javobni ko'radi.
  */
-const DEFAULT_STT_MODEL = "gemini-3.5-flash";
+export const STT_MODELS = [
+  "gemini-3.5-flash-lite",
+  "gemini-3.1-flash-lite-preview",
+  "gemini-3.5-transcribe",
+];
 
 function startsWith(bytes: Uint8Array, signature: number[], at = 0): boolean {
   if (bytes.length < at + signature.length) return false;
@@ -73,7 +80,8 @@ export function sniffAudioKind(bytes: Uint8Array | null | undefined): AudioKind 
 }
 
 export type SttResolution =
-  { configured: true; model: string } | { configured: false; model: null; reason: string };
+  | { configured: true; models: string[] }
+  | { configured: false; models: []; reason: string };
 
 /** GEMINI_API_KEY bo'lmasa ovozli rejim umuman taklif qilinmaydi — yashirin, xatosiz. */
 export function resolveStt(env: Record<string, string | undefined> = runtimeEnv()): SttResolution {
@@ -81,12 +89,18 @@ export function resolveStt(env: Record<string, string | undefined> = runtimeEnv(
   if (!key) {
     return {
       configured: false,
-      model: null,
+      models: [],
       reason: "Ovoz uchun GEMINI_API_KEY sozlanmagan — matnli yordamchi ishlayveradi.",
     };
   }
-  const model = (env["GEMINI_STT_MODEL"] ?? "").trim() || DEFAULT_STT_MODEL;
-  return { configured: true, model };
+  // Muhit o'zgaruvchisi birinchi bo'ladi, lekin ro'yxatdan tushirib qoldirmaydi:
+  // ko'rsatilgan model kalitda o'chirilsa yoki navbatga ursa, yozuv baribir
+  // o'qilishi kerak.
+  const preferred = (env["GEMINI_STT_MODEL"] ?? "").trim();
+  const models = preferred
+    ? [preferred, ...STT_MODELS.filter((model) => model !== preferred)]
+    : [...STT_MODELS];
+  return { configured: true, models };
 }
 
 export function sttEndpoint(model: string): string {

@@ -660,6 +660,7 @@ const table: Record<string, string> = {
   "Bu brauzer ovozni o'zi tanib ololmaydi.": "Этот браузер не распознаёт речь — напишите вопрос.",
   "Hech narsa eshitilmadi — qayta aytib ko'ring.": "Ничего не услышано — скажите ещё раз.",
   "Yozuv bo‘sh chiqdi. Qayta urinib ko‘ring.": "Запись получилась пустой. Попробуйте ещё раз.",
+"Javob kech keldi — qayta urinib ko‘ring.": "Ответ слишком задерживается — попробуйте ещё раз.",
   "Javobni olishning iloji bo‘lmadi.": "Не удалось получить ответ.",
   "Qayta faollashtirish": "Повторно активировать",
   "Qayta urinish": "Повторить попытку",

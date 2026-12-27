@@ -26,6 +26,22 @@ export type TranscriptResult =
 
 const EMPTY: TranscriptResult = { ok: false, error: STT_EMPTY, reason: "empty" };
 
+/**
+ * Bitta modelga beriladigan vaqt. O'rtacha transkripsiya 1-2 soniya (o'lchangan),
+ * 12 soniya — sekin tarmoq uchun ham yetarli. Uch model urinilsa ham jami
+ * ~36 soniyadan oshmaydi, mikrofon esa shu orada band bo'lmaydi.
+ */
+const STT_TIMEOUT_MS = 12_000;
+
+/**
+ * Navbat/5xx rad etilsa keyingi modelga o'tamiz: ular turli kvota hisoblarida
+ * yuradi. 400/401/403 esa modelga bog'liq emas — payload yoki kalit xato,
+ * takrorlash vaqt o'g'irlaydi.
+ */
+function canTryAnotherModel(status: number): boolean {
+  return status === 404 || status === 429 || status >= 500;
+}
+
 export function sttConfigured(): boolean {
   return resolveStt().configured;
 }
@@ -63,31 +79,42 @@ export async function transcribeAudioBytes(bytes: Uint8Array): Promise<Transcrip
   if (!resolution.configured) return { ok: false, error: STT_UNAVAILABLE, reason: "unconfigured" };
 
   const key = readEnv("GEMINI_API_KEY");
-  let response: Response;
-  try {
-    response = await fetch(sttEndpoint(resolution.model), {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-goog-api-key": key },
-      body: JSON.stringify(
-        sttRequestPayload({
-          base64: Buffer.from(bytes).toString("base64"),
-          mime: AUDIO_MIME[kind],
-        }),
-      ),
-      signal: AbortSignal.timeout(20_000),
-    });
-  } catch (error) {
-    console.error("[stt] network failure", error instanceof Error ? error.name : String(error));
-    return { ok: false, error: sttErrorMessage(599), reason: "gateway" };
+  const base64 = Buffer.from(bytes).toString("base64");
+  let lastError = sttErrorMessage(599);
+
+  for (const model of resolution.models) {
+    const startedAt = Date.now();
+    let status = 599;
+    let payload: unknown = null;
+    try {
+      const response = await fetch(sttEndpoint(model), {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-goog-api-key": key },
+        body: JSON.stringify(sttRequestPayload({ base64, mime: AUDIO_MIME[kind] })),
+        signal: AbortSignal.timeout(STT_TIMEOUT_MS),
+      });
+      status = response.status;
+      if (response.ok) payload = await response.json().catch(() => null);
+    } catch (error) {
+      // Timeout/abo'l — model ishlamadi degani emas, lekin kutishni
+      // cho'zmaslik uchun keyinursiga o'tamiz.
+      status = 599;
+      console.error("[stt] network failure", model, error instanceof Error ? error.name : String(error));
+    }
+
+    if (status === 200) {
+      console.log(`[stt] ${model} ${Date.now() - startedAt}ms`);
+      const read = cleanTranscript(parseSttText(payload));
+      // Model javob berdi-u so'z eshitilmadi: buni boshqa model ham
+      // o'zgartirmaydi — foydalanuvchi qayta yozadi.
+      if (!read) return EMPTY;
+      return { ok: true, text: read, kind };
+    }
+
+    console.error("[stt] rejected", model, status);
+    if (!canTryAnotherModel(status)) return { ok: false, error: sttErrorMessage(status), reason: "gateway" };
+    lastError = sttErrorMessage(status);
   }
 
-  if (!response.ok) {
-    console.error("[stt] rejected", response.status);
-    return { ok: false, error: sttErrorMessage(response.status), reason: "gateway" };
-  }
-
-  const payload = await response.json().catch(() => null);
-  const text = cleanTranscript(parseSttText(payload));
-  if (!text) return EMPTY;
-  return { ok: true, text, kind };
+  return { ok: false, error: lastError, reason: "gateway" };
 }

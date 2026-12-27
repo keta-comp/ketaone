@@ -660,6 +660,7 @@ const table: Record<string, string> = {
   "Bu brauzer ovozni o'zi tanib ololmaydi.": "Bul brauzer ovozdı tanıp almaydı — sorawdı jazıp beriń.",
   "Hech narsa eshitilmadi — qayta aytib ko'ring.": "Esh nárse esitilmedi — qayta aytıp kóriń.",
   "Yozuv bo‘sh chiqdi. Qayta urinib ko‘ring.": "Jazıw bos shıqtı. Qayta urınıp kóriń.",
+"Javob kech keldi — qayta urinib ko‘ring.": "Juwap too kech keldi — qayta urınıp kóriń.",
   "Javobni olishning iloji bo‘lmadi.": "Jawaptı alıw múmkin bolmadı.",
   "Qayta faollashtirish": "Qayta iske túsiriw",
   "Qayta urinish": "Qayta urınıw",

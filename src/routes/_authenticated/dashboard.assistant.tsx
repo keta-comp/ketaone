@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { BookingProposal } from "@/lib/assistant-booking";
 import { askBusinessAssistant } from "@/lib/workspace.functions";
+import { ASK_DEADLINE_MS, withDeadline } from "@/lib/request-deadline";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/friendly-error";
 
@@ -54,7 +55,11 @@ function AssistantPage() {
     setMessages((prev) => [...prev, { role: "user", content: text }]);
     setBusy(true);
     try {
-      const result = await ask({ data: { question: text } });
+      const result = await withDeadline(
+        ASK_DEADLINE_MS,
+        ask({ data: { question: text } }),
+        t("Javob kech keldi — qayta urinib ko‘ring."),
+      );
       setMessages((prev) => [
         ...prev,
         { role: "assistant", content: result.answer, proposal: result.proposal ?? null },

@@ -82,13 +82,37 @@ export const askVoiceAssistant = createServerFn({ method: "POST" })
       allowWrite: "voice",
     });
 
-    const { synthesizeAnswerAudio } = await import("./voice-tts.server");
-    const spoken = await synthesizeAnswerAudio(turn.answer, data.lang);
+    // Audio keyin keladi (`speakVoiceAnswer`) — javob matni kutmasin.
     return {
       question: turn.question,
       answer: turn.answer,
-      audio: spoken?.base64 ?? null,
-      audioType: spoken?.contentType ?? "",
       proposal: turn.proposal,
     };
+  });
+
+/**
+ * Javob matnini ovozga aylantiradi — alohida chaqiruv.
+ *
+ * Nega savol aylanishiga qo'shilmaydi: TTS 2-4 soniya oladi (o'lchangan) va u
+ * faqat javob yozilgandan keyin boshlanadi. Bitta so'rovda kutsak telefon
+ * ekranda «jimgina» o'tirgan bo'ladi; javob matni darrov chiqib, audio tayyor
+ * bo'lishi bilan eshitilganda — birinchi soniyadayoq natija ko'rinadi.
+ */
+export const speakVoiceAnswer = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        answer: z.string().trim().min(1).max(1200),
+        lang: z.enum(["uz", "kaa", "ru", "en"]).optional(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    // Biznes tekshiruvi shu yerda: funksiya sessiyasi bor har qanday foydalanuvchi
+    // o'z javobini sintez qila oladi, kalit yoki chet tenant ma'lumoti chiqmaydi.
+    await requireBusinessId(context.supabase);
+    const { synthesizeAnswerAudio } = await import("./voice-tts.server");
+    const spoken = await synthesizeAnswerAudio(data.answer, data.lang);
+    return { audio: spoken?.base64 ?? null, audioType: spoken?.contentType ?? "" };
   });

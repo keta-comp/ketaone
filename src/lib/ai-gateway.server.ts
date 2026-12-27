@@ -63,7 +63,10 @@ export function resolveAiRuntime(): AiRuntime | { error: string } {
       // Direct Gemini ids have no "vendor/" prefix; map gateway-style ids.
       // `gemini-2.5-flash` yangi kalitlarga 404 qaytaradi — shuning uchun
       // qural chaqiruvini ham bajara oladigan yangi avlod modeli tanlanadi.
-      defaultModel: env["GEMINI_MODEL"]?.trim() || "gemini-3.5-flash",
+      // «lite» qatori esa shundan ham muhim: tekin kalitda 3.5-flash va undan
+      // yuqori darajalar doimiy 429/503 qaytaradi (26.12-da o'lchangan), ya'ni
+      // ularga bog'langan funksiya birinchi so'rovdayoq ishlamaydi.
+      defaultModel: env["GEMINI_MODEL"]?.trim() || "gemini-3.5-flash-lite",
       model: (id: string) => provider(stripVendorPrefix(id)),
     };
   }

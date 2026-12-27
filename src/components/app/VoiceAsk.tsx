@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { AssistantBookingCard } from "@/components/app/AssistantBookingCard";
 import type { BookingProposal } from "@/lib/assistant-booking";
-import { askVoiceAssistant, getVoiceState } from "@/lib/voice.functions";
+import { askVoiceAssistant, getVoiceState, speakVoiceAnswer } from "@/lib/voice.functions";
 import {
   BROWSER_STT_EMPTY,
   BROWSER_STT_MAX_SECONDS,
@@ -24,6 +24,7 @@ import {
 } from "@/lib/voice-recorder";
 import { playBase64Audio, speakInBrowser, stopSpeaking } from "@/lib/voice-speak";
 import { useLang, t } from "@/lib/i18n";
+import { ASK_DEADLINE_MS, withDeadline } from "@/lib/request-deadline";
 import { friendlyError } from "@/lib/friendly-error";
 import { cn } from "@/lib/utils";
 
@@ -51,6 +52,7 @@ export type { VoiceTurn };
  */
 function useVoiceAsk(onTurn?: (turn: VoiceTurn) => void, browserStt = false) {
   const ask = useServerFn(askVoiceAssistant);
+  const speak = useServerFn(speakVoiceAnswer);
   const lang = useLang();
   const recorder = useRef<VoiceRecorder | null>(null);
   const speech = useRef<BrowserSpeechHandle | null>(null);
@@ -58,6 +60,7 @@ function useVoiceAsk(onTurn?: (turn: VoiceTurn) => void, browserStt = false) {
   const [phase, setPhase] = useState<Phase>("idle");
   const [level, setLevel] = useState(0);
   const [seconds, setSeconds] = useState(0);
+  const [waited, setWaited] = useState(0);
   const [interim, setInterim] = useState("");
   const [error, setError] = useState("");
   const [turn, setTurn] = useState<VoiceTurn | null>(null);
@@ -73,6 +76,16 @@ function useVoiceAsk(onTurn?: (turn: VoiceTurn) => void, browserStt = false) {
     return () => clearInterval(tick);
   }, []);
 
+  // «Jimgina» kutish — eng yoqimsiz holat: soniyalar ko'rinmasa odam tugmani
+  // qayta bosadi, so'rovlar ustma-ust tushadi.
+  useEffect(() => {
+    if (phase !== "thinking") return;
+    const started = Date.now();
+    setWaited(0);
+    const tick = setInterval(() => setWaited(Math.round((Date.now() - started) / 1000)), 1000);
+    return () => clearInterval(tick);
+  }, [phase]);
+
   useEffect(
     () => () => {
       speech.current?.cancel();
@@ -84,21 +97,52 @@ function useVoiceAsk(onTurn?: (turn: VoiceTurn) => void, browserStt = false) {
     [],
   );
 
+  /**
+   * Javob ko'rsatilgandan keyin ovoz yuboriladi. Audio kechiksa yoki umuman
+   * kelmasa matn shu yo'lda qoladi — brauzerning o'zi o'qib beradi.
+   */
+  const attachAudio = useCallback(
+    async (answer: string) => {
+      try {
+        const spoken = await speak({ data: { answer, lang } });
+        if (!spoken.audio) {
+          speakInBrowser(answer, lang);
+          return;
+        }
+        setTurn((prev) =>
+          prev && prev.answer === answer
+            ? { ...prev, audio: spoken.audio, audioType: spoken.audioType }
+            : prev,
+        );
+        await playBase64Audio(spoken.audio, spoken.audioType);
+      } catch {
+        speakInBrowser(answer, lang);
+      }
+    },
+    [lang, speak],
+  );
+
   const submit = useCallback(
     async (payload: { audio?: string; transcript?: string }) => {
+      const startedAt = Date.now();
       try {
-        const result = await ask({ data: { ...payload, lang } });
-        setTurn(result);
+        const result = await withDeadline(
+          ASK_DEADLINE_MS,
+          ask({ data: { ...payload, lang } }),
+          t("Javob kech keldi — qayta urinib ko‘ring."),
+        );
+        const next: VoiceTurn = { ...result, audio: null, audioType: "" };
+        setTurn(next);
         setPhase("answered");
-        onTurn?.(result);
-        if (result.audio) await playBase64Audio(result.audio, result.audioType);
-        else speakInBrowser(result.answer, lang);
+        onTurn?.(next);
+        console.log(`[voice] ${payload.audio ? "audio" : "matn"} ${Date.now() - startedAt}ms`);
+        void attachAudio(next.answer);
       } catch (caught) {
         setError(friendlyError(caught, t("Javobni olishning iloji bo‘lmadi.")));
         setPhase("idle");
       }
     },
-    [ask, lang, onTurn],
+    [ask, attachAudio, lang, onTurn],
   );
 
   const stopAndAsk = useCallback(async () => {
@@ -140,9 +184,16 @@ function useVoiceAsk(onTurn?: (turn: VoiceTurn) => void, browserStt = false) {
 
   const start = useCallback(async () => {
     stopSpeaking();
+    // Oldingi yozuv qolib ketsa mikrofon band bo'ladi (`NotReadableError`) va
+    // telefon qizil nuqtani o'chirmaydi — har bosishda avval tozalanadi.
+    speech.current?.cancel();
+    speech.current = null;
+    recorder.current?.cancel();
+    recorder.current = null;
     setError("");
     setTurn(null);
     setSeconds(0);
+    setWaited(0);
     setInterim("");
     if (browserStt) {
       const handle = startBrowserSpeech({
@@ -184,6 +235,7 @@ function useVoiceAsk(onTurn?: (turn: VoiceTurn) => void, browserStt = false) {
     setTurn(null);
     setError("");
     setSeconds(0);
+    setWaited(0);
     setLevel(0);
     setInterim("");
   }, []);
@@ -194,7 +246,7 @@ function useVoiceAsk(onTurn?: (turn: VoiceTurn) => void, browserStt = false) {
     else speakInBrowser(turn.answer, lang);
   }, [lang, turn]);
 
-  return { phase, level, seconds, interim, error, turn, start, stopAndAsk, reset, replay };
+  return { phase, level, seconds, waited, interim, error, turn, start, stopAndAsk, reset, replay };
 }
 
 /**
@@ -219,7 +271,7 @@ export function VoiceAsk() {
   // tugma ko'rinmaydi: ishlamaydigan tugma chalkashtiradi.
   const { serverStt, freeStt } = useVoicePaths(Boolean(data?.stt));
   const useBrowser = freeStt && !serverStt;
-  const { phase, level, seconds, interim, error, turn, start, stopAndAsk, reset, replay } =
+  const { phase, level, seconds, waited, interim, error, turn, start, stopAndAsk, reset, replay } =
     useVoiceAsk(undefined, useBrowser);
   const available = serverStt || freeStt;
   const listening = phase === "listening";
@@ -303,7 +355,7 @@ export function VoiceAsk() {
 
             <p className="font-display text-base text-foreground">
               {thinking
-                ? t("Tahlil qilinmoqda…")
+                ? `${t("Tahlil qilinmoqda…")} ${waited ? `${waited}s` : ""}`.trim()
                 : listening
                   ? t("Tinglayapman — gapiring, keyin tugmani bosing")
                   : t("Mikrofonni bosib, savol bering")}

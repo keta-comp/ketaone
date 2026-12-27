@@ -52,6 +52,52 @@ describe("ovozli so'rov server funksiylari", () => {
     expect(ttsServer).toMatch(/catch/);
   });
 
+  /**
+   * Telefon ekrani «jimgina» qolmasin: javob matni chiqqach audio alohida
+   * so'rovda keladi. Aks holda 2-4 soniyalik sintez javobning o'zidan keyin
+   * qo'shiladi va odam ikkinchi marta bosganda so'rovlar ustma-ust tushadi.
+   */
+  test("ovozli javob matn bilan darrov, audio bilan keyin qaytadi", () => {
+    const askBody = voiceFns.slice(
+      voiceFns.indexOf("export const askVoiceAssistant"),
+      voiceFns.indexOf("export const speakVoiceAnswer"),
+    );
+    expect(askBody).not.toContain("synthesizeAnswerAudio");
+    expect(askBody).toMatch(/answer: turn\.answer/);
+    expect(voiceFns).toContain("export const speakVoiceAnswer = createServerFn({ method: \"POST\" })");
+    expect(askUi).toContain("void attachAudio(next.answer)");
+    // Audio kechiksa ham javob yo'qolmasin: matn avval, ovoz keyin.
+    expect(askUi).toMatch(/setPhase\("answered"\);[\s\S]{0,200}attachAudio/);
+  });
+
+  /**
+   * Tarmoq uzilganda `fetch` tugamaydi — aylanish cheksiz «o'ylayapti» bo'lib
+   * qoladi va keyingi bosishlar ishlamaydi. Shuning uchun brauzer tomonida ham
+   * vaqt chegarasi bor.
+   */
+  test("so'rov vaqt chegarasi bilan kutiladi", () => {
+    const deadline = read("./request-deadline.ts");
+    expect(deadline).toContain("export const ASK_DEADLINE_MS = 60_000");
+    expect(deadline).toMatch(/setTimeout\(\(\) => reject\(new Error\(message\)\)/);
+    expect(askUi).toContain("ASK_DEADLINE_MS");
+    expect(askUi).toContain("withDeadline(");
+    // Matnli suhbat ham shu chegarani ishlatadi — «bir soatlik» javob shu
+    // yerda paydo bo'ladi: tugamaydigan `fetch` tugmani band qilib qo'yadi.
+    expect(assistantPage).toContain("withDeadline(");
+    expect(assistantPage).toContain('t("Javob kech keldi — qayta urinib ko‘ring.")');
+  });
+
+  /**
+   * Mikrofon yopilmasa qurilmada qizil nuqta qoladi va keyingi `getUserMedia`
+   * «mikrofon band» deydi. Har yangi bosishda eski yozuv bekor qilinadi.
+   */
+  test("yangi yozuvdan oldin eski kanal yopiladi", () => {
+    const startBody = askUi.slice(askUi.indexOf("const start = useCallback"), askUi.indexOf("const reset = useCallback"));
+    expect(startBody).toMatch(/speech\.current\?\.cancel\(\)/);
+    expect(startBody).toMatch(/recorder\.current\?\.cancel\(\)/);
+    expect(recorder).toMatch(/if \(this\.stopPromise\) return this\.stopPromise/);
+  });
+
   test("holat so'rovi kalitlarni emas, faqat mavjudlikni qaytaradi", () => {
     expect(voiceFns).toMatch(/return \{ stt: sttConfigured\(\), tts: ttsConfigured\(\) \}/);
     expect(voiceFns).not.toMatch(/process\.env/);
@@ -206,15 +252,32 @@ describe("PWA", () => {
 
 describe("model nomlari — kalitga berilmagan model qayta kirib kelmasin", () => {
   /**
-   * Google `gemini-2.5-flash` ni yangi kalitlardan yashirin holda oldi: so'rov
-   * 404 qaytadi, yordamchi esa «javob bermaydi» bo'lib qoladi. Ikala joyda ham
-   * audio va qural chaqiruvini bajaradigan model turadi (tekshirilgan).
+   * Google `gemini-2.5-flash` ni yangi kalitlardan yashirib qo'ydi (404), keyin
+   * tekin darajani `gemini-3.5-flash` va undan yuqorilar uchun yopdi: har bir
+   * so'rov 429/503 qaytadi (26.12-da o'lchangan). Model nomini «yangi» deb
+   * almashtirish javob bermaydi — ishlaydigan qatorni ushlab turish kerak.
    */
-  test("ovoz va yordamchi bitta ishlaydigan modelga bog'langan", () => {
-    expect(read("./voice-stt.ts")).toMatch(/DEFAULT_STT_MODEL = "gemini-3\.5-flash"/);
+  test("ovoz navbatda va darvoza defaulti — faqat tekin kalitda ishlaydiganlar", () => {
+    const stt = read("./voice-stt.ts");
+    const chain = /export const STT_MODELS = \[([\s\S]*?)\];/.exec(stt)?.[1] ?? "";
+    const models = [...chain.matchAll(/"([^"]+)"/g)].map((row) => row[1]);
+    expect(models.length).toBeGreaterThanOrEqual(2);
+    for (const dead of ['"gemini-3.5-flash"', '"gemini-2.5-flash"']) {
+      expect(models, dead).not.toContain(dead.replace(/"/g, ""));
+    }
+    expect(models.every((name) => name.includes("lite") || name.includes("transcribe"))).toBe(true);
     expect(read("./ai-gateway.server.ts")).toMatch(
-      /defaultModel: env\["GEMINI_MODEL"\]\?\.trim\(\) \|\| "gemini-3\.5-flash"/,
+      /defaultModel: env\["GEMINI_MODEL"\]\?\.trim\(\) \|\| "gemini-3\.5-flash-lite"/,
     );
+  });
+
+  test("rad etilsa keyingi modelga o'tiladi, 400 esa takrorlanmaydi", () => {
+    expect(sttServer).toContain("for (const model of resolution.models)");
+    expect(sttServer).toContain("canTryAnotherModel(");
+    expect(sttServer).toMatch(/status === 404 \|\| status === 429 \|\| status >= 500/);
+    expect(sttServer).toMatch(/if \(!canTryAnotherModel\(status\)\) return/);
+    // Transkripsiya matni logga chiqmasligi kerak — faqat model va vaqt.
+    expect(sttServer).toMatch(/console\.log\(`\[stt\] \$\{model\} /);
   });
 });
 

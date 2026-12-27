@@ -660,6 +660,7 @@ const table: Record<string, string> = {
   "Bu brauzer ovozni o'zi tanib ololmaydi.": "This browser cannot recognise speech — type your question instead.",
   "Hech narsa eshitilmadi — qayta aytib ko'ring.": "Nothing was heard — please say it again.",
   "Yozuv bo‘sh chiqdi. Qayta urinib ko‘ring.": "The recording came out empty. Please try again.",
+"Javob kech keldi — qayta urinib ko‘ring.": "The answer took too long — please try again.",
   "Javobni olishning iloji bo‘lmadi.": "Couldn't get an answer.",
   "Qayta faollashtirish": "Reactivate",
   "Qayta urinish": "Retry",

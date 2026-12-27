@@ -11,6 +11,7 @@ import {
   STT_EMPTY,
   STT_MAX_BYTES,
   STT_MAX_SECONDS,
+  STT_MODELS,
   STT_UNAVAILABLE,
   TRANSCRIPT_MAX_CHARS,
   cleanTranscript,
@@ -80,16 +81,23 @@ describe("STT kaliti", () => {
     expect(resolveStt({ GEMINI_API_KEY: "   " }).configured).toBe(false);
   });
 
-  test("kalit bo'lsa model defaultdan olinadi, env bilan almashtiriladi", () => {
-    // `gemini-2.5-flash` yangi kalitlarga 404 qaytaradi — default uni tepasida bo'lmasin.
-    expect(resolveStt({ GEMINI_API_KEY: "k" }).model).toBe("gemini-3.5-flash");
-    expect(resolveStt({ GEMINI_API_KEY: "k", GEMINI_STT_MODEL: "gemini-2.5-pro" }).model).toBe(
-      "gemini-2.5-pro",
+  test("kalit bo'lsa navbat ishlaydigan modellardan olinadi, env birinchi bo'ladi", () => {
+    // Bu kalitda `gemini-3.5-flash` har bir so'rovda 429 qaytaradi (26.12-da
+    // o'lchangan) — shuning uchun default «lite» qatori va zaxira ro'yxati.
+    expect(resolveStt({ GEMINI_API_KEY: "k" })).toEqual({ configured: true, models: STT_MODELS });
+    expect(STT_MODELS).not.toContain("gemini-3.5-flash");
+    expect(STT_MODELS.every((model) => model.includes("lite") || model.includes("transcribe"))).toBe(
+      true,
     );
+    const pinned = resolveStt({ GEMINI_API_KEY: "k", GEMINI_STT_MODEL: "gemini-2.5-pro" });
+    expect(pinned.models[0]).toBe("gemini-2.5-pro");
+    // Env'dagi model ishlamasa ham yozuv o'qilishi kerak: zaxira qoladi.
+    expect(pinned.models.length).toBeGreaterThan(1);
+    expect(resolveStt({})).toEqual({ configured: false, models: [], reason: expect.any(String) });
   });
 
   test("model nomi URL'ga kodlanib qo'yiladi", () => {
-    expect(sttEndpoint("gemini-3.5-flash")).toContain(":generateContent");
+    expect(sttEndpoint("gemini-3.5-flash-lite")).toContain(":generateContent");
     expect(sttEndpoint("a/b")).not.toContain("a/b");
   });
 });
