@@ -4,6 +4,7 @@ import { describe, expect, test } from "bun:test";
 import {
   DEBTOR_LIMIT,
   asksMoney,
+  asksOtherPeriod,
   MAX_PERIOD_DAYS,
   NO_DATA_ANSWER,
   appointmentTime,
@@ -251,5 +252,40 @@ describe("pul savoli matn ajratiladi", () => {
       "salom",
     ])
       expect(asksMoney(text), text).toBe(false);
+  });
+});
+
+describe("boshqa davr so'rovi", () => {
+  /**
+   * Bugungi sanok hafta/oy so'rovida behuda sanaladi (3,6 soniya) va javobga
+   * begona sonlarni aralashtiradi — shuning uchun davr belgisi Aniqlanishi kerak.
+   */
+  test("davr so'zchalari taniladi", () => {
+    for (const text of [
+      "menga telegramnan butin haftalik hisobot yubor",
+      "o'tgan oy daromadi qancha",
+      "hafta davomida savdo qancha",
+      "yil yakunida foyda qancha",
+      "oy bo'yi tushum qancha",
+      "сколько за неделю выручки",
+      "этот месяц qancha",
+    ])
+      expect(asksOtherPeriod(text), text).toBe(true);
+  });
+
+  /**
+   * «qoyil», «to'yilgan» — «oy» va «yil» qism holda kirgan so'zlar; ular davr
+   * emas. «bugun» esa aynan shu sanokni so'rash.
+   */
+  test("bugungi va davrsiz savollar sanokni saqlab qoladi", () => {
+    for (const text of [
+      "bugungi savdo qancha",
+      "kimlarning qarzi bor",
+      "qancha to'lov kutilmoqda",
+      "qoyil mijoz bormi",
+      "to'yilgan miqdor qancha",
+      "omborda qoldiq qancha",
+    ])
+      expect(asksOtherPeriod(text), text).toBe(false);
   });
 });

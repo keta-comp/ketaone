@@ -13,6 +13,7 @@ import { generateText, stepCountIs } from "ai";
 import {
   NO_DATA_ANSWER,
   asksMoney,
+  asksOtherPeriod,
   buildAssistantRules,
   todayKey,
   type AssistantCapability,
@@ -166,10 +167,11 @@ export async function runAssistantTurn(input: {
 
   // Eng ko'p so'raladigan savol (bugungi savdo) uchun bir marta oldindan sanaymiz:
   // shunda model quralga sakramaydi va javob bir aylanishda chiqadi. Sanok bir
-  // nechta baza so'rovini oladi — pul so'zlanmagan savolda u o'tkaziladi.
+  // nechta baza so'rovini oladi — pul so'zlanmagan savolda u o'tkaziladi, boshqa
+  // davr so'ralsa ham (hafta/oy hisobotida bugungi sonlar faqat chalg'itadi).
   const prefillStartedAt = Date.now();
   const prefill: TodayPrefill | null =
-    capabilities.includes("money") && asksMoney(question)
+    capabilities.includes("money") && asksMoney(question) && !asksOtherPeriod(question)
     ? await import("./workspace.server")
         .then(({ buildKpis }) => buildKpis(input.supabase, input.businessId))
         .then((k) => ({
@@ -219,7 +221,11 @@ export async function runAssistantTurn(input: {
       prompt,
       ...(withTools ? { tools, stopWhen: stepCountIs(1) } : {}),
       maxOutputTokens: 900,
-      abortSignal: AbortSignal.timeout(30_000),
+      // Bu cheklov model kutishini EMAS, qural bajarishini ham oladi: hisobot
+      // qurali bir nechta baza so'rovini ketma-ket yuboradi. 30 soniyada sovuq
+      // ulanishda haftalik hisobot uzilib qolardi (27.12-da o'lchangan).
+      // Ikkinchi qadamda qural yo'q — u yerda 25 soniya yetadi.
+      abortSignal: AbortSignal.timeout(45_000),
     });
     const collected = toolResultsOf(first);
     let answer = first.text.trim();
@@ -273,6 +279,7 @@ export async function runAssistantTurn(input: {
     const e = error as { statusCode?: number; responseBody?: string; url?: string; message?: string };
     console.error(
       `[assistant] model chaqiruvi yaroqsiz: status=${e.statusCode ?? "?"} model=${modelId} ` +
+        `keyin ${Date.now() - turnStartedAt}ms ` +
         `message=${String(e.message).slice(0, 120)} body=${String(e.responseBody ?? "").slice(0, 400)}`,
     );
     throw new Error(gatewayErrorMessage(error));

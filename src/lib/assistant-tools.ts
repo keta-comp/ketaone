@@ -34,6 +34,47 @@ export function asksMoney(text: string): boolean {
   return MONEY_WORDS.some((word) => low.includes(word));
 }
 
+/**
+ * Boshqa davr so'ralganda bugungi sanok keraksiz: u bir nechta baza so'rovini
+ * oladi (jonli o'lchovda 3,6 soniya) va modelga «bugun» raqamlarini
+ * chalg'ituvchi qator sifatida yuboradi.
+ *
+ * «haftalik», «oylik», «yilda» kabi yasalma so'zlar qism holda topiladi,
+ * «oy» va «yil» esa alohida so'z bo'lsa — aks holda «qoyil», «to'yilgan»
+ * kabi so'zlar ham davr deb o'qilardi.
+ */
+const PERIOD_STEMS = [
+  "kecha",
+  "o'tgan",
+  "otgan",
+  "hafta",
+  "hepta",
+  "oylik",
+  "oyda",
+  "oyga",
+  "oyning",
+  "oylar",
+  "kvartal",
+  "yillik",
+  "yilda",
+  "yiliga",
+  "yillardan",
+  "недел",
+  "месяц",
+  "квартал",
+  "вчера",
+  "прошл",
+];
+const PERIOD_WORDS = ["oy", "yil"];
+
+export function asksOtherPeriod(text: string): boolean {
+  const low = (text ?? "").toLowerCase();
+  if (PERIOD_STEMS.some((stem) => low.includes(stem))) return true;
+  return PERIOD_WORDS.some((word) =>
+    new RegExp(`(^|[^\\p{L}])${word}([^\\p{L}]|$)`, "iu").test(low),
+  );
+}
+
 /** Bir so'rovda 1 yildan uzoq oyni sanamaymiz — bazadan minglab qator tortib keladi. */
 export const MAX_PERIOD_DAYS = 366;
 export const DEBTOR_LIMIT = 25;

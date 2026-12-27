@@ -144,13 +144,21 @@ describe("server funksiyasi xavfsiz ulanadi", () => {
     expect(agent).toContain("AbortSignal.timeout(");
     const second = sliceBetween(agent, "if (collected.length) {", "console.log(");
     expect(second).toContain("generateText({");
-    // Ikkinchi so'rovda qural bo'lmаса — imzo talabi ham bo'lmaydi.
+    // Ikkinchi so'rovda qural bo'lmasa — imzo talabi ham bo'lmaydi.
     expect(second).not.toContain("tools,");
     expect(second).toContain("QURAL NATIJOALARI");
+    // Birinchi qadamda quralning baza so'rovlari ham shu cheklovda yotadi —
+    // katta hisobot 30 soniyada uzilmasligi uchun u yerda kengroq byudjet.
+    expect(sliceBetween(agent, "const first = await generateText({", "const collected")).toContain(
+      "AbortSignal.timeout(45_000)",
+    );
+    expect(second).toContain("AbortSignal.timeout(25_000)");
   });
 
   test("sanok faqat pulga ruxsat bo'lsa sanaladi", () => {
-    expect(agent).toContain('capabilities.includes("money") && asksMoney(question)');
+    expect(agent).toContain(
+      'capabilities.includes("money") && asksMoney(question) && !asksOtherPeriod(question)',
+    );
     const prefill = sliceBetween(agent, "const prefill:", "const prompt = [");
     expect(prefill).toContain('await import("./workspace.server")');
     // Kontekstdagi «joriy ish joyi» Telegram biznesiga teng emas — sonlar
