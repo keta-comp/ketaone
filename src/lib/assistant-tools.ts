@@ -24,8 +24,9 @@ export const NO_DATA_ANSWER = "Bu ma'lumotni aniqlash uchun yetarli ma'lumot mav
  * Uzbek, qaraqalpoq va ruscha yozuvlar qamtilgan.
  */
 const MONEY_WORDS = [
-  "savdo", "sawda", "sotuv", "tushum", "daromad", "pul", "xarajat", "shıǵın", "chiqim",
-  "foyda", "qarz", "qarız", "to'lov", "tolov", "kirim", "kassa", "hisobot", "so'm", "uzs",
+  "savdo", "sawda", "sotuv", "tushum", "túsim", "túsım", "tabıs", "daromad", "pul", "xarajat",
+  "shıǵın", "chiqim", "foyda", "paıda", "qarz", "qarız", "to'lov", "tolov", "kirim", "kassa",
+  "hisobot", "so'm", "uzs",
   "выручка", "доход", "прибыль", "расход", "долг", "оплат", "касса", "отчёт", "денег",
 ];
 
@@ -83,6 +84,8 @@ export const APPOINTMENT_LIMIT = 60;
 /** Qarzni sanash uchun tortiladigan eng ko'p to'lov qatori (jamoasi katta biznesda ham). */
 export const PAYMENT_SCAN_LIMIT = 2000;
 export const CUSTOMER_SEARCH_LIMIT = 8;
+/** Xizmatlar ro'yxatida ko'rsatiladigan eng ko'p nom — jami son alohida sanaladi. */
+export const SERVICE_PREVIEW_LIMIT = 8;
 
 const num = (value: unknown): number => {
   const parsed = Number(value ?? 0);
@@ -296,7 +299,7 @@ export function buildAssistantRules(input: {
   if (caps.has("money")) allowed.push("pul, daromad, xarajat, foyda, to'lov va qarz");
   if (caps.has("stock")) allowed.push("ombor qoldig'i va mahsulotlar");
   if (caps.has("appointments")) allowed.push("qabullar va bronlar");
-  if (caps.has("customers")) allowed.push("mijozlarni topish");
+  if (caps.has("customers")) allowed.push("mijozlar (bemorlar) soni va mijozni topish");
   if (caps.has("write")) allowed.push("qabulga yozish taklifini kartochka orqali berish");
   return [
     "Siz KetaOne ichidagi biznes tahlilchisisiz. Savolga faqat qural natijasi yoki berilgan snapshot asosida javob bering.",

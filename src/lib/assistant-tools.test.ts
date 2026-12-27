@@ -215,6 +215,18 @@ describe("javob qoidalari", () => {
     ).toContain("faqat umumiy savollar");
   });
 
+  test("mijoz bo'limi ochiq bo'lsa ularni sanash ham ruxsat etiladi", () => {
+    // «Qancha bemor bor?» savolida model quralga chiqa olmasa «ma'lumot yo'q»
+    // deb yozardi — ruxsat ro'yxatida sanash ochiq ko'rinishi shart.
+    const rules = buildAssistantRules({
+      currency: "UZS",
+      today: "2026-12-26",
+      capabilities: ["customers"],
+    });
+    expect(rules).toContain("mijozlar (bemorlar) soni");
+    expect(rules).not.toContain("pul, daromad");
+  });
+
   test("sana va valyuta promptga kiradi — model «bugun»ni o'zi ixtiyoriga tanlamaydi", () => {
     const rules = buildAssistantRules({
       currency: "USD",
@@ -239,6 +251,8 @@ describe("pul savoli matn ajratiladi", () => {
       "qancha to'lov kutilmoqda",
       "сколько денег заработали",
       "sawda qansha bolǵan",
+      "búgin qansha túsim boldi",
+      "neshe qarız bar",
     ])
       expect(asksMoney(text), text).toBe(true);
   });

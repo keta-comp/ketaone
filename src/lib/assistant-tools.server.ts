@@ -22,6 +22,7 @@ import {
   CUSTOMER_SEARCH_LIMIT,
   DEBTOR_LIMIT,
   PAYMENT_SCAN_LIMIT,
+  SERVICE_PREVIEW_LIMIT,
   clampDays,
   dayWindow,
   groupDebts,
@@ -236,6 +237,8 @@ export async function buildAssistantTools(scope: AssistantScope) {
   const bookings = caps.has("appointments");
   const customers = caps.has("customers");
   const write = caps.has("write");
+  // Xizmatlar bo'limi preset'da o'chirilgan bo'lsa ular haqida son ham berilmaydi.
+  const servicesOpen = !scope.hidden.has("/dashboard/services");
   const { supabase, businessId } = scope;
   const today = todayKey();
 
@@ -402,6 +405,51 @@ export async function buildAssistantTools(scope: AssistantScope) {
             }),
           }
         : {}),
+      ...(servicesOpen
+        ? {
+            /**
+             * Xizmatlar — salon/klublik biznesning «mahsuloti». Bu qural bo'lmasa
+             * «qancha xizmat turimiz bor?» deganda model ombor quraliga sakrab
+             * «ma'lumot yetarli emas» deb yozardi (27.12, ega skrinshoti).
+             */
+            service_catalog: tool({
+              description:
+                "Xizmatlar ro'yxati: nechta xizmat turi bor, nomlari, davomiyligi va baholari. «Qancha xizmat turimiz bor?», «qaysi xizmatlar beriladi?» deganda shu qural — ombor qoldig'i uchun emas.",
+              inputSchema: z.object({}),
+              execute: async () => {
+                const [total, list] = await Promise.all([
+                  supabase
+                    .from("services")
+                    .select("id", { count: "exact", head: true })
+                    .eq("business_id", businessId)
+                    .eq("is_active", true),
+                  supabase
+                    .from("services")
+                    .select("name, price, duration_minutes")
+                    .eq("business_id", businessId)
+                    .eq("is_active", true)
+                    .order("name", { ascending: true })
+                    .limit(SERVICE_PREVIEW_LIMIT),
+                ]);
+                if (total.error) return { error: total.error.message };
+                const items = rows<{
+                  name: string | null;
+                  price: number | null;
+                  duration_minutes: number | null;
+                }>(list.data);
+                return {
+                  jami: total.count ?? 0,
+                  xizmatlar: items.map((s) => ({
+                    nomi: s.name ?? "Nomsiz",
+                    daqiqa: s.duration_minutes ?? 0,
+                    // Pulga ruxsat bo'lmasa narx umuman chiqmaydi.
+                    ...(money ? { narxi: Math.round(s.price ?? 0) } : {}),
+                  })),
+                };
+              },
+            }),
+          }
+        : {}),
       ...(bookings
         ? {
             appointments_on_day: tool({
@@ -452,6 +500,38 @@ export async function buildAssistantTools(scope: AssistantScope) {
         : {}),
       ...(customers
         ? {
+            /**
+             * «Nechta bemor bor?» — bazaning jami sani. `find_customer` bitta
+             * odamni izlaydi, umumiy son chiqarmaydi; shu qural bo'lmaganda model
+             * «ma'lumot yetarli emas» deb javob berardi (27.12, ega skrinshoti).
+             */
+            customer_count: tool({
+              description:
+                "Mijozlar (bemorlar/o'quvchilar/xaridorlar) bazasining SANI: jami, bugun qo'shilgan, so'nggi 7 va 30 kun. «Bizlarda qancha bemor bor?», «nechta mijozimiz bor?» deganda shu qural chaqiriladi — bitta odamni izlash uchun emas.",
+              inputSchema: z.object({}),
+              execute: async () => {
+                const base = () =>
+                  supabase
+                    .from("customers")
+                    .select("id", { count: "exact", head: true })
+                    .eq("business_id", businessId)
+                    .is("erased_at", null);
+                const [all, fresh, week, month] = await Promise.all([
+                  base(),
+                  base().gte("created_at", today),
+                  base().gte("created_at", windowStart(7).toISOString()),
+                  base().gte("created_at", windowStart(30).toISOString()),
+                ]);
+                const failed = [all, fresh, week, month].find((res) => res.error);
+                if (failed?.error) return { error: failed.error.message };
+                return {
+                  jami: all.count ?? 0,
+                  bugun: fresh.count ?? 0,
+                  songgi_7_kun: week.count ?? 0,
+                  songgi_30_kun: month.count ?? 0,
+                };
+              },
+            }),
             find_customer: tool({
               description:
                 "Mijozni ism yoki telefon bo'yicha topish: kontakt, jami xarajati, so'nggi muloqot sanasi. «Ahmatga qancha qarzi bor?» kabi aniq bir odam haqidagi savolda avval shu qural.",

@@ -282,6 +282,18 @@ export async function runAssistantTurn(input: {
         `keyin ${Date.now() - turnStartedAt}ms ` +
         `message=${String(e.message).slice(0, 120)} body=${String(e.responseBody ?? "").slice(0, 400)}`,
     );
+    // Model uzilganda aylanish javobsiz qolmasin: TAYYOR SANOK sonlari bazadan
+    // kelgan — ularni berish «javob yo'q» xatosidan ko'ra foydali. Bunday holat
+    // tekin kalitda uchrab turadi (27.12: bir so'rov 45 sekundada uzildi,
+    // takrorlanganda 4,3 sekundda javob berdi).
+    if (prefill) {
+      return {
+        answer: prefillSummary(prefill),
+        question,
+        capabilities,
+        proposal: captured[0] ?? null,
+      };
+    }
     throw new Error(gatewayErrorMessage(error));
   }
 }

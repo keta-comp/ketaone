@@ -56,14 +56,17 @@ describe("pul bo'limi rol bilan yopiladi", () => {
     expect(sliceBetween(tools, "...(bookings\n        ? {", "...(customers")).toContain(
       "appointments_on_day: tool(",
     );
-    expect(sliceBetween(tools, "...(customers\n        ? {", "    },\n  };").trim()).toContain(
-      "find_customer: tool(",
-    );
+    const customerTools = sliceBetween(tools, "...(customers\n        ? {", "    },\n  };");
+    expect(customerTools.trim()).toContain("find_customer: tool(");
+    // Son qurali ham shu darvozada: mijoz bo'limi yopiq ish joyida «qancha
+    // bemor bor» javobi son ko'rsatmasligi kerak.
+    expect(customerTools.trim()).toContain("customer_count: tool(");
   });
 
   test("preset bo'limi yopiq bo'lsa qural ochilmaydi (klublar kabi)", () => {
     expect(tools).toContain('scope.hidden.has("/dashboard/customers")');
     expect(tools).toContain('scope.hidden.has("/dashboard/appointments")');
+    expect(tools).toContain('scope.hidden.has("/dashboard/services")');
     expect(tools).toContain("/dashboard/products");
   });
 });
@@ -95,6 +98,25 @@ describe("so'rovlar tenant chegarasida", () => {
     expect(debtors).toContain('.not("customer_id", "is", null)');
     const operator = source(join(LIB, "ai-operator.server.ts"));
     expect(operator).toContain('.eq("status", "pending")');
+  });
+
+  test("mijozlar soni ham biznes chegarasida sanaladi", () => {
+    const count = sliceBetween(tools, "customer_count: tool(", "find_customer: tool(");
+    expect(count).toContain('{ count: "exact", head: true }');
+    expect(count).toContain('.eq("business_id", businessId)');
+    expect(count).toContain('.is("erased_at", null)');
+    // Son qatordan emas, `count`dan olinadi — qatorlar tarmoqqa chiqmaydi.
+    expect(count).toContain("all.count ?? 0");
+    expect(count).toContain("songgi_30_kun");
+  });
+
+  test("xizmatlar qurali faqat faol xizmatlarni, biznes bo'yicha sanaydi", () => {
+    const svc = sliceBetween(tools, "service_catalog: tool(", "        : {}),\n      ...(bookings");
+    expect(svc).toContain('.eq("business_id", businessId)');
+    expect(svc).toContain('.eq("is_active", true)');
+    expect(svc).toContain("SERVICE_PREVIEW_LIMIT");
+    // Pulga ruxsat bo'lmasa narx maydoni umuman qaytmaydi.
+    expect(svc).toContain("...(money ? { narxi: Math.round(s.price ?? 0) } : {})");
   });
 
   test("o'chirilgan mijoz qidiruvga qaytmaydi", () => {
